@@ -34,6 +34,7 @@ import {
 } from "lucide-react";
 import { FlowNodeCard, type RuntimeNodeStatus } from "./FlowNodeCard";
 import { consumeSseStream } from "@/lib/sse";
+import { APP_CONNECTOR_TILES, type AppConnectorTile } from "@/lib/connectors";
 import type { FlowNodeData, FlowNodeType, SseEvent } from "@/lib/types";
 import { CustomInput } from "@/components/ui/CustomInput";
 import { CustomSelect } from "@/components/ui/CustomSelect";
@@ -42,7 +43,7 @@ import { ContextMenu } from "@/components/ui/ContextMenu";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useAppDispatch, useAppSelector } from "@/store";
-import { removeFlow, upsertFlow, type StudioWorkflow } from "@/store/studioSlice";
+import { addTool, removeFlow, upsertFlow, type StudioWorkflow } from "@/store/studioSlice";
 
 type NodeRuntimeState = {
   status: RuntimeNodeStatus;
@@ -130,6 +131,7 @@ export function FlowCanvas() {
   const [saving, setSaving] = useState(false);
   const [creatingFlow, setCreatingFlow] = useState(false);
   const [deletingFlow, setDeletingFlow] = useState(false);
+  const [addingConnector, setAddingConnector] = useState<string | null>(null);
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
 
   const [nodeMenu, setNodeMenu] = useState<{
@@ -279,6 +281,58 @@ export function FlowCanvas() {
     setNodes((nds) => [...nds, newNode]);
     setSelectedNodeId(id);
     setActiveDockPortal("inspector");
+  }
+
+  async function addConnectorNode(tile: AppConnectorTile) {
+    if (addingConnector) return;
+    setAddingConnector(tile.toolName);
+    try {
+      let existing = tools.find((t) => t.name === tile.toolName);
+      if (!existing) {
+        let parsedParams: Record<string, unknown> = { type: "object", properties: {} };
+        try {
+          parsedParams = JSON.parse(tile.params);
+        } catch {
+          // ignore
+        }
+        const res = await fetch("/api/tools", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: tile.toolName,
+            description: tile.toolDesc,
+            type: "HTTP_WEBHOOK",
+            parameters: parsedParams,
+            config: { method: tile.method, url: tile.url, headers: {} },
+          }),
+        });
+        if (res.ok) {
+          existing = await res.json();
+          if (existing) dispatch(addTool(existing));
+        }
+      }
+
+      const id = `tool-${Date.now().toString().slice(-4)}`;
+      const newNode: Node = {
+        id,
+        type: "tool",
+        position: { x: 280 + Math.random() * 140, y: 150 + Math.random() * 120 },
+        data: {
+          label: tile.label,
+          nodeType: "tool",
+          toolId: existing?.id,
+          toolName: tile.toolName,
+          toolIconUrl: tile.iconUrl,
+          toolArgsTemplate: "{}",
+          status: "idle",
+        },
+      };
+      setNodes((nds) => [...nds, newNode]);
+      setSelectedNodeId(id);
+      setActiveDockPortal("inspector");
+    } finally {
+      setAddingConnector(null);
+    }
   }
 
   function duplicateNode(node: Node) {
@@ -623,34 +677,84 @@ console.log(data.output);`;
 
               <div className="mt-4 flex flex-1 flex-col space-y-4 overflow-y-auto pr-1">
                 {activeDockPortal === "nodes" && (
-                  <div className="grid gap-2.5 sm:grid-cols-2">
-                    {NODE_CATALOG.map((item) => {
-                      const Icon = item.icon;
-                      return (
-                        <button
-                          type="button"
-                          key={item.type}
-                          onClick={() => addNode(item.type)}
-                          className="canvas-subcard flex items-start gap-3 rounded-xl p-3 text-left transition hover:border-indigo-400 dark:hover:border-indigo-500"
-                        >
-                          <span
-                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${item.color}`}
-                          >
-                            <Icon className="h-4 w-4" />
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center justify-between gap-1">
-                              <span className="text-xs font-semibold text-zinc-900 dark:text-white">
-                                {item.name}
+                  <div className="space-y-4">
+                    <div>
+                      <div className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                        Core Nodes
+                      </div>
+                      <div className="grid gap-2.5 sm:grid-cols-2">
+                        {NODE_CATALOG.map((item) => {
+                          const Icon = item.icon;
+                          return (
+                            <button
+                              type="button"
+                              key={item.type}
+                              onClick={() => addNode(item.type)}
+                              className="canvas-subcard flex items-start gap-3 rounded-xl p-3 text-left transition hover:border-indigo-400 dark:hover:border-indigo-500"
+                            >
+                              <span
+                                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${item.color}`}
+                              >
+                                <Icon className="h-4 w-4" />
                               </span>
-                            </div>
-                            <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-zinc-500 dark:text-zinc-400">
-                              {item.description}
-                            </p>
-                          </div>
-                        </button>
-                      );
-                    })}
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center justify-between gap-1">
+                                  <span className="text-xs font-semibold text-zinc-900 dark:text-white">
+                                    {item.name}
+                                  </span>
+                                </div>
+                                <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-zinc-500 dark:text-zinc-400">
+                                  {item.description}
+                                </p>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="mb-2 flex items-center justify-between">
+                        <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                          App Integrations (Slack, GitHub, n8n &amp; more)
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                        {APP_CONNECTOR_TILES.map((tile) => {
+                          const busy = addingConnector === tile.toolName;
+                          return (
+                            <button
+                              type="button"
+                              key={tile.toolName}
+                              disabled={Boolean(addingConnector)}
+                              onClick={() => addConnectorNode(tile)}
+                              className="canvas-subcard flex items-center gap-2.5 rounded-xl p-2.5 text-left transition hover:border-indigo-400 disabled:opacity-60 dark:hover:border-indigo-500"
+                            >
+                              <span className="canvas-card flex h-7 w-7 shrink-0 items-center justify-center rounded-lg p-1.5">
+                                {busy ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-600" />
+                                ) : (
+                                  /* eslint-disable-next-line @next/next/no-img-element */
+                                  <img
+                                    src={tile.iconUrl}
+                                    alt={tile.label}
+                                    className="h-full w-full object-contain"
+                                  />
+                                )}
+                              </span>
+                              <div className="min-w-0">
+                                <div className="truncate text-xs font-semibold text-zinc-900 dark:text-white">
+                                  {tile.label}
+                                </div>
+                                <div className="truncate text-[10px] text-zinc-500 dark:text-zinc-400">
+                                  {tile.subtitle}
+                                </div>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
                   </div>
                 )}
 

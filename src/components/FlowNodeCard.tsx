@@ -12,6 +12,7 @@ import {
   XCircle,
 } from "lucide-react";
 import type { FlowNodeType } from "@/lib/types";
+import { findConnectorByToolName } from "@/lib/connectors";
 import { AgentModelIcon } from "@/components/icons/BrandIcons";
 
 export type RuntimeNodeStatus = "idle" | "running" | "completed" | "skipped" | "error";
@@ -22,6 +23,7 @@ export type CustomFlowNodeData = {
   agentName?: string;
   agentModel?: string;
   toolName?: string;
+  toolIconUrl?: string;
   conditionExpr?: string;
   status?: RuntimeNodeStatus;
   durationMs?: number;
@@ -103,6 +105,13 @@ export function FlowNodeCard({ data, selected }: NodeProps) {
           <span className={`flex h-5 w-5 items-center justify-center rounded-md ${meta.badge}`}>
             {nodeType === "agent" && nodeData.agentModel ? (
               <AgentModelIcon model={nodeData.agentModel} className="h-3.5 w-3.5" />
+            ) : nodeType === "tool" && (nodeData.toolIconUrl || findConnectorByToolName(nodeData.toolName)?.iconUrl) ? (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={nodeData.toolIconUrl || findConnectorByToolName(nodeData.toolName)?.iconUrl}
+                alt={nodeData.toolName || "Tool"}
+                className="h-3.5 w-3.5 object-contain"
+              />
             ) : (
               <Icon className="h-3 w-3" />
             )}
