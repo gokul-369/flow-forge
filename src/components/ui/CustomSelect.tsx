@@ -1,0 +1,122 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { animated, useTransition } from "@react-spring/web";
+import { Check, ChevronDown } from "lucide-react";
+
+export interface SelectOption {
+  value: string;
+  label: string;
+  sublabel?: string;
+}
+
+interface CustomSelectProps {
+  value: string;
+  onChange: (value: string) => void;
+  options: SelectOption[];
+  placeholder?: string;
+  label?: string;
+  className?: string;
+}
+
+export function CustomSelect({
+  value,
+  onChange,
+  options,
+  placeholder = "Select option...",
+  label,
+  className = "",
+}: CustomSelectProps) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handleOutside(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, []);
+
+  const transitions = useTransition(open, {
+    from: { opacity: 0, y: -6, scale: 0.98 },
+    enter: { opacity: 1, y: 0, scale: 1 },
+    leave: { opacity: 0, y: -4, scale: 0.98 },
+    config: { tension: 380, friction: 28 },
+  });
+
+  const selected = options.find((o) => o.value === value);
+
+  return (
+    <div ref={ref} className={`relative space-y-1.5 ${className}`}>
+      {label && (
+        <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+          {label}
+        </label>
+      )}
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className={`flex w-full items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-left text-sm transition-all ${
+          open
+            ? "border-[#7C5CFF]/70 bg-zinc-900 ring-2 ring-[#7C5CFF]/20"
+            : "border-white/[0.08] bg-zinc-900/70 hover:border-white/[0.15]"
+        }`}
+      >
+        <span className={`truncate ${selected ? "text-zinc-100" : "text-zinc-500"}`}>
+          {selected ? selected.label : placeholder}
+        </span>
+        <ChevronDown
+          className={`h-4 w-4 shrink-0 text-zinc-400 transition-transform ${
+            open ? "rotate-180 text-[#C084FC]" : ""
+          }`}
+        />
+      </button>
+
+      {transitions((style, isOpen) =>
+        isOpen ? (
+          <animated.div
+            style={{
+              opacity: style.opacity,
+              transform: style.y.to((y) => `translateY(${y}px) scale(${style.scale.get()})`),
+            }}
+            className="absolute left-0 right-0 z-50 mt-1.5 max-h-60 overflow-y-auto rounded-xl border border-white/[0.1] bg-[#12131c]/95 p-1.5 shadow-2xl backdrop-blur-xl"
+          >
+            {options.length === 0 ? (
+              <div className="px-3 py-2 text-xs text-zinc-500">No options</div>
+            ) : (
+              options.map((opt) => {
+                const isSelected = opt.value === value;
+                return (
+                  <button
+                    type="button"
+                    key={opt.value}
+                    onClick={() => {
+                      onChange(opt.value);
+                      setOpen(false);
+                    }}
+                    className={`flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm transition ${
+                      isSelected
+                        ? "bg-[#7C5CFF]/25 text-white"
+                        : "text-zinc-300 hover:bg-white/[0.06]"
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate font-medium">{opt.label}</div>
+                      {opt.sublabel && (
+                        <div className="truncate text-[11px] text-zinc-400">{opt.sublabel}</div>
+                      )}
+                    </div>
+                    {isSelected && <Check className="h-4 w-4 shrink-0 text-[#C084FC]" />}
+                  </button>
+                );
+              })
+            )}
+          </animated.div>
+        ) : null
+      )}
+    </div>
+  );
+}

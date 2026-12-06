@@ -1,0 +1,92 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/db";
+import { getCurrentUser } from "@/lib/auth";
+import { getModelsForProvider } from "@/lib/models";
+
+export async function POST(req: Request) {
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const body = await req.json().catch(() => ({}));
+  let provider = String(body.provider ?? "");
+  let baseUrl = String(body.baseUrl ?? "");
+  let apiKey = String(body.apiKey ?? "");
+
+  if (typeof body.integrationId === "string" && body.integrationId) {
+    const intg = await prisma.aiIntegration.findFirst({
+      where: { id: body.integrationId, userId: user.id },
+    });
+    if (intg) {
+      provider = intg.provider;
+      baseUrl = intg.baseUrl;
+      apiKey = intg.apiKey;
+    }
+  }
+
+  const fallback = getModelsForProvider(provider || undefined);
+
+  if (!apiKey || provider === "mock" || provider === "anthropic") {
+    return NextResponse.json({ models: fallback, source: "curated" });
+  }
+
+  try {
+    if (provider === "gemini") {
+      const cleanBase = (baseUrl || "https://generativelanguage.googleapis.com/v1beta").replace(
+        /\/$/,
+        ""
+      );
+      const res = await fetch(`${cleanBase}/models?key=${encodeURIComponent(apiKey)}`, {
+        signal: AbortSignal.timeout(6000),
+      });
+      if (!res.ok) {
+        return NextResponse.json({ models: fallback, source: "curated" });
+      }
+      const data = await res.json();
+      const live = (data.models ?? [])
+        .filter(
+          (m: { name?: string; supportedGenerationMethods?: string[] }) =>
+            m.name?.includes("gemini") &&
+            m.supportedGenerationMethods?.includes("generateContent")
+        )
+        .map((m: { name: string; displayName?: string }) => {
+          const id = m.name.replace(/^models\//, "");
+          return {
+            value: id,
+            label: id,
+            sublabel: m.displayName || "Google Gemini",
+          };
+        });
+      return NextResponse.json({
+        models: live.length > 0 ? live : fallback,
+        source: live.length > 0 ? "live" : "curated",
+      });
+    }
+
+    if (provider === "openai-compatible" && baseUrl) {
+      const cleanBase = baseUrl.replace(/\/$/, "");
+      const res = await fetch(`${cleanBase}/models`, {
+        headers: { Authorization: `Bearer ${apiKey}` },
+        signal: AbortSignal.timeout(6000),
+      });
+      if (!res.ok) {
+        return NextResponse.json({ models: fallback, source: "curated" });
+      }
+      const data = await res.json();
+      const live = (data.data ?? [])
+        .slice(0, 40)
+        .map((m: { id: string; owned_by?: string }) => ({
+          value: m.id,
+          label: m.id,
+          sublabel: m.owned_by || "Live API model",
+        }));
+      return NextResponse.json({
+        models: live.length > 0 ? live : fallback,
+        source: live.length > 0 ? "live" : "curated",
+      });
+    }
+  } catch {
+    // fall back to curated list on timeout/network error
+  }
+
+  return NextResponse.json({ models: fallback, source: "curated" });
+}

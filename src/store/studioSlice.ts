@@ -1,0 +1,220 @@
+import { createAsyncThunk, createSlice, type PayloadAction } from "@reduxjs/toolkit";
+import type { FlowNodeData, FlowNodeType, ToolCallRecord } from "@/lib/types";
+
+export type StudioUser = {
+  email: string;
+  name: string;
+};
+
+export type StudioTool = {
+  id: string;
+  name: string;
+  description: string;
+  type: string;
+  parameters?: Record<string, unknown>;
+  config?: Record<string, unknown>;
+};
+
+export type StudioIntegration = {
+  id: string;
+  name: string;
+  provider: string;
+  baseUrl: string;
+  defaultModel: string;
+  isDefault: boolean;
+  hasKey: boolean;
+  apiKeyMasked: string;
+};
+
+export type StudioSandboxRun = {
+  id: string;
+  input: string;
+  output: string | null;
+  toolCalls: ToolCallRecord[] | null;
+  tokensUsed: number | null;
+  durationMs: number | null;
+  status: string;
+  createdAt: string;
+};
+
+export type StudioAgent = {
+  id: string;
+  name: string;
+  description: string | null;
+  integrationId: string | null;
+  model: string;
+  systemPrompt: string;
+  temperature: number;
+  maxTokens: number;
+  tools: Array<{ toolId: string; tool: StudioTool }>;
+  sandboxRuns?: StudioSandboxRun[];
+};
+
+export type StudioWorkflow = {
+  id: string;
+  name: string;
+  description: string | null;
+  nodes: Array<{
+    id: string;
+    type: FlowNodeType;
+    position: { x: number; y: number };
+    data: FlowNodeData;
+  }>;
+  edges: Array<{
+    id: string;
+    source: string;
+    target: string;
+    sourceHandle?: string | null;
+    targetHandle?: string | null;
+    label?: string;
+  }>;
+};
+
+interface StudioState {
+  user: StudioUser | null;
+  authChecked: boolean;
+  agents: StudioAgent[];
+  flows: StudioWorkflow[];
+  tools: StudioTool[];
+  integrations: StudioIntegration[];
+  status: "idle" | "loading" | "ready" | "error";
+  initialized: boolean;
+}
+
+const initialState: StudioState = {
+  user: null,
+  authChecked: false,
+  agents: [],
+  flows: [],
+  tools: [],
+  integrations: [],
+  status: "idle",
+  initialized: false,
+};
+
+export const fetchStudioData = createAsyncThunk(
+  "studio/fetchAll",
+  async (_arg: { force?: boolean } | undefined, { rejectWithValue }) => {
+    const res = await fetch("/api/bootstrap");
+    if (res.status === 401) {
+      return rejectWithValue("UNAUTHENTICATED");
+    }
+    if (!res.ok) {
+      return rejectWithValue("FETCH_ERROR");
+    }
+    return res.json();
+  },
+  {
+    condition: (arg, { getState }) => {
+      if (arg?.force) return true;
+      const state = getState() as { studio: StudioState };
+      return !state.studio.initialized && state.studio.status !== "loading";
+    },
+  }
+);
+
+const studioSlice = createSlice({
+  name: "studio",
+  initialState,
+  reducers: {
+    setUser(state, action: PayloadAction<StudioUser | null>) {
+      state.user = action.payload;
+      state.authChecked = true;
+    },
+    logoutStudio(state) {
+      state.user = null;
+      state.authChecked = true;
+      state.agents = [];
+      state.flows = [];
+      state.tools = [];
+      state.integrations = [];
+      state.initialized = false;
+      state.status = "idle";
+    },
+    upsertAgent(state, action: PayloadAction<StudioAgent>) {
+      const idx = state.agents.findIndex((a) => a.id === action.payload.id);
+      if (idx >= 0) {
+        state.agents[idx] = { ...state.agents[idx], ...action.payload };
+      } else {
+        state.agents.unshift(action.payload);
+      }
+    },
+    removeAgent(state, action: PayloadAction<string>) {
+      state.agents = state.agents.filter((a) => a.id !== action.payload);
+    },
+    upsertFlow(state, action: PayloadAction<StudioWorkflow>) {
+      const idx = state.flows.findIndex((f) => f.id === action.payload.id);
+      if (idx >= 0) {
+        state.flows[idx] = { ...state.flows[idx], ...action.payload };
+      } else {
+        state.flows.unshift(action.payload);
+      }
+    },
+    removeFlow(state, action: PayloadAction<string>) {
+      state.flows = state.flows.filter((f) => f.id !== action.payload);
+    },
+    addIntegration(state, action: PayloadAction<StudioIntegration>) {
+      if (action.payload.isDefault) {
+        state.integrations = state.integrations.map((i) => ({ ...i, isDefault: false }));
+      }
+      state.integrations.unshift(action.payload);
+    },
+    removeIntegration(state, action: PayloadAction<string>) {
+      state.integrations = state.integrations.filter((i) => i.id !== action.payload);
+    },
+    setDefaultIntegration(state, action: PayloadAction<string>) {
+      state.integrations = state.integrations.map((i) => ({
+        ...i,
+        isDefault: i.id === action.payload,
+      }));
+    },
+    addTool(state, action: PayloadAction<StudioTool>) {
+      state.tools.push(action.payload);
+    },
+    removeTool(state, action: PayloadAction<string>) {
+      state.tools = state.tools.filter((t) => t.id !== action.payload);
+    },
+  },
+  extraReducers: (builder) => {
+    builder
+      .addCase(fetchStudioData.pending, (state) => {
+        state.status = "loading";
+      })
+      .addCase(fetchStudioData.fulfilled, (state, action) => {
+        state.user = action.payload.user ?? state.user;
+        state.authChecked = true;
+        state.agents = action.payload.agents;
+        state.flows = action.payload.flows;
+        state.tools = action.payload.tools;
+        state.integrations = action.payload.integrations;
+        state.status = "ready";
+        state.initialized = true;
+      })
+      .addCase(fetchStudioData.rejected, (state, action) => {
+        state.authChecked = true;
+        if (action.payload === "UNAUTHENTICATED") {
+          state.user = null;
+          state.initialized = false;
+          state.status = "idle";
+        } else {
+          state.status = "error";
+        }
+      });
+  },
+});
+
+export const {
+  setUser,
+  logoutStudio,
+  upsertAgent,
+  removeAgent,
+  upsertFlow,
+  removeFlow,
+  addIntegration,
+  removeIntegration,
+  setDefaultIntegration,
+  addTool,
+  removeTool,
+} = studioSlice.actions;
+
+export default studioSlice.reducer;

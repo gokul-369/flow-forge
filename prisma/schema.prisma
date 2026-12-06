@@ -1,0 +1,152 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String          @id @default(cuid())
+  email        String          @unique
+  name         String
+  passwordHash String
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  integrations AiIntegration[]
+  agents       Agent[]
+  tools        Tool[]
+  workflows    Workflow[]
+}
+
+model AiIntegration {
+  id           String   @id @default(cuid())
+  userId       String?
+  user         User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name         String
+  provider     String   @default("openai-compatible") // openai-compatible | anthropic | gemini | mock
+  baseUrl      String   @default("https://api.openai.com/v1")
+  apiKey       String   @default("")
+  defaultModel String   @default("gpt-4o-mini")
+  isDefault    Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  agents       Agent[]
+
+  @@index([userId])
+}
+
+model Agent {
+  id            String         @id @default(cuid())
+  userId        String?
+  user          User?          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name          String
+  description   String?
+  integrationId String?
+  integration   AiIntegration? @relation(fields: [integrationId], references: [id], onDelete: SetNull)
+  model         String         @default("gpt-4o-mini")
+  systemPrompt  String
+  temperature   Float          @default(0.7)
+  maxTokens     Int            @default(2048)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  tools         AgentTool[]
+  sandboxRuns   SandboxRun[]
+
+  @@index([userId])
+}
+
+model Tool {
+  id          String      @id @default(cuid())
+  userId      String?
+  user        User?       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  description String
+  type        String      @default("BUILTIN") // BUILTIN | HTTP_WEBHOOK
+  parameters  Json
+  config      Json
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  agents      AgentTool[]
+
+  @@unique([userId, name])
+  @@index([userId])
+}
+
+model AgentTool {
+  agentId String
+  toolId  String
+  agent   Agent  @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  tool    Tool   @relation(fields: [toolId], references: [id], onDelete: Cascade)
+
+  @@id([agentId, toolId])
+}
+
+model SandboxRun {
+  id         String   @id @default(cuid())
+  agentId    String
+  agent      Agent    @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  input      String
+  output     String?
+  toolCalls  Json?
+  tokensUsed Int?
+  durationMs Int?
+  status     String   @default("COMPLETED") // PENDING | RUNNING | COMPLETED | FAILED
+  error      String?
+  createdAt  DateTime @default(now())
+}
+
+model Workflow {
+  id          String        @id @default(cuid())
+  userId      String?
+  user        User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  nodes       Json
+  edges       Json
+  viewport    Json?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  runs        WorkflowRun[]
+
+  @@index([userId])
+}
+
+model WorkflowRun {
+  id          String          @id @default(cuid())
+  workflowId  String
+  workflow    Workflow        @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  status      String          @default("PENDING") // PENDING | RUNNING | COMPLETED | FAILED
+  input       Json
+  output      Json?
+  error       String?
+  startedAt   DateTime        @default(now())
+  completedAt DateTime?
+
+  nodeLogs    NodeExecution[]
+}
+
+model NodeExecution {
+  id          String      @id @default(cuid())
+  runId       String
+  run         WorkflowRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  nodeId      String
+  nodeType    String
+  status      String      @default("PENDING") // PENDING | RUNNING | COMPLETED | FAILED | SKIPPED
+  input       Json?
+  output      Json?
+  toolCalls   Json?
+  tokensUsed  Int?
+  durationMs  Int?
+  error       String?
+  startedAt   DateTime?
+  completedAt DateTime?
+
+  @@index([runId, nodeId])
+}
