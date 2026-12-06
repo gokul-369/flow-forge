@@ -692,7 +692,7 @@ console.log(data.output);`;
                               type="button"
                               key={item.type}
                               onClick={() => addNode(item.type)}
-                              className="canvas-subcard flex items-start gap-3 rounded-xl p-3 text-left transition hover:border-indigo-400 dark:hover:border-indigo-500"
+                              className="flex items-start gap-3 rounded-xl border border-[#E4E2DA] bg-white p-3 text-left transition hover:border-indigo-400 dark:border-[#2C2C38] dark:bg-[#14141A] dark:hover:border-indigo-500"
                             >
                               <span
                                 className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${item.color}`}
@@ -730,7 +730,7 @@ console.log(data.output);`;
                               key={tile.toolName}
                               disabled={Boolean(addingConnector)}
                               onClick={() => addConnectorNode(tile)}
-                              className="canvas-subcard flex items-center gap-2.5 rounded-xl p-2.5 text-left transition hover:border-indigo-400 disabled:opacity-60 dark:hover:border-indigo-500"
+                              className="flex items-center gap-2.5 rounded-xl border border-[#E4E2DA] bg-white p-2.5 text-left transition hover:border-indigo-400 disabled:opacity-60 dark:border-[#2C2C38] dark:bg-[#14141A] dark:hover:border-indigo-500"
                             >
                               <span className="canvas-card flex h-7 w-7 shrink-0 items-center justify-center rounded-lg p-1.5">
                                 {busy ? (

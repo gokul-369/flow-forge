@@ -316,7 +316,7 @@ export default function IntegrationsPage() {
         </div>
       )}
 
-      <div className="relative overflow-hidden">
+      <div className="relative overflow-visible">
         {tabTransition((style, tab) => (
           <animated.div
             style={{
