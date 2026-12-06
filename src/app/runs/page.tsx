@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { animated, useTransition } from "@react-spring/web";
 import {
   Activity,
   Bot,
@@ -27,6 +28,14 @@ export default function RunsPage() {
 
   const wfList = liveWorkflowRuns ?? workflowRuns;
   const sbList = liveSandboxRuns ?? sandboxRuns;
+
+  const tabTransition = useTransition(tab, {
+    exitBeforeEnter: true,
+    from: { opacity: 0, x: tab === "sandbox" ? 28 : -28 },
+    enter: { opacity: 1, x: 0 },
+    leave: { opacity: 0, x: tab === "sandbox" ? -28 : 28 },
+    config: { mass: 0.7, tension: 320, friction: 26 },
+  });
 
   async function handleRefresh() {
     setRefreshing(true);
@@ -85,8 +94,15 @@ export default function RunsPage() {
         </div>
       </div>
 
-      <div className="canvas-card rounded-2xl p-5">
-        {tab === "workflows" ? (
+      <div className="canvas-card overflow-hidden rounded-2xl p-5">
+        {tabTransition((style, currentTab) => (
+          <animated.div
+            style={{
+              opacity: style.opacity,
+              transform: style.x.to((x) => `translateX(${x}px)`),
+            }}
+          >
+            {currentTab === "workflows" ? (
           wfList.length === 0 ? (
             <div className="rounded-xl border border-dashed border-[#E4E2DA] p-10 text-center text-xs text-zinc-400 dark:border-[#2C2C38]">
               No workflow runs yet. Execute a workflow in Flow Canvas to inspect traces here.
@@ -210,6 +226,8 @@ export default function RunsPage() {
             </table>
           </div>
         )}
+          </animated.div>
+        ))}
       </div>
 
       {/* Workflow Trace Drawer */}

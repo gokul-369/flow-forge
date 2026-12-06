@@ -264,6 +264,7 @@ export default function IntegrationsPage() {
   const modelOptions = liveModels ?? getModelsForProvider(provider);
 
   const tabTransition = useTransition(activeTab, {
+    exitBeforeEnter: true,
     from: {
       opacity: 0,
       x: activeTab === "tools" ? 28 : -28,
@@ -272,12 +273,8 @@ export default function IntegrationsPage() {
     leave: {
       opacity: 0,
       x: activeTab === "tools" ? -28 : 28,
-      position: "absolute" as const,
-      top: 0,
-      left: 0,
-      right: 0,
     },
-    config: { mass: 0.85, tension: 260, friction: 24 },
+    config: { mass: 0.7, tension: 320, friction: 26 },
   });
 
   return (
@@ -325,10 +322,6 @@ export default function IntegrationsPage() {
             style={{
               opacity: style.opacity,
               transform: style.x.to((x) => `translateX(${x}px)`),
-              position: style.position,
-              top: style.top,
-              left: style.left,
-              right: style.right,
             }}
           >
             {tab === "providers" ? (
@@ -611,6 +604,36 @@ export default function IntegrationsPage() {
             </div>
 
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setToolName("");
+                  setToolDesc("");
+                  setToolMethod("POST");
+                  setToolUrl("");
+                  setToolAuthHeader("");
+                  setToolParams(
+                    '{\n  "type": "object",\n  "properties": {\n    "query": { "type": "string", "description": "Input query" }\n  },\n  "required": ["query"]\n}'
+                  );
+                }}
+                className={`flex items-center gap-2.5 rounded-xl border border-dashed p-3 text-left transition-all ${
+                  toolName === ""
+                    ? "border-indigo-600 bg-indigo-50/60 dark:border-indigo-500 dark:bg-indigo-500/10"
+                    : "border-[#E4E2DA] bg-white hover:border-indigo-400 dark:border-[#2C2C38] dark:bg-[#14141A]"
+                }`}
+              >
+                <span className="canvas-subcard flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-indigo-600 dark:text-indigo-400">
+                  <Plus className="h-4 w-4" />
+                </span>
+                <div className="min-w-0">
+                  <div className="truncate text-xs font-semibold text-zinc-900 dark:text-white">
+                    Custom Tool
+                  </div>
+                  <div className="truncate text-[10px] text-zinc-500 dark:text-zinc-400">
+                    Any REST API
+                  </div>
+                </div>
+              </button>
               {APP_CONNECTOR_TILES.map((tile) => {
                 const active = toolName === tile.toolName;
                 return (

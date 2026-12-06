@@ -510,10 +510,11 @@ export function FlowCanvas() {
 
   const geniePortalTransition = useTransition(activeDockPortal, {
     keys: (portal) => portal ?? "closed",
-    from: { opacity: 0, x: 24, y: 22, scaleX: 0.84, scaleY: 0.55 },
+    exitBeforeEnter: true,
+    from: { opacity: 0, x: 36, y: 20, scaleX: 0.86, scaleY: 0.6 },
     enter: { opacity: 1, x: 0, y: 0, scaleX: 1, scaleY: 1 },
-    leave: { opacity: 0, x: -24, y: 16, scaleX: 0.88, scaleY: 0.6 },
-    config: { mass: 0.85, tension: 280, friction: 24 },
+    leave: { opacity: 0, x: -36, y: 14, scaleX: 0.88, scaleY: 0.65 },
+    config: { mass: 0.65, tension: 380, friction: 26 },
   });
 
   const selectedNode = nodes.find((n) => n.id === selectedNodeId);

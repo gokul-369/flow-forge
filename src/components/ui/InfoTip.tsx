@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Info } from "lucide-react";
 
 interface InfoTipProps {
@@ -9,6 +10,19 @@ interface InfoTipProps {
 
 export function InfoTip({ text }: InfoTipProps) {
   const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open || !btnRef.current) return;
+    const rect = btnRef.current.getBoundingClientRect();
+    const tooltipWidth = 240;
+    const clampedLeft = Math.min(
+      Math.max(8, rect.left + rect.width / 2 - tooltipWidth / 2),
+      window.innerWidth - tooltipWidth - 8
+    );
+    setPos({ top: rect.top - 8, left: clampedLeft });
+  }, [open]);
 
   return (
     <span
@@ -17,6 +31,7 @@ export function InfoTip({ text }: InfoTipProps) {
       onMouseLeave={() => setOpen(false)}
     >
       <button
+        ref={btnRef}
         type="button"
         onClick={() => setOpen((o) => !o)}
         onBlur={() => setOpen(false)}
@@ -25,14 +40,25 @@ export function InfoTip({ text }: InfoTipProps) {
       >
         <Info className="h-3 w-3" />
       </button>
-      {open && (
-        <span
-          role="tooltip"
-          className="canvas-card pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 w-60 -translate-x-1/2 rounded-xl px-3 py-2 text-[11px] font-normal normal-case tracking-normal leading-relaxed text-zinc-700 shadow-xl dark:text-zinc-200"
-        >
-          {text}
-        </span>
-      )}
+      {open &&
+        pos &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <span
+            role="tooltip"
+            style={{
+              position: "fixed",
+              top: pos.top,
+              left: pos.left,
+              width: 240,
+              transform: "translateY(-100%)",
+            }}
+            className="canvas-card pointer-events-none z-[9999] rounded-xl px-3 py-2 text-[11px] font-normal normal-case tracking-normal leading-relaxed text-zinc-700 shadow-xl dark:text-zinc-200"
+          >
+            {text}
+          </span>,
+          document.body
+        )}
     </span>
   );
 }

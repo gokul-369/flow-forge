@@ -9,8 +9,8 @@
   --canvas-surface: #f7f8fa;
   --canvas-dot: #cbd5e1;
   --card-bg: #ffffff;
-  --card-subtle: #f4f5f7;
-  --card-border: #e2e4ea;
+  --card-subtle: #f9fafb;
+  --card-border: #e5e7eb;
   --text-primary: #18181b;
   --text-secondary: #52525b;
   --accent-primary: #4f46e5;
@@ -115,6 +115,7 @@ button:disabled {
 }
 .react-flow__controls-button svg {
   fill: currentColor !important;
+  stroke: currentColor !important;
 }
 .react-flow__minimap {
   border: 1px solid var(--card-border) !important;
@@ -150,27 +151,4 @@ button:disabled {
 }
 *::-webkit-scrollbar {
   display: none;
-}
-
-/* React Flow Light & Dark Studio Canvas overrides */
-.react-flow__controls {
-  border-radius: 12px;
-  overflow: hidden;
-  border: 1px solid var(--card-border);
-  box-shadow: var(--card-shadow);
-}
-.react-flow__controls button {
-  background-color: var(--card-bg);
-  border-color: var(--card-border);
-  color: var(--text-primary);
-}
-.react-flow__controls button:hover {
-  background-color: var(--card-subtle);
-}
-.react-flow__minimap {
-  background-color: var(--card-bg);
-  border: 1px solid var(--card-border);
-  border-radius: 12px;
-  overflow: hidden;
-  box-shadow: var(--card-shadow);
 }
