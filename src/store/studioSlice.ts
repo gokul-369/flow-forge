@@ -70,6 +70,47 @@ export type StudioWorkflow = {
   }>;
 };
 
+export type StudioMetrics = {
+  totalRuns: number;
+  successRate: number;
+  avgLatencyMs: number;
+  totalTokens: number;
+};
+
+export type StudioWorkflowRun = {
+  id: string;
+  workflowId: string;
+  status: string;
+  input: unknown;
+  output: unknown;
+  error: string | null;
+  startedAt: string;
+  completedAt: string | null;
+  workflow?: { id: string; name: string };
+  nodeLogs?: Array<{
+    id: string;
+    nodeId: string;
+    nodeType: string;
+    status: string;
+    durationMs: number | null;
+    tokensUsed: number | null;
+    output: unknown;
+    error: string | null;
+  }>;
+};
+
+export type StudioAgentSandboxLog = {
+  id: string;
+  agentId: string;
+  input: string;
+  output: string | null;
+  tokensUsed: number | null;
+  durationMs: number | null;
+  status: string;
+  createdAt: string;
+  agent?: { id: string; name: string; model: string };
+};
+
 interface StudioState {
   user: StudioUser | null;
   authChecked: boolean;
@@ -77,6 +118,9 @@ interface StudioState {
   flows: StudioWorkflow[];
   tools: StudioTool[];
   integrations: StudioIntegration[];
+  workflowRuns: StudioWorkflowRun[];
+  sandboxRuns: StudioAgentSandboxLog[];
+  metrics: StudioMetrics;
   status: "idle" | "loading" | "ready" | "error";
   initialized: boolean;
 }
@@ -88,6 +132,9 @@ const initialState: StudioState = {
   flows: [],
   tools: [],
   integrations: [],
+  workflowRuns: [],
+  sandboxRuns: [],
+  metrics: { totalRuns: 0, successRate: 100, avgLatencyMs: 0, totalTokens: 0 },
   status: "idle",
   initialized: false,
 };
@@ -187,6 +234,14 @@ const studioSlice = createSlice({
         state.flows = action.payload.flows;
         state.tools = action.payload.tools;
         state.integrations = action.payload.integrations;
+        state.workflowRuns = action.payload.workflowRuns ?? [];
+        state.sandboxRuns = action.payload.sandboxRuns ?? [];
+        state.metrics = action.payload.metrics ?? {
+          totalRuns: 0,
+          successRate: 100,
+          avgLatencyMs: 0,
+          totalTokens: 0,
+        };
         state.status = "ready";
         state.initialized = true;
       })

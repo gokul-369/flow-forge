@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { animated, useSpring } from "@react-spring/web";
 import {
+  Activity,
   Bot,
   GitBranch,
   LayoutGrid,
@@ -14,6 +15,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Plug,
+  Settings,
   X,
 } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "@/store";
@@ -24,7 +26,9 @@ const navItems = [
   { href: "/", label: "Overview", icon: LayoutGrid },
   { href: "/agents", label: "Agent Studio", icon: Bot },
   { href: "/flows", label: "Flow Canvas", icon: GitBranch },
+  { href: "/runs", label: "Execution Runs", icon: Activity },
   { href: "/integrations", label: "AI & Tools", icon: Plug },
+  { href: "/settings", label: "Settings", icon: Settings },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -37,7 +41,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
-  const { user, authChecked, agents, flows, integrations } = useAppSelector(
+  const { user, authChecked, agents, flows, integrations, metrics } = useAppSelector(
     (s) => s.studio
   );
   const activePath = isPending && pendingPath ? pendingPath : pathname;
@@ -175,6 +179,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 ? agents.length
                 : item.href === "/flows"
                 ? flows.length
+                : item.href === "/runs"
+                ? metrics.totalRuns
                 : item.href === "/integrations"
                 ? integrations.length
                 : null;
