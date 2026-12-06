@@ -86,75 +86,77 @@ export function FlowNodeCard({ data, selected }: NodeProps) {
 
   return (
     <div
-      className={`canvas-card relative min-w-[230px] max-w-[270px] overflow-hidden rounded-2xl transition ${statusRing}`}
+      className={`canvas-card relative min-w-[240px] max-w-[280px] overflow-hidden rounded-2xl transition-shadow ${statusRing}`}
     >
-      {/* Left Pigment Stripe */}
-      <div className={`absolute inset-y-0 left-0 w-1 ${meta.stripe}`} />
-
       {nodeType !== "trigger" && (
         <Handle
           type="target"
           position={Position.Left}
-          className="!h-3 !w-3 !border-2 !border-white !bg-zinc-400 dark:!border-[#181920]"
+          className="!-left-1.5 !h-3.5 !w-3.5 !rounded-full !border-2 !border-white !bg-indigo-500 shadow-xs dark:!border-[#181920]"
         />
       )}
 
-      <div className="pl-3.5 pr-3 py-3">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className={`flex h-6 w-6 items-center justify-center rounded-lg ${meta.badge}`}>
-              {nodeType === "agent" && nodeData.agentModel ? (
-                <AgentModelIcon model={nodeData.agentModel} className="h-3.5 w-3.5" />
-              ) : (
-                <Icon className="h-3.5 w-3.5" />
-              )}
-            </span>
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-              {meta.title}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1">
-            {status === "running" && (
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-600 dark:text-indigo-400" />
+      {/* Studio Card Header Band */}
+      <div className="canvas-subcard flex items-center justify-between gap-2 border-x-0 border-t-0 px-3.5 py-2">
+        <div className="flex items-center gap-2">
+          <span className={`h-2 w-2 rounded-full ${meta.stripe}`} />
+          <span className={`flex h-5 w-5 items-center justify-center rounded-md ${meta.badge}`}>
+            {nodeType === "agent" && nodeData.agentModel ? (
+              <AgentModelIcon model={nodeData.agentModel} className="h-3.5 w-3.5" />
+            ) : (
+              <Icon className="h-3 w-3" />
             )}
-            {status === "completed" && (
-              <span className="flex items-center gap-1 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                {nodeData.durationMs ? `${nodeData.durationMs}ms` : ""}
-              </span>
-            )}
-            {status === "error" && <XCircle className="h-3.5 w-3.5 text-red-500" />}
-            {status === "skipped" && <span className="text-[10px] text-zinc-400">skipped</span>}
-          </div>
+          </span>
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            {meta.title}
+          </span>
         </div>
 
-        <div className="mt-2 truncate text-sm font-semibold text-zinc-900 dark:text-white">
+        <div className="flex items-center gap-1">
+          {status === "running" && (
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-600 dark:text-indigo-400" />
+          )}
+          {status === "completed" && (
+            <span className="flex items-center gap-1 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">
+              <CheckCircle2 className="h-3 w-3" />
+              {nodeData.durationMs ? `${nodeData.durationMs}ms` : ""}
+            </span>
+          )}
+          {status === "error" && <XCircle className="h-3.5 w-3.5 text-red-500" />}
+          {status === "skipped" && <span className="text-[10px] text-zinc-400">skipped</span>}
+        </div>
+      </div>
+
+      {/* Studio Card Body */}
+      <div className="px-3.5 py-3">
+        <div className="truncate text-sm font-semibold text-zinc-900 dark:text-white">
           {nodeData.label}
         </div>
 
-        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-          {nodeData.agentName && (
-            <span className="canvas-subcard inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-medium text-indigo-600 dark:text-indigo-300">
-              {nodeData.agentName}
-            </span>
-          )}
-          {nodeData.agentModel && (
-            <span className="canvas-subcard rounded-md px-1.5 py-0.5 font-mono text-[9px] text-zinc-500 dark:text-zinc-400">
-              {nodeData.agentModel}
-            </span>
-          )}
-          {nodeData.toolName && (
-            <span className="canvas-subcard rounded-md px-2 py-0.5 font-mono text-[10px] text-sky-600 dark:text-sky-300">
-              {nodeData.toolName}
-            </span>
-          )}
-          {nodeData.conditionExpr && (
-            <span className="canvas-subcard rounded-md px-2 py-0.5 font-mono text-[10px] text-amber-700 dark:text-amber-300">
-              {nodeData.conditionExpr}
-            </span>
-          )}
-        </div>
+        {(nodeData.agentName || nodeData.agentModel || nodeData.toolName || nodeData.conditionExpr) && (
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            {nodeData.agentName && (
+              <span className="inline-flex items-center gap-1 rounded-md bg-indigo-50 px-2 py-0.5 text-[10px] font-medium text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+                {nodeData.agentName}
+              </span>
+            )}
+            {nodeData.agentModel && (
+              <span className="canvas-subcard rounded-md px-1.5 py-0.5 font-mono text-[9px] text-zinc-600 dark:text-zinc-300">
+                {nodeData.agentModel}
+              </span>
+            )}
+            {nodeData.toolName && (
+              <span className="rounded-md bg-sky-50 px-2 py-0.5 font-mono text-[10px] text-sky-700 dark:bg-sky-500/15 dark:text-sky-300">
+                {nodeData.toolName}
+              </span>
+            )}
+            {nodeData.conditionExpr && (
+              <span className="rounded-md bg-amber-50 px-2 py-0.5 font-mono text-[10px] text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
+                {nodeData.conditionExpr}
+              </span>
+            )}
+          </div>
+        )}
 
         {nodeData.streamPreview && (
           <div className="canvas-subcard mt-2 line-clamp-2 rounded-lg p-2 font-mono text-[10px] text-zinc-700 dark:text-zinc-200">

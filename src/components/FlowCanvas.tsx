@@ -539,6 +539,7 @@ console.log(data.output);`;
           ) : (
             <ReactFlow
               style={{ backgroundColor: "var(--canvas-surface)" }}
+              proOptions={{ hideAttribution: true }}
               nodes={nodes}
               edges={edges}
               nodeTypes={nodeTypes}
@@ -553,7 +554,10 @@ console.log(data.output);`;
                 e.preventDefault();
                 setNodeMenu({ x: e.clientX, y: e.clientY, node });
               }}
-              onPaneClick={() => setSelectedNodeId(null)}
+              onPaneClick={() => {
+                setSelectedNodeId(null);
+                setActiveDockPortal((p) => (p === "inspector" ? null : p));
+              }}
               fitView
             >
               <Background
@@ -894,9 +898,21 @@ console.log(data.output);`;
 
           <button
             type="button"
-            onClick={() => setActiveDockPortal((p) => (p === "inspector" ? null : "inspector"))}
+            onClick={() => {
+              if (activeDockPortal === "inspector") {
+                setActiveDockPortal(null);
+              } else {
+                if (!selectedNodeId && nodes[0]) {
+                  setSelectedNodeId(nodes[0].id);
+                }
+                if (selectedNodeId || nodes[0]) {
+                  setActiveDockPortal("inspector");
+                }
+              }
+            }}
+            disabled={nodes.length === 0}
             title="Node Inspector"
-            className={`rounded-xl p-2 transition ${
+            className={`rounded-xl p-2 transition disabled:opacity-40 ${
               activeDockPortal === "inspector"
                 ? "bg-indigo-600 text-white"
                 : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-white/[0.06]"
