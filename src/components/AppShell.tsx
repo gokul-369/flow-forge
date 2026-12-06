@@ -7,13 +7,13 @@ import { animated, useSpring } from "@react-spring/web";
 import {
   Activity,
   Bot,
+  ChevronLeft,
+  ChevronRight,
   GitBranch,
   LayoutGrid,
   Loader2,
   LogOut,
   Menu,
-  PanelLeftClose,
-  PanelLeftOpen,
   Plug,
   Settings,
   X,
@@ -118,10 +118,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const renderSidebar = (measureRefs: boolean, isCollapsed: boolean) => (
     <div className="flex h-full flex-col justify-between bg-[#0d0e16]/90 p-3 backdrop-blur-2xl">
       <div>
-        {/* Brand & Collapse Toggle */}
+        {/* Brand Header */}
         <div
           className={`mb-6 flex items-center ${
-            isCollapsed ? "flex-col gap-2.5" : "justify-between"
+            isCollapsed ? "justify-center" : "justify-between"
           } rounded-xl border border-white/[0.08] bg-white/[0.04] px-2.5 py-2.5 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]`}
         >
           <Link
@@ -140,21 +140,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
             )}
           </Link>
-
-          {measureRefs && (
-            <button
-              type="button"
-              onClick={() => setCollapsed((c) => !c)}
-              className="rounded-lg p-1 text-zinc-400 transition hover:bg-white/[0.08] hover:text-white"
-              title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-            >
-              {isCollapsed ? (
-                <PanelLeftOpen className="h-4 w-4" />
-              ) : (
-                <PanelLeftClose className="h-4 w-4" />
-              )}
-            </button>
-          )}
         </div>
 
         {/* Nav Section with Sliding Spring Pill */}
@@ -295,9 +280,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Collapsible Desktop Left Sidebar Rail */}
       <animated.aside
         style={sidebarSpring}
-        className="hidden shrink-0 overflow-hidden border-r border-white/[0.08] lg:block"
+        className="group/sidebar relative hidden shrink-0 border-r border-white/[0.08] lg:block"
       >
-        <div className="sticky top-0 h-screen">{renderSidebar(true, collapsed)}</div>
+        <div className="sticky top-0 h-screen overflow-hidden">
+          {renderSidebar(true, collapsed)}
+        </div>
+        <button
+          type="button"
+          onClick={() => setCollapsed((c) => !c)}
+          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          className="fixed top-6 z-40 flex h-6 w-6 -translate-x-1/2 items-center justify-center rounded-full border border-white/[0.14] bg-[#141521] text-zinc-400 shadow-lg transition hover:border-[#7C5CFF] hover:text-white"
+          style={{ left: collapsed ? 74 : 240 }}
+        >
+          {collapsed ? (
+            <ChevronRight className="h-3.5 w-3.5" />
+          ) : (
+            <ChevronLeft className="h-3.5 w-3.5" />
+          )}
+        </button>
       </animated.aside>
 
       {/* Mobile Drawer */}
