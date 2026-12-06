@@ -46,10 +46,10 @@ export default function RunsPage() {
     <SpringFadeIn className="mx-auto w-full max-w-6xl space-y-6 px-6 py-8">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="font-display text-2xl font-semibold tracking-tight text-zinc-900">
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-zinc-900 dark:text-white">
             Execution Runs &amp; Traces
           </h1>
-          <p className="mt-1 text-sm text-zinc-500">
+          <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
             Inspect node-by-node DAG execution logs, latency, token usage, and outputs.
           </p>
         </div>
@@ -77,7 +77,7 @@ export default function RunsPage() {
             type="button"
             onClick={handleRefresh}
             disabled={refreshing}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E2DA] bg-white px-3 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-50"
+            className="canvas-card inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium text-zinc-700 hover:border-indigo-400 disabled:opacity-50 dark:text-zinc-200"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
             Refresh
@@ -88,14 +88,14 @@ export default function RunsPage() {
       <div className="canvas-card rounded-2xl p-5">
         {tab === "workflows" ? (
           wfList.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-[#E4E2DA] p-10 text-center text-xs text-zinc-400">
+            <div className="rounded-xl border border-dashed border-[#E4E2DA] p-10 text-center text-xs text-zinc-400 dark:border-[#2C2C38]">
               No workflow runs yet. Execute a workflow in Flow Canvas to inspect traces here.
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-[#EFECE6] text-[11px] uppercase tracking-wider text-zinc-400">
+                  <tr className="border-b border-[#EFECE6] text-[11px] uppercase tracking-wider text-zinc-400 dark:border-[#2C2C38]">
                     <th className="pb-3 font-medium">Workflow</th>
                     <th className="pb-3 font-medium">Status</th>
                     <th className="pb-3 font-medium">Nodes</th>
@@ -104,7 +104,7 @@ export default function RunsPage() {
                     <th className="pb-3 text-right font-medium">Started</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#EFECE6]">
+                <tbody className="divide-y divide-[#EFECE6] dark:divide-[#2C2C38]">
                   {wfList.map((run) => {
                     const dur =
                       run.completedAt && run.startedAt
@@ -118,9 +118,9 @@ export default function RunsPage() {
                       <tr
                         key={run.id}
                         onClick={() => setSelectedWorkflowRun(run)}
-                        className="cursor-pointer transition hover:bg-zinc-50"
+                        className="cursor-pointer transition hover:bg-zinc-50 dark:hover:bg-[#1E1E26]"
                       >
-                        <td className="py-3.5 font-semibold text-zinc-900">
+                        <td className="py-3.5 font-semibold text-zinc-900 dark:text-white">
                           {run.workflow?.name ?? "Workflow"}
                         </td>
                         <td className="py-3.5">
@@ -137,10 +137,10 @@ export default function RunsPage() {
                             {run.status}
                           </span>
                         </td>
-                        <td className="py-3.5 font-mono text-zinc-500">
+                        <td className="py-3.5 font-mono text-zinc-500 dark:text-zinc-400">
                           {run.nodeLogs?.length ?? 0} steps
                         </td>
-                        <td className="py-3.5 font-mono text-zinc-700">{dur}ms</td>
+                        <td className="py-3.5 font-mono text-zinc-700 dark:text-zinc-300">{dur}ms</td>
                         <td className="py-3.5 font-mono text-zinc-500">{tokens}</td>
                         <td className="py-3.5 text-right text-zinc-400">
                           <span className="inline-flex items-center gap-1">
@@ -156,14 +156,14 @@ export default function RunsPage() {
             </div>
           )
         ) : sbList.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-[#E4E2DA] p-10 text-center text-xs text-zinc-400">
+          <div className="rounded-xl border border-dashed border-[#E4E2DA] p-10 text-center text-xs text-zinc-400 dark:border-[#2C2C38]">
             No sandbox runs yet. Test an agent in Agent Studio to inspect runs here.
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-[#EFECE6] text-[11px] uppercase tracking-wider text-zinc-400">
+                <tr className="border-b border-[#EFECE6] text-[11px] uppercase tracking-wider text-zinc-400 dark:border-[#2C2C38]">
                   <th className="pb-3 font-medium">Agent</th>
                   <th className="pb-3 font-medium">Prompt</th>
                   <th className="pb-3 font-medium">Status</th>
@@ -172,17 +172,17 @@ export default function RunsPage() {
                   <th className="pb-3 text-right font-medium">Created</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EFECE6]">
+              <tbody className="divide-y divide-[#EFECE6] dark:divide-[#2C2C38]">
                 {sbList.map((run) => (
                   <tr
                     key={run.id}
                     onClick={() => setSelectedSandboxRun(run)}
-                    className="cursor-pointer transition hover:bg-zinc-50"
+                    className="cursor-pointer transition hover:bg-zinc-50 dark:hover:bg-[#1E1E26]"
                   >
-                    <td className="py-3.5 font-semibold text-zinc-900">
+                    <td className="py-3.5 font-semibold text-zinc-900 dark:text-white">
                       {run.agent?.name ?? "Agent"}
                     </td>
-                    <td className="max-w-xs truncate py-3.5 text-zinc-600">{run.input}</td>
+                    <td className="max-w-xs truncate py-3.5 text-zinc-600 dark:text-zinc-300">{run.input}</td>
                     <td className="py-3.5">
                       <span
                         className={`inline-flex items-center gap-1 text-[11px] font-medium ${
@@ -197,7 +197,7 @@ export default function RunsPage() {
                         {run.status}
                       </span>
                     </td>
-                    <td className="py-3.5 font-mono text-zinc-700">
+                    <td className="py-3.5 font-mono text-zinc-700 dark:text-zinc-300">
                       {run.durationMs ?? 0}ms
                     </td>
                     <td className="py-3.5 font-mono text-zinc-500">{run.tokensUsed ?? 0}</td>
@@ -221,51 +221,51 @@ export default function RunsPage() {
       >
         {selectedWorkflowRun && (
           <div className="space-y-5">
-            <div className="flex items-start justify-between border-b border-[#EFECE6] pb-4">
+            <div className="flex items-start justify-between border-b border-[#EFECE6] pb-4 dark:border-[#2C2C38]">
               <div>
                 <div className="flex items-center gap-2">
-                  <Activity className="h-4 w-4 text-zinc-800" />
-                  <h3 className="text-base font-semibold text-zinc-900">
+                  <Activity className="h-4 w-4 text-zinc-800 dark:text-zinc-200" />
+                  <h3 className="text-base font-semibold text-zinc-900 dark:text-white">
                     {selectedWorkflowRun.workflow?.name ?? "Workflow Trace"}
                   </h3>
                 </div>
-                <p className="mt-1 font-mono text-[11px] text-zinc-500">
+                <p className="mt-1 font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
                   Run ID: {selectedWorkflowRun.id}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedWorkflowRun(null)}
-                className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900"
+                className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-[#22222C] dark:hover:text-white"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             <div className="space-y-3">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                 Node Execution Steps ({selectedWorkflowRun.nodeLogs?.length ?? 0})
               </div>
               {(selectedWorkflowRun.nodeLogs ?? []).map((n) => (
                 <div
                   key={n.id}
-                  className="rounded-xl border border-[#E4E2DA] bg-zinc-50 p-3.5"
+                  className="canvas-subcard rounded-xl p-3.5"
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-xs font-semibold text-zinc-900">
+                      <span className="font-mono text-xs font-semibold text-zinc-900 dark:text-white">
                         {n.nodeId}
                       </span>
-                      <span className="rounded border border-[#E4E2DA] bg-white px-1.5 py-0.5 text-[10px] uppercase text-zinc-500">
+                      <span className="canvas-card rounded px-1.5 py-0.5 text-[10px] uppercase text-zinc-500 dark:text-zinc-300">
                         {n.nodeType}
                       </span>
                     </div>
-                    <div className="flex items-center gap-2 font-mono text-[10px] text-zinc-500">
+                    <div className="flex items-center gap-2 font-mono text-[10px] text-zinc-500 dark:text-zinc-400">
                       <span>{n.durationMs ?? 0}ms</span>
                       {n.tokensUsed ? <span>· {n.tokensUsed} tok</span> : null}
                       <span
                         className={
-                          n.status === "COMPLETED" ? "text-emerald-600" : "text-amber-600"
+                          n.status === "COMPLETED" ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"
                         }
                       >
                         {n.status}
@@ -273,7 +273,7 @@ export default function RunsPage() {
                     </div>
                   </div>
                   {(n.output !== null || n.error) && (
-                    <pre className="mt-2 max-h-36 overflow-y-auto whitespace-pre-wrap rounded-lg border border-[#E4E2DA] bg-white p-2.5 font-mono text-[11px] text-zinc-800">
+                    <pre className="canvas-card mt-2 max-h-36 overflow-y-auto whitespace-pre-wrap rounded-lg p-2.5 font-mono text-[11px] text-zinc-800 dark:text-zinc-200">
                       {n.error ||
                         (typeof n.output === "string"
                           ? n.output
@@ -296,32 +296,32 @@ export default function RunsPage() {
       >
         {selectedSandboxRun && (
           <div className="space-y-4">
-            <div className="flex items-start justify-between border-b border-[#EFECE6] pb-4">
+            <div className="flex items-start justify-between border-b border-[#EFECE6] pb-4 dark:border-[#2C2C38]">
               <div>
-                <h3 className="text-base font-semibold text-zinc-900">
+                <h3 className="text-base font-semibold text-zinc-900 dark:text-white">
                   {selectedSandboxRun.agent?.name ?? "Sandbox Run"}
                 </h3>
-                <p className="mt-1 font-mono text-[11px] text-zinc-500">
+                <p className="mt-1 font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
                   {selectedSandboxRun.durationMs ?? 0}ms · {selectedSandboxRun.tokensUsed ?? 0} tokens
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedSandboxRun(null)}
-                className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900"
+                className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-[#22222C] dark:hover:text-white"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
             <div>
-              <div className="mb-1 text-[11px] font-semibold uppercase text-zinc-500">Input</div>
-              <pre className="whitespace-pre-wrap rounded-xl border border-[#E4E2DA] bg-zinc-50 p-3 font-mono text-xs text-zinc-800">
+              <div className="mb-1 text-[11px] font-semibold uppercase text-zinc-500 dark:text-zinc-400">Input</div>
+              <pre className="canvas-subcard whitespace-pre-wrap rounded-xl p-3 font-mono text-xs text-zinc-800 dark:text-zinc-200">
                 {selectedSandboxRun.input}
               </pre>
             </div>
             <div>
-              <div className="mb-1 text-[11px] font-semibold uppercase text-zinc-500">Output</div>
-              <pre className="whitespace-pre-wrap rounded-xl border border-[#E4E2DA] bg-zinc-50 p-3 font-mono text-xs text-zinc-900">
+              <div className="mb-1 text-[11px] font-semibold uppercase text-zinc-500 dark:text-zinc-400">Output</div>
+              <pre className="canvas-subcard whitespace-pre-wrap rounded-xl p-3 font-mono text-xs text-zinc-900 dark:text-white">
                 {selectedSandboxRun.output || "No output"}
               </pre>
             </div>

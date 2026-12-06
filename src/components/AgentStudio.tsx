@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   Copy,
   MoreVertical,
@@ -53,6 +54,7 @@ type SandboxSseEvent =
 
 export function AgentStudio() {
   const dispatch = useAppDispatch();
+  const searchParams = useSearchParams();
   const { agents, tools, integrations, initialized } = useAppSelector((s) => s.studio);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -161,12 +163,22 @@ export function AgentStudio() {
     }
   }
 
+  const requestedAgentId = searchParams.get("agentId");
+
   useEffect(() => {
-    if (initialized && agents.length > 0 && !selectedId) {
+    if (!initialized || agents.length === 0) return;
+    if (requestedAgentId) {
+      const target = agents.find((a) => a.id === requestedAgentId);
+      if (target && selectedId !== target.id) {
+        selectAgent(target.id);
+        return;
+      }
+    }
+    if (!selectedId) {
       selectAgent(agents[0].id);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialized]);
+  }, [initialized, requestedAgentId, agents]);
 
   async function handleCreateAgent(template?: StudioAgent) {
     setCreatingAgent(true);

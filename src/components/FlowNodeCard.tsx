@@ -12,6 +12,7 @@ import {
   XCircle,
 } from "lucide-react";
 import type { FlowNodeType } from "@/lib/types";
+import { AgentModelIcon } from "@/components/icons/BrandIcons";
 
 export type RuntimeNodeStatus = "idle" | "running" | "completed" | "skipped" | "error";
 
@@ -19,6 +20,7 @@ export type CustomFlowNodeData = {
   label: string;
   nodeType: FlowNodeType;
   agentName?: string;
+  agentModel?: string;
   toolName?: string;
   conditionExpr?: string;
   status?: RuntimeNodeStatus;
@@ -28,31 +30,36 @@ export type CustomFlowNodeData = {
 
 const TYPE_META: Record<
   FlowNodeType,
-  { title: string; color: string; icon: typeof Bot }
+  { title: string; stripe: string; badge: string; icon: typeof Bot }
 > = {
   trigger: {
     title: "Trigger",
-    color: "border-emerald-200 bg-emerald-50 text-emerald-700",
+    stripe: "bg-emerald-500",
+    badge: "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300",
     icon: PlayCircle,
   },
   agent: {
     title: "Agent",
-    color: "border-indigo-200 bg-indigo-50 text-indigo-700",
+    stripe: "bg-indigo-600",
+    badge: "bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300",
     icon: Bot,
   },
   condition: {
-    title: "Condition",
-    color: "border-amber-200 bg-amber-50 text-amber-700",
+    title: "Router",
+    stripe: "bg-amber-500",
+    badge: "bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300",
     icon: GitFork,
   },
   tool: {
     title: "Tool",
-    color: "border-sky-200 bg-sky-50 text-sky-700",
+    stripe: "bg-sky-500",
+    badge: "bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300",
     icon: Wrench,
   },
   output: {
     title: "Output",
-    color: "border-purple-200 bg-purple-50 text-purple-700",
+    stripe: "bg-violet-500",
+    badge: "bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300",
     icon: TerminalSquare,
   },
 };
@@ -64,7 +71,7 @@ export function FlowNodeCard({ data, selected }: NodeProps) {
   const Icon = meta.icon;
   const status = nodeData.status ?? "idle";
 
-  const statusBorder =
+  const statusRing =
     status === "running"
       ? "ring-2 ring-indigo-500 border-indigo-500"
       : status === "completed"
@@ -72,69 +79,85 @@ export function FlowNodeCard({ data, selected }: NodeProps) {
       : status === "error"
       ? "border-red-500"
       : status === "skipped"
-      ? "opacity-50 border-zinc-300 dark:border-zinc-700"
+      ? "opacity-50"
       : selected
-      ? "border-indigo-600 ring-2 ring-indigo-600/20 dark:border-indigo-400"
-      : "border-[#E4E2DA] dark:border-[#2C2C38]";
+      ? "ring-2 ring-indigo-500/30 border-indigo-600"
+      : "";
 
   return (
     <div
-      className={`canvas-card min-w-[210px] max-w-[260px] rounded-2xl transition ${statusBorder}`}
+      className={`canvas-card relative min-w-[230px] max-w-[270px] overflow-hidden rounded-2xl transition ${statusRing}`}
     >
+      {/* Left Pigment Stripe */}
+      <div className={`absolute inset-y-0 left-0 w-1 ${meta.stripe}`} />
+
       {nodeType !== "trigger" && (
         <Handle
           type="target"
           position={Position.Left}
-          className="!h-3 !w-3 !border-2 !border-white !bg-zinc-400 dark:!border-[#191920]"
+          className="!h-3 !w-3 !border-2 !border-white !bg-zinc-400 dark:!border-[#181920]"
         />
       )}
 
-      <div className="flex items-center justify-between border-b border-[#EFECE6] px-3 py-2 dark:border-[#2C2C38]">
-        <div className="flex items-center gap-2">
-          <span className={`flex h-6 w-6 items-center justify-center rounded-lg border ${meta.color}`}>
-            <Icon className="h-3.5 w-3.5" />
-          </span>
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
-            {meta.title}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-1">
-          {status === "running" && <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-600" />}
-          {status === "completed" && (
-            <span className="flex items-center gap-1 text-[10px] font-medium text-emerald-600">
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              {nodeData.durationMs ? `${nodeData.durationMs}ms` : ""}
+      <div className="pl-3.5 pr-3 py-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className={`flex h-6 w-6 items-center justify-center rounded-lg ${meta.badge}`}>
+              {nodeType === "agent" && nodeData.agentModel ? (
+                <AgentModelIcon model={nodeData.agentModel} className="h-3.5 w-3.5" />
+              ) : (
+                <Icon className="h-3.5 w-3.5" />
+              )}
             </span>
-          )}
-          {status === "error" && <XCircle className="h-3.5 w-3.5 text-red-600" />}
-          {status === "skipped" && (
-            <span className="text-[10px] text-zinc-400">skipped</span>
-          )}
-        </div>
-      </div>
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+              {meta.title}
+            </span>
+          </div>
 
-      <div className="px-3.5 py-2.5">
-        <div className="truncate text-sm font-semibold text-zinc-900 dark:text-white">
+          <div className="flex items-center gap-1">
+            {status === "running" && (
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-600 dark:text-indigo-400" />
+            )}
+            {status === "completed" && (
+              <span className="flex items-center gap-1 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                {nodeData.durationMs ? `${nodeData.durationMs}ms` : ""}
+              </span>
+            )}
+            {status === "error" && <XCircle className="h-3.5 w-3.5 text-red-500" />}
+            {status === "skipped" && <span className="text-[10px] text-zinc-400">skipped</span>}
+          </div>
+        </div>
+
+        <div className="mt-2 truncate text-sm font-semibold text-zinc-900 dark:text-white">
           {nodeData.label}
         </div>
-        {nodeData.agentName && (
-          <div className="mt-0.5 truncate text-[11px] font-medium text-indigo-600 dark:text-indigo-400">
-            Agent: {nodeData.agentName}
-          </div>
-        )}
-        {nodeData.toolName && (
-          <div className="mt-0.5 truncate text-[11px] font-medium text-sky-600 dark:text-sky-400">
-            Tool: {nodeData.toolName}
-          </div>
-        )}
-        {nodeData.conditionExpr && (
-          <div className="mt-0.5 truncate font-mono text-[11px] text-amber-700 dark:text-amber-400">
-            {nodeData.conditionExpr}
-          </div>
-        )}
+
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+          {nodeData.agentName && (
+            <span className="canvas-subcard inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-medium text-indigo-600 dark:text-indigo-300">
+              {nodeData.agentName}
+            </span>
+          )}
+          {nodeData.agentModel && (
+            <span className="canvas-subcard rounded-md px-1.5 py-0.5 font-mono text-[9px] text-zinc-500 dark:text-zinc-400">
+              {nodeData.agentModel}
+            </span>
+          )}
+          {nodeData.toolName && (
+            <span className="canvas-subcard rounded-md px-2 py-0.5 font-mono text-[10px] text-sky-600 dark:text-sky-300">
+              {nodeData.toolName}
+            </span>
+          )}
+          {nodeData.conditionExpr && (
+            <span className="canvas-subcard rounded-md px-2 py-0.5 font-mono text-[10px] text-amber-700 dark:text-amber-300">
+              {nodeData.conditionExpr}
+            </span>
+          )}
+        </div>
+
         {nodeData.streamPreview && (
-          <div className="mt-2 line-clamp-2 rounded-lg border border-[#EFECE6] bg-zinc-50 p-1.5 font-mono text-[10px] text-zinc-700 dark:border-[#2C2C38] dark:bg-[#14141A] dark:text-zinc-200">
+          <div className="canvas-subcard mt-2 line-clamp-2 rounded-lg p-2 font-mono text-[10px] text-zinc-700 dark:text-zinc-200">
             {nodeData.streamPreview}
           </div>
         )}
@@ -147,14 +170,14 @@ export function FlowNodeCard({ data, selected }: NodeProps) {
             id="true"
             position={Position.Right}
             style={{ top: "35%" }}
-            className="!h-3 !w-3 !border-2 !border-white !bg-emerald-500"
+            className="!h-3 !w-3 !border-2 !border-white !bg-emerald-500 dark:!border-[#181920]"
           />
           <Handle
             type="source"
             id="false"
             position={Position.Right}
             style={{ top: "70%" }}
-            className="!h-3 !w-3 !border-2 !border-white !bg-amber-500"
+            className="!h-3 !w-3 !border-2 !border-white !bg-amber-500 dark:!border-[#181920]"
           />
         </>
       ) : (
@@ -162,7 +185,7 @@ export function FlowNodeCard({ data, selected }: NodeProps) {
           <Handle
             type="source"
             position={Position.Right}
-            className="!h-3 !w-3 !border-2 !border-white !bg-indigo-600 dark:!border-[#191920]"
+            className="!h-3 !w-3 !border-2 !border-white !bg-indigo-600 dark:!border-[#181920]"
           />
         )
       )}

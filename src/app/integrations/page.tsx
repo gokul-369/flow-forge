@@ -381,7 +381,7 @@ export default function IntegrationsPage() {
                   className="canvas-card flex items-center justify-between rounded-2xl p-4 transition hover:border-zinc-400"
                 >
                   <div className="flex items-center gap-3.5">
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#E4E2DA] bg-zinc-50">
+                    <span className="canvas-subcard flex h-11 w-11 shrink-0 items-center justify-center rounded-xl">
                       <ProviderBrandIcon
                         provider={item.provider}
                         name={item.name}
@@ -390,15 +390,15 @@ export default function IntegrationsPage() {
                     </span>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-sm font-semibold text-zinc-900">{item.name}</span>
+                        <span className="text-sm font-semibold text-zinc-900 dark:text-white">{item.name}</span>
                         {item.isDefault && (
                           <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
                             Default
                           </span>
                         )}
                       </div>
-                      <div className="mt-1 flex items-center gap-2 text-xs text-zinc-500">
-                        <span className="font-mono text-zinc-700">{item.defaultModel}</span>
+                      <div className="mt-1 flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
+                        <span className="font-mono text-zinc-700 dark:text-zinc-300">{item.defaultModel}</span>
                         <span>·</span>
                         <span className="inline-flex items-center gap-1">
                           <KeyRound className="h-3 w-3 text-zinc-400" />
@@ -414,7 +414,7 @@ export default function IntegrationsPage() {
                         type="button"
                         onClick={() => handleSetDefault(item.id)}
                         disabled={settingDefaultId === item.id}
-                        className="rounded-lg border border-[#E4E2DA] px-2.5 py-1.5 text-xs text-zinc-600 hover:bg-zinc-100 disabled:opacity-50"
+                        className="rounded-lg border border-[#E4E2DA] px-2.5 py-1.5 text-xs text-zinc-600 hover:bg-zinc-100 disabled:opacity-50 dark:border-[#2C2C38] dark:text-zinc-300 dark:hover:bg-[#22222C]"
                         title="Set as default"
                       >
                         {settingDefaultId === item.id ? (
@@ -428,7 +428,7 @@ export default function IntegrationsPage() {
                       type="button"
                       onClick={() => setDeleteIntegrationTarget(item)}
                       disabled={deletingIntegrationId === item.id}
-                      className="rounded-lg border border-[#E4E2DA] p-1.5 text-zinc-400 hover:border-red-300 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                      className="rounded-lg border border-[#E4E2DA] p-1.5 text-zinc-400 hover:border-red-300 hover:bg-red-50 hover:text-red-600 disabled:opacity-50 dark:border-[#2C2C38] dark:hover:bg-red-950/30 dark:hover:text-red-400"
                       title="Delete"
                     >
                       {deletingIntegrationId === item.id ? (
@@ -448,8 +448,8 @@ export default function IntegrationsPage() {
             className="canvas-card space-y-5 rounded-2xl p-6 lg:col-span-7"
           >
             <div>
-              <h2 className="text-base font-semibold text-zinc-900">Connect New Provider</h2>
-              <p className="text-xs text-zinc-500">
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-white">Connect New Provider</h2>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
                 Select a provider tile, paste your API key, and fetch live models.
               </p>
             </div>
@@ -468,7 +468,7 @@ export default function IntegrationsPage() {
                         : "border-[#E4E2DA] bg-white hover:border-zinc-400 dark:border-[#2C2C38] dark:bg-[#14141A]"
                     }`}
                   >
-                    <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E4E2DA] bg-zinc-50">
+                    <span className="canvas-subcard flex h-9 w-9 items-center justify-center rounded-lg">
                       <ProviderBrandIcon
                         provider={p.provider}
                         name={p.name}
@@ -476,8 +476,8 @@ export default function IntegrationsPage() {
                       />
                     </span>
                     <div>
-                      <div className="text-xs font-semibold text-zinc-900">{p.label}</div>
-                      <div className="text-[11px] text-zinc-500">{p.subtitle}</div>
+                      <div className="text-xs font-semibold text-zinc-900 dark:text-white">{p.label}</div>
+                      <div className="text-[11px] text-zinc-500 dark:text-zinc-400">{p.subtitle}</div>
                     </div>
                   </button>
                 );
@@ -601,12 +601,12 @@ export default function IntegrationsPage() {
                     </span>
                     <div>
                       <div className="flex items-center gap-2">
-                        <code className="text-sm font-semibold text-zinc-900">{t.name}</code>
-                        <span className="rounded-full border border-[#E4E2DA] bg-zinc-50 px-2 py-0.5 text-[10px] text-zinc-600">
+                        <code className="text-sm font-semibold text-zinc-900 dark:text-white">{t.name}</code>
+                        <span className="canvas-subcard rounded-full px-2 py-0.5 text-[10px] text-zinc-600 dark:text-zinc-300">
                           {t.type}
                         </span>
                       </div>
-                      <p className="mt-0.5 text-xs text-zinc-500">{t.description}</p>
+                      <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">{t.description}</p>
                     </div>
                   </div>
                   {t.type !== "BUILTIN" && (
@@ -614,7 +614,7 @@ export default function IntegrationsPage() {
                       type="button"
                       onClick={() => setDeleteToolTarget(t)}
                       disabled={deletingToolId === t.id}
-                      className="rounded-lg border border-[#E4E2DA] p-1.5 text-zinc-400 hover:border-red-300 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                      className="rounded-lg border border-[#E4E2DA] p-1.5 text-zinc-400 hover:border-red-300 hover:bg-red-50 hover:text-red-600 disabled:opacity-50 dark:border-[#2C2C38] dark:hover:bg-red-950/30 dark:hover:text-red-400"
                     >
                       {deletingToolId === t.id ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -633,10 +633,10 @@ export default function IntegrationsPage() {
             className="canvas-card space-y-4 rounded-2xl p-6 lg:col-span-7"
           >
             <div>
-              <h2 className="text-base font-semibold text-zinc-900">
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-white">
                 App Connectors &amp; Webhook Tools
               </h2>
-              <p className="text-xs text-zinc-500">
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
                 Pick an n8n-style app connector tile or define any custom REST webhook callable
                 by your agents.
               </p>
@@ -656,7 +656,7 @@ export default function IntegrationsPage() {
                         : "border-[#E4E2DA] bg-white hover:border-zinc-400 dark:border-[#2C2C38] dark:bg-[#14141A]"
                     }`}
                   >
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#E4E2DA] bg-zinc-50 p-1.5">
+                    <span className="canvas-subcard flex h-8 w-8 shrink-0 items-center justify-center rounded-lg p-1.5">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={tile.iconUrl}
@@ -665,10 +665,10 @@ export default function IntegrationsPage() {
                       />
                     </span>
                     <div className="min-w-0">
-                      <div className="truncate text-xs font-semibold text-zinc-900">
+                      <div className="truncate text-xs font-semibold text-zinc-900 dark:text-white">
                         {tile.label}
                       </div>
-                      <div className="truncate text-[10px] text-zinc-500">{tile.subtitle}</div>
+                      <div className="truncate text-[10px] text-zinc-500 dark:text-zinc-400">{tile.subtitle}</div>
                     </div>
                   </button>
                 );

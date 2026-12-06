@@ -63,6 +63,39 @@ export default function HomePage() {
     initialized,
   } = useAppSelector((s) => s.studio);
   const [deployingId, setDeployingId] = useState<string | null>(null);
+  const [creatingAgent, setCreatingAgent] = useState(false);
+
+  async function handleCraftNewAgent() {
+    if (creatingAgent) return;
+    setCreatingAgent(true);
+    try {
+      const defIntegration = integrations.find((i) => i.isDefault) ?? integrations[0];
+      const res = await fetch("/api/agents", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: `Draft Agent ${agents.length + 1}`,
+          description: "Draft agent — configure prompt, model, and tools",
+          integrationId: defIntegration?.id ?? null,
+          model: defIntegration?.provider === "OPENAI" ? "gpt-4o-mini" : "gemini-2.5-flash",
+          systemPrompt:
+            "You are a helpful AI assistant. Clarify requirements and answer concisely.",
+          temperature: 0.7,
+          maxTokens: 2048,
+          toolIds: [],
+        }),
+      });
+      if (res.ok) {
+        const created = await res.json();
+        dispatch(upsertAgent(created));
+        router.push(`/agents?agentId=${created.id}`);
+      } else {
+        router.push("/agents");
+      }
+    } finally {
+      setCreatingAgent(false);
+    }
+  }
 
   async function handleDeployBlueprint(templateId: string) {
     setDeployingId(templateId);
@@ -111,8 +144,8 @@ export default function HomePage() {
       {/* Workspace Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-[#E4E2DA] bg-white px-3 py-1 text-[11px] font-medium text-zinc-600 shadow-2xs">
-            <Sparkles className="h-3 w-3 text-indigo-600" />
+          <div className="canvas-subcard inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-medium text-zinc-600 dark:text-zinc-300 shadow-2xs">
+            <Sparkles className="h-3 w-3 text-indigo-600 dark:text-indigo-400" />
             <span>AI Agent &amp; Workflow Canvas</span>
           </div>
           <h1 className="font-display mt-2.5 text-2xl font-semibold tracking-tight text-zinc-900 dark:text-white sm:text-3xl">
@@ -124,13 +157,19 @@ export default function HomePage() {
         </div>
 
         <div className="flex items-center gap-2.5">
-          <Link
-            href="/agents"
-            className="canvas-card inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-medium text-zinc-800 transition hover:border-indigo-400 dark:text-zinc-200"
+          <button
+            type="button"
+            onClick={handleCraftNewAgent}
+            disabled={creatingAgent}
+            className="canvas-card inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-medium text-zinc-800 transition hover:border-indigo-400 disabled:opacity-60 dark:text-zinc-200"
           >
-            <Plus className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
-            Craft Agent
-          </Link>
+            {creatingAgent ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-600 dark:text-indigo-400" />
+            ) : (
+              <Plus className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+            )}
+            {creatingAgent ? "Creating Draft..." : "Craft Agent"}
+          </button>
           <Link
             href="/flows"
             className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-medium text-white shadow-xs transition hover:bg-indigo-700"
@@ -152,8 +191,8 @@ export default function HomePage() {
               <Bot className="h-4 w-4" />
             </span>
             <div>
-              <div className="text-xs text-zinc-500">Agents</div>
-              <div className="font-display text-xl font-semibold tabular-nums text-zinc-900">
+              <div className="text-xs text-zinc-500 dark:text-zinc-400">Agents</div>
+              <div className="font-display text-xl font-semibold tabular-nums text-zinc-900 dark:text-white">
                 {initialized ? agents.length : "—"}
               </div>
             </div>
@@ -170,8 +209,8 @@ export default function HomePage() {
               <GitBranch className="h-4 w-4" />
             </span>
             <div>
-              <div className="text-xs text-zinc-500">Workflows</div>
-              <div className="font-display text-xl font-semibold tabular-nums text-zinc-900">
+              <div className="text-xs text-zinc-500 dark:text-zinc-400">Workflows</div>
+              <div className="font-display text-xl font-semibold tabular-nums text-zinc-900 dark:text-white">
                 {initialized ? flows.length : "—"}
               </div>
             </div>
@@ -188,8 +227,8 @@ export default function HomePage() {
               <Activity className="h-4 w-4" />
             </span>
             <div>
-              <div className="text-xs text-zinc-500">Executions</div>
-              <div className="font-display text-xl font-semibold tabular-nums text-zinc-900">
+              <div className="text-xs text-zinc-500 dark:text-zinc-400">Executions</div>
+              <div className="font-display text-xl font-semibold tabular-nums text-zinc-900 dark:text-white">
                 {initialized ? metrics.totalRuns : "—"}
               </div>
             </div>
@@ -206,8 +245,8 @@ export default function HomePage() {
               <Wrench className="h-4 w-4" />
             </span>
             <div>
-              <div className="text-xs text-zinc-500">Providers &amp; Tools</div>
-              <div className="font-display text-xl font-semibold tabular-nums text-zinc-900">
+              <div className="text-xs text-zinc-500 dark:text-zinc-400">Providers &amp; Tools</div>
+              <div className="font-display text-xl font-semibold tabular-nums text-zinc-900 dark:text-white">
                 {initialized ? `${integrations.length} / ${tools.length}` : "—"}
               </div>
             </div>
@@ -221,19 +260,19 @@ export default function HomePage() {
         <section className="canvas-card rounded-2xl p-5 lg:col-span-6">
           <div className="mb-4 flex items-center justify-between">
             <div>
-              <h2 className="text-sm font-semibold text-zinc-900">Your Workflows</h2>
-              <p className="text-xs text-zinc-500">Multi-agent DAG pipelines</p>
+              <h2 className="text-sm font-semibold text-zinc-900 dark:text-white">Your Workflows</h2>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">Multi-agent DAG pipelines</p>
             </div>
             <Link
               href="/flows"
-              className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-400"
             >
               Open Canvas <ArrowRight className="h-3 w-3" />
             </Link>
           </div>
 
           {flows.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-[#E4E2DA] p-6 text-center text-xs text-zinc-400">
+            <div className="rounded-xl border border-dashed border-[#E4E2DA] p-6 text-center text-xs text-zinc-400 dark:border-[#2C2C38]">
               No workflows yet. Deploy a blueprint below or create one in Flow Canvas.
             </div>
           ) : (
@@ -241,16 +280,16 @@ export default function HomePage() {
               {flows.slice(0, 4).map((f) => (
                 <Link
                   key={f.id}
-                  href="/flows"
-                  className="flex items-center justify-between rounded-xl border border-[#EFECE6] bg-zinc-50/70 p-3.5 transition hover:border-zinc-400 hover:bg-white"
+                  href={`/flows?flowId=${f.id}`}
+                  className="canvas-subcard flex items-center justify-between rounded-xl p-3.5 transition hover:border-indigo-400 dark:hover:border-indigo-500"
                 >
                   <div className="min-w-0">
-                    <div className="truncate text-sm font-semibold text-zinc-900">{f.name}</div>
-                    <div className="mt-0.5 truncate text-xs text-zinc-500">
+                    <div className="truncate text-sm font-semibold text-zinc-900 dark:text-white">{f.name}</div>
+                    <div className="mt-0.5 truncate text-xs text-zinc-500 dark:text-zinc-400">
                       {f.description || `${f.nodes?.length ?? 0} nodes · ${f.edges?.length ?? 0} edges`}
                     </div>
                   </div>
-                  <span className="ml-3 shrink-0 rounded-lg border border-[#E4E2DA] bg-white px-2 py-1 font-mono text-[10px] text-zinc-700">
+                  <span className="canvas-card ml-3 shrink-0 rounded-lg px-2 py-1 font-mono text-[10px] text-zinc-700 dark:text-zinc-300">
                     {f.nodes?.length ?? 0} nodes
                   </span>
                 </Link>
@@ -262,19 +301,19 @@ export default function HomePage() {
         <section className="canvas-card rounded-2xl p-5 lg:col-span-6">
           <div className="mb-4 flex items-center justify-between">
             <div>
-              <h2 className="text-sm font-semibold text-zinc-900">Your Agents</h2>
-              <p className="text-xs text-zinc-500">Prompted personas with attached tools</p>
+              <h2 className="text-sm font-semibold text-zinc-900 dark:text-white">Your Agents</h2>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">Prompted personas with attached tools</p>
             </div>
             <Link
               href="/agents"
-              className="inline-flex items-center gap-1 text-xs font-medium text-indigo-700 hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-medium text-indigo-700 hover:underline dark:text-indigo-400"
             >
               Open Studio <ArrowRight className="h-3 w-3" />
             </Link>
           </div>
 
           {agents.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-[#E4E2DA] p-6 text-center text-xs text-zinc-400">
+            <div className="rounded-xl border border-dashed border-[#E4E2DA] p-6 text-center text-xs text-zinc-400 dark:border-[#2C2C38]">
               No agents yet. Create your first agent in Agent Studio.
             </div>
           ) : (
@@ -282,8 +321,8 @@ export default function HomePage() {
               {agents.slice(0, 4).map((a) => (
                 <Link
                   key={a.id}
-                  href="/agents"
-                  className="flex items-center justify-between rounded-xl border border-[#EFECE6] bg-zinc-50/70 p-3.5 transition hover:border-indigo-400 hover:bg-white dark:border-[#2C2C38] dark:bg-[#14141A] dark:hover:border-indigo-500"
+                  href={`/agents?agentId=${a.id}`}
+                  className="canvas-subcard flex items-center justify-between rounded-xl p-3.5 transition hover:border-indigo-400 dark:hover:border-indigo-500"
                 >
                   <div className="flex min-w-0 items-center gap-3">
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#E4E2DA] bg-white dark:border-[#2C2C38] dark:bg-[#191920]">
@@ -314,12 +353,12 @@ export default function HomePage() {
         <section className="canvas-card rounded-2xl p-5 lg:col-span-7">
           <div className="mb-4 flex items-center justify-between">
             <div>
-              <h2 className="text-sm font-semibold text-zinc-900">Starter Blueprints</h2>
-              <p className="text-xs text-zinc-500">
+              <h2 className="text-sm font-semibold text-zinc-900 dark:text-white">Starter Blueprints</h2>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
                 1-click deploy ready-to-run multi-agent templates
               </p>
             </div>
-            <Rocket className="h-4 w-4 text-zinc-500" />
+            <Rocket className="h-4 w-4 text-zinc-500 dark:text-zinc-400" />
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
@@ -329,7 +368,7 @@ export default function HomePage() {
               return (
                 <div
                   key={bp.id}
-                  className="flex flex-col justify-between rounded-xl border border-[#EFECE6] bg-zinc-50/60 p-4"
+                  className="canvas-subcard flex flex-col justify-between rounded-xl p-4"
                 >
                   <div>
                     <div className="flex items-center justify-between">
@@ -338,18 +377,18 @@ export default function HomePage() {
                       >
                         <Icon className="h-4 w-4" />
                       </span>
-                      <span className="rounded-md border border-[#E4E2DA] bg-white px-2 py-0.5 text-[10px] font-medium text-zinc-600">
+                      <span className="canvas-card rounded-md px-2 py-0.5 text-[10px] font-medium text-zinc-600 dark:text-zinc-300">
                         {bp.tag}
                       </span>
                     </div>
-                    <h3 className="mt-3 text-sm font-semibold text-zinc-900">{bp.title}</h3>
-                    <p className="mt-1 text-xs leading-relaxed text-zinc-500">
+                    <h3 className="mt-3 text-sm font-semibold text-zinc-900 dark:text-white">{bp.title}</h3>
+                    <p className="mt-1 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
                       {bp.description}
                     </p>
-                    <div className="mt-3 flex flex-wrap items-center gap-1 font-mono text-[10px] text-zinc-500">
+                    <div className="mt-3 flex flex-wrap items-center gap-1 font-mono text-[10px] text-zinc-500 dark:text-zinc-400">
                       {bp.pipeline.map((step, idx) => (
                         <span key={step} className="inline-flex items-center gap-1">
-                          <span className="rounded border border-[#E4E2DA] bg-white px-1.5 py-0.5 text-zinc-700">
+                          <span className="canvas-card rounded px-1.5 py-0.5 text-zinc-700 dark:text-zinc-300">
                             {step}
                           </span>
                           {idx < bp.pipeline.length - 1 && <span>→</span>}
@@ -380,8 +419,8 @@ export default function HomePage() {
         <section className="canvas-card flex flex-col justify-between rounded-2xl p-5 lg:col-span-5">
           <div>
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-zinc-900">Connected AI Providers</h2>
-              <Link href="/integrations" className="text-xs font-medium text-indigo-700 hover:underline">
+              <h2 className="text-sm font-semibold text-zinc-900 dark:text-white">Connected AI Providers</h2>
+              <Link href="/integrations" className="text-xs font-medium text-indigo-700 hover:underline dark:text-indigo-400">
                 Manage
               </Link>
             </div>
@@ -389,7 +428,7 @@ export default function HomePage() {
               {integrations.map((intg) => (
                 <div
                   key={intg.id}
-                  className="inline-flex items-center gap-2 rounded-xl border border-[#E4E2DA] bg-zinc-50 px-3 py-1.5 text-xs font-medium text-zinc-800"
+                  className="canvas-subcard inline-flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-medium text-zinc-800 dark:text-zinc-200"
                 >
                   <ProviderBrandIcon
                     provider={intg.provider}
@@ -402,12 +441,12 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="mt-5 border-t border-[#EFECE6] pt-4">
+          <div className="mt-5 border-t border-[#EFECE6] pt-4 dark:border-[#2C2C38]">
             <div className="mb-2.5 flex items-center justify-between">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                 Recent Runs
               </h3>
-              <Link href="/runs" className="text-xs font-medium text-zinc-700 hover:underline">
+              <Link href="/runs" className="text-xs font-medium text-zinc-700 hover:underline dark:text-zinc-300">
                 View all
               </Link>
             </div>
@@ -419,13 +458,13 @@ export default function HomePage() {
                   <Link
                     key={item.id}
                     href="/runs"
-                    className="flex items-center justify-between rounded-lg border border-[#EFECE6] bg-zinc-50/70 px-3 py-2 text-xs hover:bg-white"
+                    className="canvas-subcard flex items-center justify-between rounded-lg px-3 py-2 text-xs transition hover:border-indigo-400"
                   >
-                    <span className="flex items-center gap-2 truncate font-medium text-zinc-800">
+                    <span className="flex items-center gap-2 truncate font-medium text-zinc-800 dark:text-zinc-200">
                       {item.status === "COMPLETED" ? (
-                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
                       ) : (
-                        <XCircle className="h-3.5 w-3.5 shrink-0 text-red-600" />
+                        <XCircle className="h-3.5 w-3.5 shrink-0 text-red-600 dark:text-red-400" />
                       )}
                       <span className="truncate">{item.name}</span>
                     </span>

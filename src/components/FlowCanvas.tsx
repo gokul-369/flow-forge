@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   ReactFlow,
   Background,
@@ -110,6 +111,7 @@ const NODE_CATALOG: Array<{
 
 export function FlowCanvas() {
   const dispatch = useAppDispatch();
+  const searchParams = useSearchParams();
   const { flows, agents, tools, initialized } = useAppSelector((s) => s.studio);
 
   const [selectedFlowId, setSelectedFlowId] = useState<string | null>(null);
@@ -165,6 +167,7 @@ export function FlowCanvas() {
             ...n.data,
             nodeType: n.type,
             agentName: n.data.agentId ? agentMap.get(n.data.agentId)?.name : undefined,
+            agentModel: n.data.agentId ? agentMap.get(n.data.agentId)?.model : undefined,
             toolName: n.data.toolId ? toolMap.get(n.data.toolId)?.name : undefined,
             status: "idle",
           },
@@ -192,10 +195,19 @@ export function FlowCanvas() {
   );
 
   useEffect(() => {
-    if (initialized && flows.length > 0 && !selectedFlowId) {
+    if (!initialized || flows.length === 0) return;
+    const requestedId = searchParams.get("flowId");
+    if (requestedId) {
+      const target = flows.find((f) => f.id === requestedId);
+      if (target && target.id !== selectedFlowId) {
+        loadFlowIntoCanvas(target);
+        return;
+      }
+    }
+    if (!selectedFlowId) {
       loadFlowIntoCanvas(flows[0]);
     }
-  }, [flows, initialized, loadFlowIntoCanvas, selectedFlowId]);
+  }, [flows, initialized, loadFlowIntoCanvas, searchParams, selectedFlowId]);
 
   useEffect(() => {
     setNodes((nds) =>
@@ -489,7 +501,7 @@ console.log(data.output);`;
 
   return (
     <div className="relative flex flex-1 p-3 pl-0">
-      <div className="canvas-card relative flex-1 overflow-hidden rounded-2xl bg-[#FAF9F6] dark:bg-[#14141A]">
+      <div className="canvas-surface relative flex-1 overflow-hidden rounded-2xl">
         {/* Top-Left Floating Flow Switcher Pill */}
         <div className="canvas-card absolute top-3.5 left-3.5 z-20 flex flex-wrap items-center gap-2 rounded-2xl p-1.5 shadow-md">
           <div className="w-48">
@@ -624,7 +636,7 @@ console.log(data.output);`;
                 opacity: style.opacity,
                 transform: style.x.to((x) => `translateX(${x}px)`),
               }}
-              className="canvas-card absolute top-3.5 right-3.5 bottom-20 z-20 flex w-[380px] max-w-[calc(100%-28px)] flex-col rounded-2xl p-5"
+              className="canvas-card absolute top-3.5 right-3.5 z-20 flex max-h-[calc(100%-100px)] w-[370px] max-w-[calc(100%-28px)] flex-col rounded-2xl p-5"
             >
               <div className="flex items-center justify-between border-b border-[#EFECE6] pb-3.5">
                 <div className="flex items-center gap-2">
