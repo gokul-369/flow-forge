@@ -41,10 +41,10 @@ export function CustomSelect({
   }, []);
 
   const transitions = useTransition(open, {
-    from: { opacity: 0, y: -6, scale: 0.98 },
+    from: { opacity: 0, y: -6, scale: 0.96 },
     enter: { opacity: 1, y: 0, scale: 1 },
-    leave: { opacity: 0, y: -4, scale: 0.98 },
-    config: { tension: 380, friction: 28 },
+    leave: { opacity: 0, y: -4, scale: 0.97 },
+    config: { tension: 360, friction: 26 },
   });
 
   const selected = options.find((o) => o.value === value);
@@ -52,25 +52,29 @@ export function CustomSelect({
   return (
     <div ref={ref} className={`relative space-y-1.5 ${className}`}>
       {label && (
-        <label className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+        <label className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
           {label}
         </label>
       )}
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className={`flex w-full items-center justify-between gap-2 rounded-xl border bg-white px-3.5 py-2 text-left text-sm transition-all ${
+        className={`flex w-full items-center justify-between gap-2 rounded-xl border bg-white px-3.5 py-2 text-left text-sm transition-all dark:bg-[#14141A] ${
           open
-            ? "border-zinc-900 ring-2 ring-zinc-900/10"
-            : "border-[#E4E2DA] hover:border-zinc-400"
+            ? "border-indigo-600 ring-2 ring-indigo-600/15 dark:border-indigo-500"
+            : "border-[#E4E2DA] hover:border-zinc-400 dark:border-[#2C2C38] dark:hover:border-zinc-600"
         }`}
       >
-        <span className={`truncate ${selected ? "text-zinc-900" : "text-zinc-400"}`}>
+        <span
+          className={`truncate ${
+            selected ? "text-zinc-900 dark:text-zinc-100" : "text-zinc-400 dark:text-zinc-500"
+          }`}
+        >
           {selected ? selected.label : placeholder}
         </span>
         <ChevronDown
           className={`h-4 w-4 shrink-0 text-zinc-400 transition-transform ${
-            open ? "rotate-180 text-zinc-900" : ""
+            open ? "rotate-180 text-indigo-600 dark:text-indigo-400" : ""
           }`}
         />
       </button>
@@ -82,7 +86,7 @@ export function CustomSelect({
               opacity: style.opacity,
               transform: style.y.to((y) => `translateY(${y}px) scale(${style.scale.get()})`),
             }}
-            className="absolute left-0 right-0 z-50 mt-1.5 max-h-60 overflow-y-auto rounded-xl border border-[#E4E2DA] bg-white p-1.5 shadow-xl"
+            className="canvas-card absolute left-0 right-0 z-50 mt-1.5 max-h-60 overflow-y-auto rounded-xl p-1.5 shadow-xl"
           >
             {options.length === 0 ? (
               <div className="px-3 py-2 text-xs text-zinc-400">No options</div>
@@ -99,8 +103,8 @@ export function CustomSelect({
                     }}
                     className={`flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm transition ${
                       isSelected
-                        ? "bg-zinc-100 font-medium text-zinc-900"
-                        : "text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900"
+                        ? "bg-indigo-50 font-medium text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-200"
+                        : "text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-white/[0.05]"
                     }`}
                   >
                     <div className="min-w-0">
@@ -109,7 +113,9 @@ export function CustomSelect({
                         <div className="truncate text-[11px] text-zinc-400">{opt.sublabel}</div>
                       )}
                     </div>
-                    {isSelected && <Check className="h-4 w-4 shrink-0 text-zinc-900" />}
+                    {isSelected && (
+                      <Check className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" />
+                    )}
                   </button>
                 );
               })

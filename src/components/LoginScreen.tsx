@@ -43,14 +43,14 @@ export function LoginScreen() {
       <SpringFadeIn className="w-full max-w-md">
         <div className="canvas-card rounded-2xl p-8">
           <div className="mb-6 flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-zinc-900 text-sm font-bold text-white">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-sm font-bold text-white">
               FF
             </span>
             <div>
-              <h1 className="font-display text-lg font-semibold text-zinc-900">
+              <h1 className="font-display text-lg font-semibold text-zinc-900 dark:text-white">
                 Sign in to FlowForge
               </h1>
-              <p className="text-xs text-zinc-500">
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
                 Your AI agent &amp; visual workflow canvas
               </p>
             </div>
@@ -84,7 +84,7 @@ export function LoginScreen() {
             <button
               type="submit"
               disabled={loading}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-zinc-900 py-2.5 text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-60"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-60"
             >
               {loading ? (
                 <>

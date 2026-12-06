@@ -28,17 +28,23 @@ export function CustomCheckbox({
       <span
         className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-md border transition-all ${
           checked
-            ? "border-zinc-900 bg-zinc-900 text-white"
-            : "border-zinc-300 bg-white group-hover:border-zinc-500"
+            ? "border-indigo-600 bg-indigo-600 text-white"
+            : "border-zinc-300 bg-white group-hover:border-indigo-400 dark:border-zinc-600 dark:bg-[#14141A]"
         }`}
       >
         {checked && <Check className="h-3 w-3 stroke-[3]" />}
       </span>
       {(label || description) && (
         <span className="min-w-0 flex-1">
-          {label && <span className="block text-xs font-semibold text-zinc-900">{label}</span>}
+          {label && (
+            <span className="block text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+              {label}
+            </span>
+          )}
           {description && (
-            <span className="block text-[11px] text-zinc-500">{description}</span>
+            <span className="block text-[11px] text-zinc-500 dark:text-zinc-400">
+              {description}
+            </span>
           )}
         </span>
       )}

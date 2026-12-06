@@ -50,9 +50,9 @@ export function CustomSlider({
   return (
     <div className="space-y-1.5">
       {label && (
-        <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+        <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
           <span>{label}</span>
-          <span className="rounded-md border border-[#E4E2DA] bg-zinc-50 px-1.5 py-0.5 font-mono text-[11px] text-zinc-900">
+          <span className="rounded-md border border-[#E4E2DA] bg-indigo-50 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-indigo-700 dark:border-[#2C2C38] dark:bg-indigo-500/20 dark:text-indigo-300">
             {formatValue ? formatValue(value) : step < 1 ? value.toFixed(1) : value}
           </span>
         </div>
@@ -69,17 +69,17 @@ export function CustomSlider({
         }}
         onPointerUp={() => setDragging(false)}
         onPointerCancel={() => setDragging(false)}
-        className="relative flex h-6 cursor-pointer items-center select-none"
+        className="relative flex h-6 cursor-grab items-center select-none active:cursor-grabbing"
       >
-        <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-200">
-          <animated.div style={fillSpring} className="h-full rounded-full bg-zinc-900" />
+        <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-700">
+          <animated.div style={fillSpring} className="h-full rounded-full bg-indigo-600 dark:bg-indigo-500" />
         </div>
         <animated.div
           style={{
             left: thumbSpring.left,
             transform: thumbSpring.scale.to((s) => `translateX(-50%) scale(${s})`),
           }}
-          className="absolute h-4 w-4 rounded-full border-2 border-zinc-900 bg-white shadow-sm"
+          className="absolute h-4 w-4 rounded-full border-2 border-indigo-600 bg-white shadow-sm dark:border-indigo-400"
         />
       </div>
     </div>

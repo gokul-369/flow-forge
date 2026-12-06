@@ -443,17 +443,17 @@ export function FlowCanvas() {
   }
 
   const nodeTrayTransition = useTransition(addNodeOpen, {
-    from: { opacity: 0, x: -20 },
-    enter: { opacity: 1, x: 0 },
-    leave: { opacity: 0, x: -20 },
-    config: { tension: 360, friction: 28 },
+    from: { opacity: 0, x: -24, scale: 0.94 },
+    enter: { opacity: 1, x: 0, scale: 1 },
+    leave: { opacity: 0, x: -20, scale: 0.96 },
+    config: { mass: 0.9, tension: 260, friction: 24 },
   });
 
   const rightTrayTransition = useTransition(rightPanel !== null, {
-    from: { opacity: 0, x: 24 },
-    enter: { opacity: 1, x: 0 },
-    leave: { opacity: 0, x: 24 },
-    config: { tension: 360, friction: 28 },
+    from: { opacity: 0, x: 24, scale: 0.94 },
+    enter: { opacity: 1, x: 0, scale: 1 },
+    leave: { opacity: 0, x: 24, scale: 0.96 },
+    config: { mass: 0.9, tension: 260, friction: 24 },
   });
 
   const selectedNode = nodes.find((n) => n.id === selectedNodeId);
@@ -489,9 +489,9 @@ console.log(data.output);`;
 
   return (
     <div className="relative flex flex-1 p-3 pl-0">
-      <div className="relative flex-1 overflow-hidden rounded-2xl border border-[#E4E2DA] bg-[#FAF9F6] shadow-xs">
+      <div className="canvas-card relative flex-1 overflow-hidden rounded-2xl bg-[#FAF9F6] dark:bg-[#14141A]">
         {/* Top-Left Floating Flow Switcher Pill */}
-        <div className="absolute top-3.5 left-3.5 z-20 flex flex-wrap items-center gap-2 rounded-2xl border border-[#E4E2DA] bg-white p-1.5 shadow-md">
+        <div className="canvas-card absolute top-3.5 left-3.5 z-20 flex flex-wrap items-center gap-2 rounded-2xl p-1.5 shadow-md">
           <div className="w-48">
             <CustomSelect
               value={selectedFlowId ?? ""}
@@ -550,9 +550,9 @@ console.log(data.output);`;
               onPaneClick={() => setSelectedNodeId(null)}
               fitView
             >
-              <Background color="#d6d3cb" gap={22} />
+              <Background color="#9494a3" gap={22} size={1} />
               <Controls position="bottom-left" />
-              <MiniMap position="bottom-right" nodeColor="#18181b" maskColor="rgba(244, 243, 239, 0.7)" />
+              <MiniMap position="bottom-right" nodeColor="#4f46e5" maskColor="rgba(120, 120, 130, 0.14)" />
             </ReactFlow>
           )}
         </div>
@@ -865,15 +865,15 @@ console.log(data.output);`;
         )}
 
         {/* Bottom-Center Figma/Canvas Action Dock */}
-        <div className="absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-2xl border border-[#E4E2DA] bg-white p-1.5 shadow-lg">
+        <div className="canvas-card absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-2xl p-1.5 shadow-lg">
           <button
             type="button"
             onClick={() => setAddNodeOpen((o) => !o)}
             title="Add Node"
             className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium transition ${
               addNodeOpen
-                ? "bg-zinc-900 text-white"
-                : "text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900"
+                ? "bg-indigo-600 text-white"
+                : "text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-200 dark:hover:bg-white/[0.06]"
             }`}
           >
             <Plus className="h-4 w-4" />
@@ -887,7 +887,7 @@ console.log(data.output);`;
             className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium transition ${
               rightPanel === "runner"
                 ? "bg-emerald-600 text-white"
-                : "text-emerald-700 hover:bg-emerald-50"
+                : "text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-500/15"
             }`}
           >
             <Play className="h-4 w-4" />
@@ -900,8 +900,8 @@ console.log(data.output);`;
             title="Node Inspector"
             className={`rounded-xl p-2 transition ${
               rightPanel === "inspector"
-                ? "bg-zinc-900 text-white"
-                : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
+                ? "bg-indigo-600 text-white"
+                : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-white/[0.06]"
             }`}
           >
             <SlidersHorizontal className="h-4 w-4" />
@@ -915,20 +915,20 @@ console.log(data.output);`;
             className={`rounded-xl p-2 transition disabled:opacity-40 ${
               rightPanel === "api"
                 ? "bg-sky-600 text-white"
-                : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
+                : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-white/[0.06]"
             }`}
           >
             <Code2 className="h-4 w-4" />
           </button>
 
-          <div className="mx-1 h-5 w-px bg-zinc-200" />
+          <div className="mx-1 h-5 w-px bg-zinc-200 dark:bg-zinc-700" />
 
           <button
             type="button"
             onClick={handleSaveFlow}
             disabled={saving}
             title="Save Workflow"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-900 px-3 py-2 text-xs font-medium text-white transition hover:bg-zinc-800 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-medium text-white transition hover:bg-indigo-700 disabled:opacity-50"
           >
             {saving ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />

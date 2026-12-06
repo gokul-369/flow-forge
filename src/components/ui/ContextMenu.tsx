@@ -21,9 +21,9 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
   const ref = useRef<HTMLDivElement>(null);
 
   const spring = useSpring({
-    from: { opacity: 0, scale: 0.94, y: -4 },
+    from: { opacity: 0, scale: 0.92, y: -4 },
     to: { opacity: 1, scale: 1, y: 0 },
-    config: { tension: 420, friction: 28 },
+    config: { tension: 380, friction: 26 },
   });
 
   useEffect(() => {
@@ -52,7 +52,7 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
         opacity: spring.opacity,
         transform: spring.scale.to((s) => `scale(${s}) translateY(${spring.y.get()}px)`),
       }}
-      className="fixed z-50 min-w-[180px] rounded-xl border border-[#E4E2DA] bg-white p-1.5 shadow-xl"
+      className="canvas-card fixed z-50 min-w-[180px] rounded-xl p-1.5 shadow-xl"
     >
       {items.map((item) => (
         <button
@@ -64,8 +64,8 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
           }}
           className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-medium transition ${
             item.danger
-              ? "text-red-600 hover:bg-red-50"
-              : "text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900"
+              ? "text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/15"
+              : "text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-200 dark:hover:bg-white/[0.06]"
           }`}
         >
           {item.icon}

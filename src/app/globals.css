@@ -1,14 +1,37 @@
 @import "tailwindcss";
 @import "@xyflow/react/dist/style.css";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
-  --background: #f3f2ed;
-  --foreground: #18181b;
+  --canvas-bg: #f3f2ed;
+  --canvas-dot: #d6d3cb;
+  --card-bg: #ffffff;
+  --card-subtle: #f8f8f6;
+  --card-border: #e4e2da;
+  --text-primary: #18181b;
+  --text-secondary: #52525b;
+  --accent-primary: #4f46e5;
+  --accent-hover: #4338ca;
+  --card-shadow: 0 4px 20px -4px rgba(24, 24, 27, 0.06), 0 1px 2px rgba(24, 24, 27, 0.04);
+}
+
+.dark {
+  --canvas-bg: #111115;
+  --canvas-dot: #262630;
+  --card-bg: #191920;
+  --card-subtle: #21212a;
+  --card-border: #2c2c38;
+  --text-primary: #f4f4f5;
+  --text-secondary: #a1a1aa;
+  --accent-primary: #6366f1;
+  --accent-hover: #4f46e5;
+  --card-shadow: 0 8px 28px -6px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.3);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-background: var(--canvas-bg);
+  --color-foreground: var(--text-primary);
   --font-sans: var(--font-outfit), system-ui, sans-serif;
   --font-display: var(--font-space-grotesk), var(--font-outfit), sans-serif;
   --font-mono: var(--font-jetbrains-mono), monospace;
@@ -19,19 +42,37 @@ h1, h2, h3, h4, .font-display {
 }
 
 body {
-  background-color: #f3f2ed;
-  background-image: radial-gradient(#d8d5cc 1px, transparent 1px);
+  background-color: var(--canvas-bg);
+  background-image: radial-gradient(var(--canvas-dot) 1px, transparent 1px);
   background-size: 20px 20px;
   background-attachment: fixed;
-  color: #18181b;
+  color: var(--text-primary);
   font-family: var(--font-outfit), system-ui, sans-serif;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+/* Appropriate interactive cursors */
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]),
+a[href] {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: not-allowed;
+}
+.react-flow__node {
+  cursor: grab;
+}
+.react-flow__node:active {
+  cursor: grabbing;
 }
 
 /* Tactile Artist Studio Paper Card (no glassmorphism) */
 .canvas-card {
-  background: #ffffff;
-  border: 1px solid #e4e2da;
-  box-shadow: 0 4px 20px -4px rgba(24, 24, 27, 0.06), 0 1px 2px rgba(24, 24, 27, 0.04);
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  box-shadow: var(--card-shadow);
+  transition: background-color 0.2s ease, border-color 0.2s ease;
 }
 
 /* Custom sleek scrollbars */
@@ -43,32 +84,32 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(24, 24, 27, 0.16);
+  background: rgba(113, 113, 122, 0.28);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(24, 24, 27, 0.28);
+  background: rgba(113, 113, 122, 0.45);
 }
 
-/* React Flow Light Studio Canvas overrides */
+/* React Flow Light & Dark Studio Canvas overrides */
 .react-flow__controls {
   border-radius: 12px;
   overflow: hidden;
-  border: 1px solid #e4e2da;
-  box-shadow: 0 6px 20px rgba(24, 24, 27, 0.08);
+  border: 1px solid var(--card-border);
+  box-shadow: var(--card-shadow);
 }
 .react-flow__controls button {
-  background-color: #ffffff;
-  border-color: #eceae3;
-  color: #27272a;
+  background-color: var(--card-bg);
+  border-color: var(--card-border);
+  color: var(--text-primary);
 }
 .react-flow__controls button:hover {
-  background-color: #f4f4f5;
+  background-color: var(--card-subtle);
 }
 .react-flow__minimap {
-  background-color: #ffffff;
-  border: 1px solid #e4e2da;
+  background-color: var(--card-bg);
+  border: 1px solid var(--card-border);
   border-radius: 12px;
   overflow: hidden;
-  box-shadow: 0 6px 20px rgba(24, 24, 27, 0.06);
+  box-shadow: var(--card-shadow);
 }

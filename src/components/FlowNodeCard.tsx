@@ -72,24 +72,24 @@ export function FlowNodeCard({ data, selected }: NodeProps) {
       : status === "error"
       ? "border-red-500"
       : status === "skipped"
-      ? "opacity-50 border-zinc-300"
+      ? "opacity-50 border-zinc-300 dark:border-zinc-700"
       : selected
-      ? "border-zinc-900 ring-2 ring-zinc-900/15"
-      : "border-[#E4E2DA]";
+      ? "border-indigo-600 ring-2 ring-indigo-600/20 dark:border-indigo-400"
+      : "border-[#E4E2DA] dark:border-[#2C2C38]";
 
   return (
     <div
-      className={`min-w-[210px] max-w-[260px] rounded-2xl border bg-white shadow-[0_6px_24px_-6px_rgba(24,24,27,0.1)] transition ${statusBorder}`}
+      className={`canvas-card min-w-[210px] max-w-[260px] rounded-2xl transition ${statusBorder}`}
     >
       {nodeType !== "trigger" && (
         <Handle
           type="target"
           position={Position.Left}
-          className="!h-3 !w-3 !border-2 !border-white !bg-zinc-400"
+          className="!h-3 !w-3 !border-2 !border-white !bg-zinc-400 dark:!border-[#191920]"
         />
       )}
 
-      <div className="flex items-center justify-between border-b border-[#EFECE6] px-3 py-2">
+      <div className="flex items-center justify-between border-b border-[#EFECE6] px-3 py-2 dark:border-[#2C2C38]">
         <div className="flex items-center gap-2">
           <span className={`flex h-6 w-6 items-center justify-center rounded-lg border ${meta.color}`}>
             <Icon className="h-3.5 w-3.5" />
@@ -115,24 +115,26 @@ export function FlowNodeCard({ data, selected }: NodeProps) {
       </div>
 
       <div className="px-3.5 py-2.5">
-        <div className="truncate text-sm font-semibold text-zinc-900">{nodeData.label}</div>
+        <div className="truncate text-sm font-semibold text-zinc-900 dark:text-white">
+          {nodeData.label}
+        </div>
         {nodeData.agentName && (
-          <div className="mt-0.5 truncate text-[11px] font-medium text-indigo-600">
+          <div className="mt-0.5 truncate text-[11px] font-medium text-indigo-600 dark:text-indigo-400">
             Agent: {nodeData.agentName}
           </div>
         )}
         {nodeData.toolName && (
-          <div className="mt-0.5 truncate text-[11px] font-medium text-sky-600">
+          <div className="mt-0.5 truncate text-[11px] font-medium text-sky-600 dark:text-sky-400">
             Tool: {nodeData.toolName}
           </div>
         )}
         {nodeData.conditionExpr && (
-          <div className="mt-0.5 truncate font-mono text-[11px] text-amber-700">
+          <div className="mt-0.5 truncate font-mono text-[11px] text-amber-700 dark:text-amber-400">
             {nodeData.conditionExpr}
           </div>
         )}
         {nodeData.streamPreview && (
-          <div className="mt-2 line-clamp-2 rounded-lg border border-[#EFECE6] bg-zinc-50 p-1.5 font-mono text-[10px] text-zinc-700">
+          <div className="mt-2 line-clamp-2 rounded-lg border border-[#EFECE6] bg-zinc-50 p-1.5 font-mono text-[10px] text-zinc-700 dark:border-[#2C2C38] dark:bg-[#14141A] dark:text-zinc-200">
             {nodeData.streamPreview}
           </div>
         )}
@@ -160,7 +162,7 @@ export function FlowNodeCard({ data, selected }: NodeProps) {
           <Handle
             type="source"
             position={Position.Right}
-            className="!h-3 !w-3 !border-2 !border-white !bg-zinc-900"
+            className="!h-3 !w-3 !border-2 !border-white !bg-indigo-600 dark:!border-[#191920]"
           />
         )
       )}

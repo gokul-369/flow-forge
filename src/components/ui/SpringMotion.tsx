@@ -13,10 +13,10 @@ export function SpringFadeIn({
   className?: string;
 }) {
   const styles = useSpring({
-    from: { opacity: 0, y: 10 },
+    from: { opacity: 0, y: 12 },
     to: { opacity: 1, y: 0 },
     delay,
-    config: { tension: 300, friction: 26 },
+    config: { mass: 0.9, tension: 260, friction: 24 },
   });
 
   return (
@@ -47,26 +47,27 @@ export function SpringModal({
   }, [open, onClose]);
 
   const transitions = useTransition(open, {
-    from: { opacity: 0, scale: 0.94, y: 12 },
-    enter: { opacity: 1, scale: 1, y: 0 },
-    leave: { opacity: 0, scale: 0.95, y: 8 },
-    config: { tension: 380, friction: 26 },
+    from: { opacity: 0, scale: 0.86, y: 18, radius: 28 },
+    enter: { opacity: 1, scale: 1, y: 0, radius: 16 },
+    leave: { opacity: 0, scale: 0.9, y: 12, radius: 24 },
+    config: { mass: 0.9, tension: 260, friction: 22 },
   });
 
   return transitions((style, item) =>
     item ? (
       <animated.div
         style={{ opacity: style.opacity }}
-        className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/35 p-4"
+        className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/40 p-4 dark:bg-black/65"
         onMouseDown={(e) => {
           if (e.target === e.currentTarget) onClose();
         }}
       >
         <animated.div
           style={{
+            borderRadius: style.radius.to((r) => `${r}px`),
             transform: style.scale.to((s) => `scale(${s}) translateY(${style.y.get()}px)`),
           }}
-          className={`w-full ${maxWidth} rounded-2xl border border-[#E4E2DA] bg-white p-6 shadow-2xl`}
+          className={`canvas-card w-full ${maxWidth} p-6 shadow-2xl`}
         >
           {children}
         </animated.div>
@@ -99,10 +100,10 @@ export function SpringDrawer({
 
   const offset = side === "right" ? 100 : -100;
   const transitions = useTransition(open, {
-    from: { opacity: 0, x: offset },
-    enter: { opacity: 1, x: 0 },
-    leave: { opacity: 0, x: offset },
-    config: { tension: 340, friction: 30 },
+    from: { opacity: 0, x: offset, scale: 0.96 },
+    enter: { opacity: 1, x: 0, scale: 1 },
+    leave: { opacity: 0, x: offset, scale: 0.97 },
+    config: { mass: 0.9, tension: 260, friction: 25 },
   });
 
   return transitions((style, item) =>
@@ -111,18 +112,18 @@ export function SpringDrawer({
         style={{ opacity: style.opacity }}
         className={`fixed inset-0 z-50 flex ${
           side === "right" ? "justify-end" : "justify-start"
-        } bg-zinc-950/25`}
+        } bg-zinc-950/30 dark:bg-black/55`}
         onMouseDown={(e) => {
           if (e.target === e.currentTarget) onClose();
         }}
       >
         <animated.div
           style={{
-            transform: style.x.to((x) => `translateX(${x}%)`),
+            transform: style.x.to((x) => `translateX(${x}%) scale(${style.scale.get()})`),
           }}
-          className={`flex h-full w-full ${width} flex-col overflow-y-auto ${
+          className={`canvas-card flex h-full w-full ${width} flex-col overflow-y-auto ${
             side === "right" ? "border-l" : "border-r"
-          } border-[#E4E2DA] bg-white p-6 shadow-2xl`}
+          } p-6 shadow-2xl`}
         >
           {children}
         </animated.div>
@@ -162,17 +163,17 @@ export function SpringTabs({
     left: pill.left,
     width: pill.width,
     opacity: pill.ready ? 1 : 0,
-    config: { tension: 360, friction: 30 },
+    config: { tension: 320, friction: 26 },
   });
 
   return (
     <div
       ref={containerRef}
-      className="relative inline-flex items-center rounded-xl border border-[#E4E2DA] bg-white p-1 shadow-xs"
+      className="canvas-card relative inline-flex items-center rounded-xl p-1"
     >
       <animated.div
         style={pillSpring}
-        className="pointer-events-none absolute top-1 bottom-1 rounded-lg bg-zinc-900"
+        className="pointer-events-none absolute top-1 bottom-1 rounded-lg bg-indigo-600 shadow-xs"
       />
       {tabs.map((tab) => {
         const isActive = tab.id === activeId;
@@ -185,7 +186,9 @@ export function SpringTabs({
             }}
             onClick={() => onChange(tab.id)}
             className={`relative z-10 inline-flex items-center gap-2 rounded-lg px-4 py-1.5 text-xs font-medium transition-colors ${
-              isActive ? "text-white" : "text-zinc-500 hover:text-zinc-900"
+              isActive
+                ? "text-white"
+                : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
             }`}
           >
             {tab.icon}
@@ -193,7 +196,9 @@ export function SpringTabs({
             {tab.badge !== undefined && (
               <span
                 className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] ${
-                  isActive ? "bg-white/20 text-white" : "bg-zinc-100 text-zinc-600"
+                  isActive
+                    ? "bg-white/20 text-white"
+                    : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"
                 }`}
               >
                 {tab.badge}

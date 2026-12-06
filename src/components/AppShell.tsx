@@ -2,27 +2,26 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { animated, useSpring, useTransition as useSpringTransition } from "@react-spring/web";
 import {
   Activity,
-  Bot,
-  ChevronLeft,
-  ChevronRight,
-  GitBranch,
   LayoutGrid,
   Loader2,
   LogOut,
   Menu,
+  Moon,
   Plug,
   Plus,
   Search,
   Settings,
+  Sun,
   X,
 } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "@/store";
 import { logoutStudio } from "@/store/studioSlice";
 import { LoginScreen } from "@/components/LoginScreen";
+import { AgentModelIcon } from "@/components/icons/BrandIcons";
 
 const studioTreeItems = [
   { href: "/", label: "Overview" },
@@ -43,34 +42,74 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [isPending, startTransition] = useTransition();
   const [pendingPath, setPendingPath] = useState<string | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
+
+  // Hover-to-expand, 2s-delay collapse
+  const [expanded, setExpanded] = useState(false);
+  const collapseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [flyoutOpen, setFlyoutOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [loggingOut, setLoggingOut] = useState(false);
+  const [darkMode, setDarkMode] = useState(false);
 
   const { user, authChecked, agents, flows } = useAppSelector((s) => s.studio);
   const activePath = isPending && pendingPath ? pendingPath : pathname;
+
+  useEffect(() => {
+    const saved = localStorage.getItem("ff_theme");
+    const isDark = saved === "dark";
+    setDarkMode(isDark);
+    document.documentElement.classList.toggle("dark", isDark);
+  }, []);
+
+  function toggleTheme() {
+    const next = !darkMode;
+    setDarkMode(next);
+    document.documentElement.classList.toggle("dark", next);
+    localStorage.setItem("ff_theme", next ? "dark" : "light");
+  }
+
+  function handleMouseEnterSidebar() {
+    if (collapseTimerRef.current) {
+      clearTimeout(collapseTimerRef.current);
+      collapseTimerRef.current = null;
+    }
+    setExpanded(true);
+    setFlyoutOpen(false);
+  }
+
+  function handleMouseLeaveSidebar() {
+    if (collapseTimerRef.current) clearTimeout(collapseTimerRef.current);
+    collapseTimerRef.current = setTimeout(() => {
+      setExpanded(false);
+    }, 2000);
+  }
+
+  useEffect(() => {
+    return () => {
+      if (collapseTimerRef.current) clearTimeout(collapseTimerRef.current);
+    };
+  }, []);
 
   const isStudioTreeActive = studioTreeItems.some((item) =>
     item.href === "/" ? activePath === "/" : activePath.startsWith(item.href)
   );
 
   const sidebarSpring = useSpring({
-    width: collapsed ? 76 : 244,
-    config: { tension: 320, friction: 28 },
+    width: expanded ? 244 : 84,
+    config: { mass: 0.9, tension: 260, friction: 26 },
   });
 
-  const labelSpring = useSpring({
-    opacity: collapsed ? 0 : 1,
-    x: collapsed ? -6 : 0,
-    config: { tension: 340, friction: 28 },
+  const treeSpring = useSpring({
+    height: expanded ? 104 : 0,
+    opacity: expanded ? 1 : 0,
+    config: { mass: 0.85, tension: 280, friction: 26 },
   });
 
-  const flyoutTransition = useSpringTransition(collapsed && flyoutOpen, {
-    from: { opacity: 0, x: -8, scale: 0.96 },
+  const flyoutTransition = useSpringTransition(!expanded && flyoutOpen, {
+    from: { opacity: 0, x: -8, scale: 0.95 },
     enter: { opacity: 1, x: 0, scale: 1 },
     leave: { opacity: 0, x: -6, scale: 0.97 },
-    config: { tension: 380, friction: 28 },
+    config: { tension: 360, friction: 26 },
   });
 
   function handleNav(e: React.MouseEvent, href: string) {
@@ -98,7 +137,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return (
       <div className="flex min-h-screen items-center justify-center">
         <div className="flex items-center gap-3 text-sm text-zinc-500">
-          <Loader2 className="h-5 w-5 animate-spin text-zinc-900" />
+          <Loader2 className="h-5 w-5 animate-spin text-indigo-600" />
           <span>Loading FlowForge...</span>
         </div>
       </div>
@@ -120,75 +159,45 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     ? agents.filter((a) => a.name.toLowerCase().includes(searchQuery.toLowerCase()))
     : agents.slice(0, 3);
 
-  const renderSidebarCard = (isCollapsed: boolean, showToggle: boolean) => (
-    <div className="relative flex h-full flex-col justify-between rounded-2xl border border-[#E4E2DA] bg-white p-3 shadow-[0_6px_28px_-6px_rgba(24,24,27,0.08)]">
-      {/* Dribbble-style circular edge toggle button aligned with top logo */}
-      {showToggle && (
-        <button
-          type="button"
-          onClick={() => {
-            setCollapsed((c) => !c);
-            setFlyoutOpen(false);
-          }}
-          title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-          className="absolute -right-3.5 top-5 z-30 flex h-7 w-7 items-center justify-center rounded-full border border-[#E4E2DA] bg-white text-zinc-600 shadow-md transition hover:border-zinc-400 hover:text-zinc-900"
-        >
-          {isCollapsed ? (
-            <ChevronRight className="h-3.5 w-3.5" />
-          ) : (
-            <ChevronLeft className="h-3.5 w-3.5" />
-          )}
-        </button>
-      )}
-
-      <div className="space-y-4">
+  const renderSidebarCard = (isExpanded: boolean) => (
+    <div className="canvas-card relative flex h-full flex-col justify-between rounded-2xl p-2.5">
+      <div className="space-y-3.5">
         {/* Top Brand Mark */}
         <Link
           href="/"
           onClick={(e) => handleNav(e, "/")}
-          className={`flex items-center gap-2.5 px-1 pt-1 ${
-            isCollapsed ? "justify-center" : ""
-          }`}
+          className="flex h-10 items-center gap-2.5 px-0.5"
         >
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-zinc-900 text-xs font-bold text-white">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-xs font-bold text-white shadow-xs">
             FF
           </span>
-          {!isCollapsed && (
-            <animated.div style={labelSpring} className="overflow-hidden whitespace-nowrap">
-              <div className="font-display text-sm font-bold tracking-tight text-zinc-900">
+          {isExpanded && (
+            <div className="overflow-hidden whitespace-nowrap">
+              <div className="font-display text-sm font-bold tracking-tight text-zinc-900 dark:text-white">
                 FlowForge
               </div>
               <div className="text-[10px] text-zinc-400">AI Studio</div>
-            </animated.div>
+            </div>
           )}
         </Link>
 
-        {/* Morphing Search Bar (Contracts to square icon button when collapsed) */}
+        {/* Morphing Search Bar */}
         <div
-          className={`flex items-center rounded-xl border border-[#E4E2DA] bg-[#F8F8F6] transition-all ${
-            isCollapsed ? "mx-auto h-9 w-9 justify-center p-0" : "h-9 justify-between px-2.5"
+          className={`flex h-9 items-center rounded-xl border border-[#E4E2DA] bg-[#F8F8F6] transition-all dark:border-[#2C2C38] dark:bg-[#14141A] ${
+            isExpanded ? "px-2.5" : "mx-auto w-9 justify-center px-0"
           }`}
         >
-          <button
-            type="button"
-            onClick={() => {
-              if (isCollapsed) setCollapsed(false);
-            }}
-            className="flex items-center gap-2 text-zinc-400"
-            title="Search"
-          >
-            <Search className="h-3.5 w-3.5 shrink-0" />
-          </button>
-          {!isCollapsed && (
+          <Search className="h-4 w-4 shrink-0 text-zinc-400" />
+          {isExpanded && (
             <>
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search"
-                className="ml-2 w-full bg-transparent text-xs text-zinc-800 placeholder-zinc-400 outline-none"
+                className="ml-2 w-full bg-transparent text-xs text-zinc-800 placeholder-zinc-400 outline-none dark:text-zinc-200"
               />
-              <span className="ml-1 shrink-0 rounded border border-[#E4E2DA] bg-white px-1.5 py-0.5 font-mono text-[9px] text-zinc-400">
+              <span className="ml-1 shrink-0 rounded border border-[#E4E2DA] bg-white px-1.5 py-0.5 font-mono text-[9px] text-zinc-400 dark:border-[#2C2C38] dark:bg-[#1C1C24]">
                 ⌘K
               </span>
             </>
@@ -196,10 +205,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
 
         {/* MAIN Section */}
-        <div className="border-t border-[#EFECE6] pt-3">
+        <div className="border-t border-[#EFECE6] pt-3 dark:border-[#2C2C38]">
           <div
-            className={`mb-2 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 ${
-              isCollapsed ? "text-center" : "px-2"
+            className={`mb-1.5 text-[9px] font-semibold uppercase tracking-wider text-zinc-400 ${
+              isExpanded ? "px-2.5" : "text-center"
             }`}
           >
             Main
@@ -209,38 +218,37 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {/* Studio Tree Parent */}
             <div
               className="relative"
-              onMouseEnter={() => isCollapsed && setFlyoutOpen(true)}
-              onMouseLeave={() => isCollapsed && setFlyoutOpen(false)}
+              onMouseEnter={() => !isExpanded && setFlyoutOpen(true)}
+              onMouseLeave={() => !isExpanded && setFlyoutOpen(false)}
             >
               <button
                 type="button"
-                onClick={() => {
-                  if (isCollapsed) {
-                    setFlyoutOpen((o) => !o);
-                  } else {
-                    router.push("/");
-                  }
-                }}
-                className={`flex w-full items-center ${
-                  isCollapsed ? "justify-center px-0 py-2" : "justify-between px-2.5 py-2"
-                } rounded-xl text-xs font-medium transition ${
+                onClick={() => router.push("/")}
+                className={`flex h-9 w-full items-center rounded-xl text-xs font-medium transition ${
+                  isExpanded ? "justify-between px-1" : "justify-center px-0"
+                } ${
                   isStudioTreeActive
-                    ? "bg-[#F4F4F5] text-zinc-900"
-                    : "text-zinc-500 hover:bg-zinc-50 hover:text-zinc-900"
+                    ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300"
+                    : "text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-white/[0.05] dark:hover:text-white"
                 }`}
               >
-                <span className="flex items-center gap-2.5">
-                  <LayoutGrid className="h-4 w-4 shrink-0" />
-                  {!isCollapsed && <span>Studio</span>}
+                <span className="flex items-center gap-2">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center">
+                    <LayoutGrid className="h-4 w-4" />
+                  </span>
+                  {isExpanded && <span className="whitespace-nowrap">Studio</span>}
                 </span>
-                {!isCollapsed && (
-                  <span className="font-mono text-[10px] text-zinc-400">{flows.length}</span>
+                {isExpanded && (
+                  <span className="pr-2 font-mono text-[10px] text-zinc-400">{flows.length}</span>
                 )}
               </button>
 
-              {/* Inline Tree-Branch Submenu (Expanded) */}
-              {!isCollapsed && (
-                <div className="relative ml-4 mt-1 space-y-0.5 border-l border-zinc-200 pl-3">
+              {/* Animated Inline Tree-Branch Submenu */}
+              <animated.div
+                style={treeSpring}
+                className="overflow-hidden"
+              >
+                <div className="relative ml-5 mt-1 space-y-0.5 border-l border-zinc-200 pl-3 dark:border-zinc-700">
                   {studioTreeItems.map((sub) => {
                     const active =
                       sub.href === "/" ? activePath === "/" : activePath.startsWith(sub.href);
@@ -250,21 +258,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         href={sub.href}
                         prefetch
                         onClick={(e) => handleNav(e, sub.href)}
-                        className={`relative flex items-center rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
+                        className={`relative flex items-center rounded-lg px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition ${
                           active
-                            ? "bg-[#F4F4F5] text-zinc-900"
-                            : "text-zinc-500 hover:bg-zinc-50 hover:text-zinc-900"
+                            ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300"
+                            : "text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-white/[0.05] dark:hover:text-white"
                         }`}
                       >
-                        <span className="absolute -left-3 top-1/2 h-px w-2.5 bg-zinc-200" />
+                        <span className="absolute -left-3 top-1/2 h-px w-2.5 bg-zinc-200 dark:bg-zinc-700" />
                         {sub.label}
                       </Link>
                     );
                   })}
                 </div>
-              )}
+              </animated.div>
 
-              {/* Floating Flyout Submenu (Collapsed — matches Dribbble shot) */}
+              {/* Floating Flyout Submenu when collapsed */}
               {flyoutTransition((style, show) =>
                 show ? (
                   <animated.div
@@ -274,12 +282,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         (x) => `translateX(${x}px) scale(${style.scale.get()})`
                       ),
                     }}
-                    className="absolute top-0 left-full z-50 ml-3 w-44 rounded-2xl border border-[#E4E2DA] bg-white p-2.5 shadow-xl"
+                    className="canvas-card absolute top-0 left-full z-50 ml-3 w-44 rounded-2xl p-2.5 shadow-xl"
                   >
                     <div className="mb-1.5 px-2 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
                       Studio
                     </div>
-                    <div className="relative ml-2 space-y-0.5 border-l border-zinc-200 pl-3">
+                    <div className="relative ml-2 space-y-0.5 border-l border-zinc-200 pl-3 dark:border-zinc-700">
                       {studioTreeItems.map((sub) => {
                         const active =
                           sub.href === "/"
@@ -293,11 +301,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                             onClick={(e) => handleNav(e, sub.href)}
                             className={`relative block rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
                               active
-                                ? "bg-[#F4F4F5] text-zinc-900"
-                                : "text-zinc-500 hover:bg-zinc-50 hover:text-zinc-900"
+                                ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300"
+                                : "text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-white/[0.05]"
                             }`}
                           >
-                            <span className="absolute -left-3 top-1/2 h-px w-2.5 bg-zinc-200" />
+                            <span className="absolute -left-3 top-1/2 h-px w-2.5 bg-zinc-200 dark:bg-zinc-700" />
                             {sub.label}
                           </Link>
                         );
@@ -318,37 +326,39 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   prefetch
                   title={item.label}
                   onClick={(e) => handleNav(e, item.href)}
-                  className={`flex items-center ${
-                    isCollapsed ? "justify-center px-0 py-2" : "gap-2.5 px-2.5 py-2"
-                  } rounded-xl text-xs font-medium transition ${
+                  className={`flex h-9 items-center rounded-xl text-xs font-medium transition ${
+                    isExpanded ? "gap-2 px-1" : "justify-center px-0"
+                  } ${
                     active
-                      ? "bg-[#F4F4F5] text-zinc-900"
-                      : "text-zinc-500 hover:bg-zinc-50 hover:text-zinc-900"
+                      ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300"
+                      : "text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-white/[0.05] dark:hover:text-white"
                   }`}
                 >
-                  <Icon className="h-4 w-4 shrink-0" />
-                  {!isCollapsed && <span>{item.label}</span>}
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center">
+                    <Icon className="h-4 w-4" />
+                  </span>
+                  {isExpanded && <span className="whitespace-nowrap">{item.label}</span>}
                 </Link>
               );
             })}
           </div>
         </div>
 
-        {/* AGENTS Section (mirrors MESSAGES avatar list in Dribbble shot) */}
-        <div className="border-t border-[#EFECE6] pt-3">
+        {/* AGENTS Section with real AI model icons */}
+        <div className="border-t border-[#EFECE6] pt-3 dark:border-[#2C2C38]">
           <div
-            className={`mb-2 flex items-center ${
-              isCollapsed ? "justify-center" : "justify-between px-2"
+            className={`mb-1.5 flex items-center ${
+              isExpanded ? "justify-between px-2.5" : "justify-center"
             }`}
           >
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+            <span className="text-[9px] font-semibold uppercase tracking-wider text-zinc-400">
               Agents
             </span>
-            {!isCollapsed && (
+            {isExpanded && (
               <Link
                 href="/agents"
                 onClick={(e) => handleNav(e, "/agents")}
-                className="rounded p-0.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900"
+                className="rounded p-0.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-white/[0.06] dark:hover:text-white"
                 title="Open Agent Studio"
               >
                 <Plus className="h-3.5 w-3.5" />
@@ -358,30 +368,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           <div className="space-y-1">
             {filteredAgents.map((ag, idx) => {
-              const agInitials = ag.name
-                .split(" ")
-                .map((w) => w[0])
-                .join("")
-                .slice(0, 2)
-                .toUpperCase();
               const dotColor = idx % 2 === 0 ? "bg-emerald-500" : "bg-amber-500";
               return (
                 <Link
                   key={ag.id}
                   href="/agents"
                   onClick={(e) => handleNav(e, "/agents")}
-                  title={ag.name}
-                  className={`flex items-center ${
-                    isCollapsed ? "justify-center py-1.5" : "gap-2.5 px-2 py-1.5"
-                  } rounded-xl text-xs text-zinc-600 transition hover:bg-zinc-50 hover:text-zinc-900`}
+                  title={`${ag.name} (${ag.model})`}
+                  className={`flex h-9 items-center rounded-xl text-xs text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-white/[0.05] dark:hover:text-white ${
+                    isExpanded ? "gap-2 px-1" : "justify-center px-0"
+                  }`}
                 >
-                  <span className="relative flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[#E4E2DA] bg-zinc-100 text-[10px] font-semibold text-zinc-800">
-                    {agInitials}
+                  <span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#E4E2DA] bg-white dark:border-[#2C2C38] dark:bg-[#14141A]">
+                    <AgentModelIcon model={ag.model} className="h-4 w-4" />
                     <span
-                      className={`absolute -right-0.5 -bottom-0.5 h-2 w-2 rounded-full border border-white ${dotColor}`}
+                      className={`absolute -right-0.5 -bottom-0.5 h-2 w-2 rounded-full border border-white dark:border-[#191920] ${dotColor}`}
                     />
                   </span>
-                  {!isCollapsed && <span className="truncate font-medium">{ag.name}</span>}
+                  {isExpanded && <span className="truncate font-medium">{ag.name}</span>}
                 </Link>
               );
             })}
@@ -389,33 +393,51 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </div>
 
-      {/* Footer Profile Card */}
-      <div className="border-t border-[#EFECE6] pt-3">
+      {/* Footer: Theme Toggle + Profile Card */}
+      <div className="space-y-2 border-t border-[#EFECE6] pt-3 dark:border-[#2C2C38]">
+        <button
+          type="button"
+          onClick={toggleTheme}
+          title={darkMode ? "Switch to Light Canvas" : "Switch to Dark Canvas"}
+          className={`flex h-9 w-full items-center rounded-xl text-xs font-medium text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-white/[0.05] dark:hover:text-white ${
+            isExpanded ? "gap-2 px-1" : "justify-center px-0"
+          }`}
+        >
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center">
+            {darkMode ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4" />}
+          </span>
+          {isExpanded && (
+            <span className="whitespace-nowrap">{darkMode ? "Light Canvas" : "Dark Canvas"}</span>
+          )}
+        </button>
+
         <div
-          className={`flex items-center ${
-            isCollapsed ? "justify-center p-1.5" : "justify-between px-2.5 py-2"
-          } rounded-xl border border-[#E4E2DA] bg-[#FAFAFA]`}
+          className={`flex items-center rounded-xl border border-[#E4E2DA] bg-[#FAFAFA] dark:border-[#2C2C38] dark:bg-[#14141A] ${
+            isExpanded ? "justify-between px-2 py-2" : "mx-auto h-10 w-10 justify-center p-0"
+          }`}
         >
           <div className="flex min-w-0 items-center gap-2.5">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-zinc-900 text-[11px] font-bold text-white">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-[11px] font-bold text-white">
               {initials || "U"}
             </span>
-            {!isCollapsed && (
+            {isExpanded && (
               <div className="min-w-0 leading-tight">
-                <div className="truncate text-xs font-semibold text-zinc-900">{user.name}</div>
+                <div className="truncate text-xs font-semibold text-zinc-900 dark:text-white">
+                  {user.name}
+                </div>
                 <div className="truncate text-[9px] font-semibold uppercase tracking-wider text-zinc-400">
                   Creator
                 </div>
               </div>
             )}
           </div>
-          {!isCollapsed && (
+          {isExpanded && (
             <button
               type="button"
               onClick={handleLogout}
               disabled={loggingOut}
               title="Sign Out"
-              className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-zinc-200/70 hover:text-red-600 disabled:opacity-50"
+              className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-zinc-200/70 hover:text-red-600 disabled:opacity-50 dark:hover:bg-white/[0.08]"
             >
               {loggingOut ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -432,42 +454,51 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col lg:flex-row">
       {isPending && (
-        <div className="fixed inset-x-0 top-0 z-50 h-[2px] bg-zinc-200">
-          <div className="h-full w-1/2 animate-pulse bg-zinc-900" />
+        <div className="fixed inset-x-0 top-0 z-50 h-[2px] bg-indigo-100 dark:bg-indigo-950">
+          <div className="h-full w-1/2 animate-pulse bg-indigo-600" />
         </div>
       )}
 
       {/* Mobile Header */}
-      <div className="flex h-13 items-center justify-between border-b border-[#E4E2DA] bg-white px-4 lg:hidden">
-        <Link href="/" className="flex items-center gap-2 font-semibold text-zinc-900">
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-900 text-[11px] font-bold text-white">
+      <div className="flex h-13 items-center justify-between border-b border-[#E4E2DA] bg-white px-4 dark:border-[#2C2C38] dark:bg-[#191920] lg:hidden">
+        <Link href="/" className="flex items-center gap-2 font-semibold text-zinc-900 dark:text-white">
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-600 text-[11px] font-bold text-white">
             FF
           </span>
           <span className="font-display text-sm">FlowForge</span>
         </Link>
-        <button
-          type="button"
-          onClick={() => setMobileOpen((o) => !o)}
-          className="rounded-lg border border-[#E4E2DA] p-1.5 text-zinc-700"
-        >
-          {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="rounded-lg border border-[#E4E2DA] p-1.5 text-zinc-600 dark:border-[#2C2C38] dark:text-zinc-300"
+          >
+            {darkMode ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4" />}
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobileOpen((o) => !o)}
+            className="rounded-lg border border-[#E4E2DA] p-1.5 text-zinc-700 dark:border-[#2C2C38] dark:text-zinc-200"
+          >
+            {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+          </button>
+        </div>
       </div>
 
-      {/* Desktop Floating Sidebar Rail */}
+      {/* Hover-Expand / 2s-Collapse Desktop Floating Sidebar Rail */}
       <animated.aside
         style={sidebarSpring}
+        onMouseEnter={handleMouseEnterSidebar}
+        onMouseLeave={handleMouseLeaveSidebar}
         className="relative hidden shrink-0 p-3 lg:block"
       >
-        <div className="sticky top-3 h-[calc(100vh-24px)]">
-          {renderSidebarCard(collapsed, true)}
-        </div>
+        <div className="sticky top-3 h-[calc(100vh-24px)]">{renderSidebarCard(expanded)}</div>
       </animated.aside>
 
       {/* Mobile Drawer */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div className="w-68 p-3">{renderSidebarCard(false, false)}</div>
+          <div className="w-68 p-3">{renderSidebarCard(true)}</div>
           <div
             className="flex-1 bg-zinc-950/30"
             onClick={() => setMobileOpen(false)}

@@ -23,7 +23,7 @@ import {
 import { useAppDispatch, useAppSelector } from "@/store";
 import { upsertAgent, upsertFlow } from "@/store/studioSlice";
 import { SpringFadeIn } from "@/components/ui/SpringMotion";
-import { ProviderBrandIcon } from "@/components/icons/BrandIcons";
+import { ProviderBrandIcon, AgentModelIcon } from "@/components/icons/BrandIcons";
 
 const BLUEPRINTS = [
   {
@@ -115,10 +115,10 @@ export default function HomePage() {
             <Sparkles className="h-3 w-3 text-indigo-600" />
             <span>AI Agent &amp; Workflow Canvas</span>
           </div>
-          <h1 className="font-display mt-2.5 text-2xl font-semibold tracking-tight text-zinc-900 sm:text-3xl">
+          <h1 className="font-display mt-2.5 text-2xl font-semibold tracking-tight text-zinc-900 dark:text-white sm:text-3xl">
             Welcome back, {user?.name ?? "Builder"}
           </h1>
-          <p className="mt-1 text-sm text-zinc-500">
+          <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
             Craft tool-augmented agents, sketch multi-agent flows, and deploy REST endpoints.
           </p>
         </div>
@@ -126,14 +126,14 @@ export default function HomePage() {
         <div className="flex items-center gap-2.5">
           <Link
             href="/agents"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E2DA] bg-white px-3.5 py-2 text-xs font-medium text-zinc-800 shadow-2xs transition hover:bg-zinc-50"
+            className="canvas-card inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-medium text-zinc-800 transition hover:border-indigo-400 dark:text-zinc-200"
           >
-            <Plus className="h-3.5 w-3.5" />
+            <Plus className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
             Craft Agent
           </Link>
           <Link
             href="/flows"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-900 px-3.5 py-2 text-xs font-medium text-white shadow-xs transition hover:bg-zinc-800"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-medium text-white shadow-xs transition hover:bg-indigo-700"
           >
             <GitBranch className="h-3.5 w-3.5" />
             Open Flow Canvas
@@ -283,16 +283,23 @@ export default function HomePage() {
                 <Link
                   key={a.id}
                   href="/agents"
-                  className="flex items-center justify-between rounded-xl border border-[#EFECE6] bg-zinc-50/70 p-3.5 transition hover:border-zinc-400 hover:bg-white"
+                  className="flex items-center justify-between rounded-xl border border-[#EFECE6] bg-zinc-50/70 p-3.5 transition hover:border-indigo-400 hover:bg-white dark:border-[#2C2C38] dark:bg-[#14141A] dark:hover:border-indigo-500"
                 >
-                  <div className="min-w-0">
-                    <div className="truncate text-sm font-semibold text-zinc-900">{a.name}</div>
-                    <div className="mt-0.5 truncate text-xs text-zinc-500">
-                      {a.description || "Custom AI agent"}
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#E4E2DA] bg-white dark:border-[#2C2C38] dark:bg-[#191920]">
+                      <AgentModelIcon model={a.model} className="h-4 w-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-semibold text-zinc-900 dark:text-white">
+                        {a.name}
+                      </div>
+                      <div className="mt-0.5 truncate text-xs text-zinc-500 dark:text-zinc-400">
+                        {a.description || "Custom AI agent"}
+                      </div>
                     </div>
                   </div>
-                  <span className="ml-3 inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#E4E2DA] bg-white px-2 py-1 font-mono text-[10px] text-zinc-700">
-                    <Cpu className="h-2.5 w-2.5 text-indigo-600" />
+                  <span className="ml-3 inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#E4E2DA] bg-white px-2 py-1 font-mono text-[10px] text-zinc-700 dark:border-[#2C2C38] dark:bg-[#191920] dark:text-zinc-300">
+                    <Cpu className="h-2.5 w-2.5 text-indigo-600 dark:text-indigo-400" />
                     {a.model}
                   </span>
                 </Link>
@@ -355,7 +362,7 @@ export default function HomePage() {
                     type="button"
                     onClick={() => handleDeployBlueprint(bp.id)}
                     disabled={Boolean(deployingId)}
-                    className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-zinc-900 py-2 text-xs font-medium text-white transition hover:bg-zinc-800 disabled:opacity-50"
+                    className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-indigo-600 py-2 text-xs font-medium text-white transition hover:bg-indigo-700 disabled:opacity-50"
                   >
                     {isDeploying ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />

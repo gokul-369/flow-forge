@@ -329,10 +329,10 @@ export default function IntegrationsPage() {
       {/* Header + Sliding Spring Tabs */}
       <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="font-display text-2xl font-semibold tracking-tight text-zinc-900">
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-zinc-900 dark:text-white">
             AI Integrations &amp; Tools
           </h1>
-          <p className="mt-1 text-sm text-zinc-500">
+          <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
             Connect model providers with your API keys and manage n8n-style app connectors.
           </p>
         </div>
@@ -464,8 +464,8 @@ export default function IntegrationsPage() {
                     onClick={() => applyPreset(p)}
                     className={`flex flex-col items-start gap-2.5 rounded-xl border p-3.5 text-left transition-all ${
                       active
-                        ? "border-zinc-900 bg-zinc-50 shadow-2xs"
-                        : "border-[#E4E2DA] bg-white hover:border-zinc-400"
+                        ? "border-indigo-600 bg-indigo-50/60 dark:border-indigo-500 dark:bg-indigo-500/10"
+                        : "border-[#E4E2DA] bg-white hover:border-zinc-400 dark:border-[#2C2C38] dark:bg-[#14141A]"
                     }`}
                   >
                     <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E4E2DA] bg-zinc-50">
@@ -566,7 +566,7 @@ export default function IntegrationsPage() {
               <button
                 type="submit"
                 disabled={addingIntegration}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-zinc-800 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-indigo-700 disabled:opacity-50"
               >
                 {addingIntegration ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -652,8 +652,8 @@ export default function IntegrationsPage() {
                     onClick={() => applyConnectorTile(tile)}
                     className={`flex items-center gap-2.5 rounded-xl border p-3 text-left transition-all ${
                       active
-                        ? "border-zinc-900 bg-zinc-50 shadow-2xs"
-                        : "border-[#E4E2DA] bg-white hover:border-zinc-400"
+                        ? "border-indigo-600 bg-indigo-50/60 dark:border-indigo-500 dark:bg-indigo-500/10"
+                        : "border-[#E4E2DA] bg-white hover:border-zinc-400 dark:border-[#2C2C38] dark:bg-[#14141A]"
                     }`}
                   >
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#E4E2DA] bg-zinc-50 p-1.5">
@@ -729,7 +729,7 @@ export default function IntegrationsPage() {
             <button
               type="submit"
               disabled={addingTool}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-zinc-800 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-indigo-700 disabled:opacity-50"
             >
               {addingTool ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

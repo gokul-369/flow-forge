@@ -22,17 +22,17 @@ export function CustomTextarea({
   return (
     <div className={`space-y-1.5 ${className}`}>
       {label && (
-        <label className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+        <label className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
           {label}
         </label>
       )}
-      <div className="rounded-xl border border-[#E4E2DA] bg-white transition-all focus-within:border-zinc-900 focus-within:ring-2 focus-within:ring-zinc-900/10">
+      <div className="rounded-xl border border-[#E4E2DA] bg-white transition-all focus-within:border-indigo-600 focus-within:ring-2 focus-within:ring-indigo-600/15 dark:border-[#2C2C38] dark:bg-[#14141A] dark:focus-within:border-indigo-500">
         <textarea
           rows={rows}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
-          className={`w-full resize-y appearance-none bg-transparent p-3.5 text-sm text-zinc-900 placeholder-zinc-400 outline-none ${
+          className={`w-full resize-y appearance-none bg-transparent p-3.5 text-sm text-zinc-900 placeholder-zinc-400 outline-none dark:text-zinc-100 dark:placeholder-zinc-500 ${
             mono ? "font-mono text-xs leading-relaxed" : ""
           }`}
         />
