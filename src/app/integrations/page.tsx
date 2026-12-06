@@ -82,6 +82,69 @@ const PROVIDER_TILES = [
   },
 ];
 
+const APP_CONNECTOR_TILES = [
+  {
+    label: "Slack",
+    subtitle: "Channel Alerts",
+    iconUrl: "https://api.iconify.design/logos/slack-icon.svg",
+    toolName: "send_slack_message",
+    toolDesc: "Post a formatted message to a Slack channel via Incoming Webhook.",
+    method: "POST",
+    url: "https://hooks.slack.com/services/T000/B000/XXXX",
+    params: '{\n  "type": "object",\n  "properties": {\n    "text": { "type": "string", "description": "Message text to post to Slack" }\n  },\n  "required": ["text"]\n}',
+  },
+  {
+    label: "n8n",
+    subtitle: "Trigger Workflow",
+    iconUrl: "https://cdn.simpleicons.org/n8n/EA4B71",
+    toolName: "trigger_n8n_workflow",
+    toolDesc: "Trigger an n8n automation workflow via its Webhook node.",
+    method: "POST",
+    url: "https://your-n8n.app.n8n.cloud/webhook/flowforge",
+    params: '{\n  "type": "object",\n  "properties": {\n    "event": { "type": "string", "description": "Event name" },\n    "payload": { "type": "string", "description": "JSON or text payload" }\n  },\n  "required": ["event", "payload"]\n}',
+  },
+  {
+    label: "Discord",
+    subtitle: "Bot Webhook",
+    iconUrl: "https://cdn.simpleicons.org/discord/5865F2",
+    toolName: "send_discord_message",
+    toolDesc: "Send a notification message to a Discord channel.",
+    method: "POST",
+    url: "https://discord.com/api/webhooks/ID/TOKEN",
+    params: '{\n  "type": "object",\n  "properties": {\n    "content": { "type": "string", "description": "Discord message content" }\n  },\n  "required": ["content"]\n}',
+  },
+  {
+    label: "GitHub",
+    subtitle: "Issues & PRs",
+    iconUrl: "https://cdn.simpleicons.org/github/FFFFFF",
+    toolName: "create_github_issue",
+    toolDesc: "Create a new issue in a GitHub repository.",
+    method: "POST",
+    url: "https://api.github.com/repos/OWNER/REPO/issues",
+    params: '{\n  "type": "object",\n  "properties": {\n    "title": { "type": "string", "description": "Issue title" },\n    "body": { "type": "string", "description": "Issue markdown body" }\n  },\n  "required": ["title"]\n}',
+  },
+  {
+    label: "Notion",
+    subtitle: "Pages & DBs",
+    iconUrl: "https://cdn.simpleicons.org/notion/FFFFFF",
+    toolName: "create_notion_page",
+    toolDesc: "Create a page or note inside a Notion database.",
+    method: "POST",
+    url: "https://api.notion.com/v1/pages",
+    params: '{\n  "type": "object",\n  "properties": {\n    "title": { "type": "string", "description": "Page title" },\n    "content": { "type": "string", "description": "Summary content" }\n  },\n  "required": ["title"]\n}',
+  },
+  {
+    label: "Linear",
+    subtitle: "Track Issues",
+    iconUrl: "https://cdn.simpleicons.org/linear/5E6AD2",
+    toolName: "create_linear_issue",
+    toolDesc: "Create a tracked issue in Linear.",
+    method: "POST",
+    url: "https://api.linear.app/graphql",
+    params: '{\n  "type": "object",\n  "properties": {\n    "query": { "type": "string", "description": "GraphQL mutation payload" }\n  },\n  "required": ["query"]\n}',
+  },
+];
+
 export default function IntegrationsPage() {
   const dispatch = useAppDispatch();
   const { integrations, tools, initialized } = useAppSelector((s) => s.studio);
@@ -112,9 +175,18 @@ export default function IntegrationsPage() {
   const [toolDesc, setToolDesc] = useState("");
   const [toolUrl, setToolUrl] = useState("");
   const [toolMethod, setToolMethod] = useState("POST");
+  const [toolAuthHeader, setToolAuthHeader] = useState("");
   const [toolParams, setToolParams] = useState(
     '{\n  "type": "object",\n  "properties": {\n    "query": { "type": "string", "description": "Input query" }\n  },\n  "required": ["query"]\n}'
   );
+
+  function applyConnectorTile(tile: (typeof APP_CONNECTOR_TILES)[number]) {
+    setToolName(tile.toolName);
+    setToolDesc(tile.toolDesc);
+    setToolMethod(tile.method);
+    setToolUrl(tile.url);
+    setToolParams(tile.params);
+  }
   const [error, setError] = useState<string | null>(null);
 
   // Confirm delete state
@@ -219,7 +291,13 @@ export default function IntegrationsPage() {
           description: toolDesc.trim(),
           type: "HTTP_WEBHOOK",
           parameters: parsedParams,
-          config: { url: toolUrl.trim(), method: toolMethod },
+          config: {
+            url: toolUrl.trim(),
+            method: toolMethod,
+            ...(toolAuthHeader.trim()
+              ? { headers: { Authorization: toolAuthHeader.trim() } }
+              : {}),
+          },
         }),
       });
 
@@ -556,24 +634,61 @@ export default function IntegrationsPage() {
             )}
           </div>
 
-          {/* Register HTTP Tool */}
+          {/* Register App Connector / HTTP Tool */}
           <form
             onSubmit={handleAddTool}
             className="glass-panel space-y-4 rounded-2xl p-6 lg:col-span-7"
           >
             <div>
-              <h2 className="text-base font-semibold text-white">Register HTTP Webhook Tool</h2>
+              <h2 className="text-base font-semibold text-white">
+                App Connectors &amp; Webhook Tools
+              </h2>
               <p className="text-xs text-zinc-400">
-                Expose any REST endpoint as a JSON-schema function callable by your agents.
+                Pick an n8n-style app connector tile or define any custom REST webhook callable
+                by your agents.
               </p>
             </div>
+
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+              {APP_CONNECTOR_TILES.map((tile) => {
+                const active = toolName === tile.toolName;
+                return (
+                  <button
+                    type="button"
+                    key={tile.label}
+                    onClick={() => applyConnectorTile(tile)}
+                    className={`flex items-center gap-2.5 rounded-xl border p-3 text-left transition-all ${
+                      active
+                        ? "border-sky-400/60 bg-sky-500/15 shadow-[0_0_18px_rgba(56,189,248,0.2)]"
+                        : "border-white/[0.08] bg-white/[0.03] hover:border-white/[0.16] hover:bg-white/[0.06]"
+                    }`}
+                  >
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-black/40 p-1.5">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={tile.iconUrl}
+                        alt={tile.label}
+                        className="h-full w-full object-contain"
+                      />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-semibold text-white">
+                        {tile.label}
+                      </div>
+                      <div className="truncate text-[10px] text-zinc-400">{tile.subtitle}</div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
             <div className="grid gap-3.5 sm:grid-cols-2">
               <CustomInput
                 label="Tool Name"
                 required
                 value={toolName}
                 onChange={setToolName}
-                placeholder="search_docs"
+                placeholder="send_slack_message"
                 mono
               />
               <CustomSelect
@@ -593,14 +708,24 @@ export default function IntegrationsPage() {
               onChange={setToolDesc}
               placeholder="What this tool does (shown to the LLM)"
             />
-            <CustomInput
-              label="Webhook URL"
-              required
-              value={toolUrl}
-              onChange={setToolUrl}
-              placeholder="https://api.example.com/webhook"
-              mono
-            />
+            <div className="grid gap-3.5 sm:grid-cols-2">
+              <CustomInput
+                label="Webhook / API URL"
+                required
+                value={toolUrl}
+                onChange={setToolUrl}
+                placeholder="https://hooks.slack.com/services/..."
+                mono
+              />
+              <CustomInput
+                label="Authorization Header (Optional)"
+                type="password"
+                value={toolAuthHeader}
+                onChange={setToolAuthHeader}
+                placeholder="Bearer ghp_... or token"
+                mono
+              />
+            </div>
             <CustomTextarea
               label="JSON Schema Parameters"
               rows={5}
