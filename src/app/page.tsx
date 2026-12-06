@@ -5,10 +5,10 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
   Activity,
+  ArrowRight,
   ArrowUpRight,
   Bot,
   CheckCircle2,
-  Clock,
   Cpu,
   GitBranch,
   Layers,
@@ -16,8 +16,9 @@ import {
   Plus,
   Rocket,
   ShieldCheck,
+  Sparkles,
+  Wrench,
   XCircle,
-  Zap,
 } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "@/store";
 import { upsertAgent, upsertFlow } from "@/store/studioSlice";
@@ -29,8 +30,8 @@ const BLUEPRINTS = [
     id: "triage-router",
     title: "Support Triage Router",
     description:
-      "Classifies incoming requests, branches URGENT escalations via Condition node, and drafts replies.",
-    nodesCount: 5,
+      "Classifies incoming tickets, branches urgent escalations via Condition node, and drafts replies.",
+    pipeline: ["Trigger", "Classifier", "Condition", "Responder"],
     tag: "Conditional DAG",
     icon: ShieldCheck,
     accent: "text-amber-300 bg-amber-500/10 border-amber-500/25",
@@ -40,8 +41,8 @@ const BLUEPRINTS = [
     title: "Automated PR Reviewer",
     description:
       "Audits code snippets or diffs for security vulnerabilities, edge cases, and refactoring ideas.",
-    nodesCount: 3,
-    tag: "Single Agent",
+    pipeline: ["Trigger", "PR Reviewer", "Report"],
+    tag: "Engineering",
     icon: Layers,
     accent: "text-cyan-300 bg-cyan-500/10 border-cyan-500/25",
   },
@@ -50,8 +51,17 @@ const BLUEPRINTS = [
 export default function HomePage() {
   const router = useRouter();
   const dispatch = useAppDispatch();
-  const { user, agents, flows, integrations, workflowRuns, sandboxRuns, metrics, initialized } =
-    useAppSelector((s) => s.studio);
+  const {
+    user,
+    agents,
+    flows,
+    tools,
+    integrations,
+    workflowRuns,
+    sandboxRuns,
+    metrics,
+    initialized,
+  } = useAppSelector((s) => s.studio);
   const [deployingId, setDeployingId] = useState<string | null>(null);
 
   async function handleDeployBlueprint(templateId: string) {
@@ -77,50 +87,39 @@ export default function HomePage() {
     }
   }
 
-  // Merge recent workflow + sandbox runs for the activity feed & latency bars
   const recentActivity = [
-    ...workflowRuns.map((r) => {
-      const dur =
-        r.completedAt && r.startedAt
-          ? new Date(r.completedAt).getTime() - new Date(r.startedAt).getTime()
-          : (r.nodeLogs ?? []).reduce((a, n) => a + (n.durationMs ?? 0), 0);
-      const tok = (r.nodeLogs ?? []).reduce((a, n) => a + (n.tokensUsed ?? 0), 0);
-      return {
-        id: r.id,
-        kind: "Workflow" as const,
-        name: r.workflow?.name ?? "Workflow Run",
-        status: r.status,
-        durationMs: dur,
-        tokens: tok,
-        timestamp: r.startedAt,
-      };
-    }),
+    ...workflowRuns.map((r) => ({
+      id: r.id,
+      kind: "Workflow" as const,
+      name: r.workflow?.name ?? "Workflow Run",
+      status: r.status,
+      timestamp: r.startedAt,
+    })),
     ...sandboxRuns.map((s) => ({
       id: s.id,
       kind: "Sandbox" as const,
       name: s.agent?.name ?? "Agent Sandbox",
       status: s.status,
-      durationMs: s.durationMs ?? 0,
-      tokens: s.tokensUsed ?? 0,
       timestamp: s.createdAt,
     })),
   ]
     .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
-    .slice(0, 8);
-
-  const maxBarMs = Math.max(100, ...recentActivity.map((r) => r.durationMs));
-  const defaultProvider = integrations.find((i) => i.isDefault) ?? integrations[0];
+    .slice(0, 5);
 
   return (
-    <SpringFadeIn className="mx-auto w-full max-w-6xl space-y-6 px-6 py-8">
-      {/* Header */}
+    <SpringFadeIn className="mx-auto w-full max-w-6xl space-y-7 px-6 py-8">
+      {/* Workspace Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="font-display text-2xl font-semibold tracking-tight text-white sm:text-3xl">
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-[#7C5CFF]/30 bg-[#7C5CFF]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#C084FC]">
+            <Sparkles className="h-3 w-3" />
+            <span>AI Agent &amp; Workflow Workspace</span>
+          </div>
+          <h1 className="font-display mt-2 text-2xl font-semibold tracking-tight text-white sm:text-3xl">
             Welcome back, {user?.name ?? "Builder"}
           </h1>
           <p className="mt-1 text-sm text-zinc-400">
-            Workspace telemetry, active agents, and workflow execution health.
+            Build tool-augmented agents, orchestrate multi-agent flows, and deploy REST endpoints.
           </p>
         </div>
 
@@ -130,7 +129,7 @@ export default function HomePage() {
             className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.09] bg-white/[0.04] px-3.5 py-2 text-xs font-medium text-zinc-200 transition hover:bg-white/[0.08]"
           >
             <Plus className="h-3.5 w-3.5 text-[#C084FC]" />
-            New Agent
+            Craft Agent
           </Link>
           <Link
             href="/flows"
@@ -142,299 +141,300 @@ export default function HomePage() {
         </div>
       </div>
 
-      {/* 4 KPI Telemetry Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Compact Product Summary Strip */}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Link
           href="/agents"
-          className="glass-panel group rounded-2xl p-5 transition hover:border-[#7C5CFF]/50"
+          className="glass-panel flex items-center justify-between rounded-2xl px-4 py-3.5 transition hover:border-[#7C5CFF]/50"
         >
-          <div className="flex items-center justify-between text-xs text-zinc-400">
-            <span>Active Agents</span>
-            <Bot className="h-4 w-4 text-[#C084FC]" />
-          </div>
-          <div className="mt-3 flex items-baseline justify-between">
-            <span className="font-display text-3xl font-semibold tabular-nums text-white">
-              {initialized ? agents.length : "—"}
+          <div className="flex items-center gap-3">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#7C5CFF]/30 bg-[#7C5CFF]/15 text-[#C084FC]">
+              <Bot className="h-4 w-4" />
             </span>
-            <span className="text-[11px] text-zinc-400 group-hover:text-[#C084FC]">
-              Studio →
-            </span>
+            <div>
+              <div className="text-xs text-zinc-400">Agents</div>
+              <div className="font-display text-xl font-semibold tabular-nums text-white">
+                {initialized ? agents.length : "—"}
+              </div>
+            </div>
           </div>
+          <ArrowUpRight className="h-4 w-4 text-zinc-500" />
         </Link>
 
         <Link
           href="/flows"
-          className="glass-panel group rounded-2xl p-5 transition hover:border-emerald-400/50"
+          className="glass-panel flex items-center justify-between rounded-2xl px-4 py-3.5 transition hover:border-emerald-400/50"
         >
-          <div className="flex items-center justify-between text-xs text-zinc-400">
-            <span>Workflow Pipelines</span>
-            <GitBranch className="h-4 w-4 text-emerald-400" />
-          </div>
-          <div className="mt-3 flex items-baseline justify-between">
-            <span className="font-display text-3xl font-semibold tabular-nums text-white">
-              {initialized ? flows.length : "—"}
+          <div className="flex items-center gap-3">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/15 text-emerald-300">
+              <GitBranch className="h-4 w-4" />
             </span>
-            <span className="text-[11px] text-zinc-400 group-hover:text-emerald-300">
-              Canvas →
-            </span>
+            <div>
+              <div className="text-xs text-zinc-400">Workflows</div>
+              <div className="font-display text-xl font-semibold tabular-nums text-white">
+                {initialized ? flows.length : "—"}
+              </div>
+            </div>
           </div>
+          <ArrowUpRight className="h-4 w-4 text-zinc-500" />
         </Link>
 
         <Link
           href="/runs"
-          className="glass-panel group rounded-2xl p-5 transition hover:border-cyan-400/50"
+          className="glass-panel flex items-center justify-between rounded-2xl px-4 py-3.5 transition hover:border-cyan-400/50"
         >
-          <div className="flex items-center justify-between text-xs text-zinc-400">
-            <span>Total Executions</span>
-            <Activity className="h-4 w-4 text-cyan-400" />
-          </div>
-          <div className="mt-3 flex items-baseline justify-between">
-            <span className="font-display text-3xl font-semibold tabular-nums text-white">
-              {initialized ? metrics.totalRuns : "—"}
+          <div className="flex items-center gap-3">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-cyan-500/30 bg-cyan-500/15 text-cyan-300">
+              <Activity className="h-4 w-4" />
             </span>
-            <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-300">
-              {metrics.successRate}% pass
-            </span>
+            <div>
+              <div className="text-xs text-zinc-400">Executions</div>
+              <div className="font-display text-xl font-semibold tabular-nums text-white">
+                {initialized ? metrics.totalRuns : "—"}
+              </div>
+            </div>
           </div>
+          <ArrowUpRight className="h-4 w-4 text-zinc-500" />
         </Link>
 
         <Link
           href="/integrations"
-          className="glass-panel group rounded-2xl p-5 transition hover:border-amber-400/50"
+          className="glass-panel flex items-center justify-between rounded-2xl px-4 py-3.5 transition hover:border-amber-400/50"
         >
-          <div className="flex items-center justify-between text-xs text-zinc-400">
-            <span>Avg Latency</span>
-            <Zap className="h-4 w-4 text-amber-400" />
-          </div>
-          <div className="mt-3 flex items-baseline justify-between">
-            <span className="font-display text-3xl font-semibold tabular-nums text-white">
-              {initialized ? `${metrics.avgLatencyMs}ms` : "—"}
+          <div className="flex items-center gap-3">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-500/30 bg-amber-500/15 text-amber-300">
+              <Wrench className="h-4 w-4" />
             </span>
-            <span className="font-mono text-[11px] text-zinc-400">
-              {metrics.totalTokens.toLocaleString()} tok
-            </span>
+            <div>
+              <div className="text-xs text-zinc-400">Providers &amp; Tools</div>
+              <div className="font-display text-xl font-semibold tabular-nums text-white">
+                {initialized ? `${integrations.length} / ${tools.length}` : "—"}
+              </div>
+            </div>
           </div>
+          <ArrowUpRight className="h-4 w-4 text-zinc-500" />
         </Link>
       </div>
 
-      {/* Middle Row: Latency Telemetry + 1-Click Starter Blueprints */}
+      {/* Main Workspace Grid: Your Workflows & Your Agents */}
       <div className="grid gap-5 lg:grid-cols-12">
-        {/* Latency & Token Activity Chart */}
-        <div className="glass-panel flex flex-col justify-between rounded-2xl p-5 lg:col-span-7">
-          <div className="flex items-center justify-between">
+        {/* Workflows Gallery */}
+        <section className="glass-panel rounded-2xl p-5 lg:col-span-6">
+          <div className="mb-4 flex items-center justify-between">
             <div>
-              <h2 className="text-sm font-semibold text-white">Execution Latency Profile</h2>
+              <h2 className="text-sm font-semibold text-white">Your Workflows</h2>
+              <p className="text-xs text-zinc-400">Multi-agent DAG pipelines</p>
+            </div>
+            <Link
+              href="/flows"
+              className="inline-flex items-center gap-1 text-xs font-medium text-emerald-300 hover:underline"
+            >
+              Open Canvas <ArrowRight className="h-3 w-3" />
+            </Link>
+          </div>
+
+          {flows.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-white/[0.08] p-6 text-center text-xs text-zinc-500">
+              No workflows yet. Deploy a blueprint below or create one in Flow Canvas.
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {flows.slice(0, 4).map((f) => (
+                <Link
+                  key={f.id}
+                  href="/flows"
+                  className="flex items-center justify-between rounded-xl border border-white/[0.07] bg-white/[0.025] p-3.5 transition hover:border-emerald-500/40 hover:bg-white/[0.05]"
+                >
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-medium text-white">{f.name}</div>
+                    <div className="mt-0.5 truncate text-xs text-zinc-400">
+                      {f.description || `${f.nodes?.length ?? 0} nodes · ${f.edges?.length ?? 0} edges`}
+                    </div>
+                  </div>
+                  <span className="ml-3 shrink-0 rounded-lg border border-white/[0.08] bg-black/30 px-2 py-1 font-mono text-[10px] text-zinc-300">
+                    {f.nodes?.length ?? 0} nodes
+                  </span>
+                </Link>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* Agents Gallery */}
+        <section className="glass-panel rounded-2xl p-5 lg:col-span-6">
+          <div className="mb-4 flex items-center justify-between">
+            <div>
+              <h2 className="text-sm font-semibold text-white">Your Agents</h2>
+              <p className="text-xs text-zinc-400">Prompted personas with attached tools</p>
+            </div>
+            <Link
+              href="/agents"
+              className="inline-flex items-center gap-1 text-xs font-medium text-[#C084FC] hover:underline"
+            >
+              Open Studio <ArrowRight className="h-3 w-3" />
+            </Link>
+          </div>
+
+          {agents.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-white/[0.08] p-6 text-center text-xs text-zinc-500">
+              No agents yet. Create your first agent in Agent Studio.
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {agents.slice(0, 4).map((a) => (
+                <Link
+                  key={a.id}
+                  href="/agents"
+                  className="flex items-center justify-between rounded-xl border border-white/[0.07] bg-white/[0.025] p-3.5 transition hover:border-[#7C5CFF]/45 hover:bg-white/[0.05]"
+                >
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-medium text-white">{a.name}</div>
+                    <div className="mt-0.5 truncate text-xs text-zinc-400">
+                      {a.description || "Custom AI agent"}
+                    </div>
+                  </div>
+                  <div className="ml-3 flex shrink-0 items-center gap-1.5">
+                    <span className="inline-flex items-center gap-1 rounded-lg border border-white/[0.08] bg-black/30 px-2 py-1 font-mono text-[10px] text-zinc-300">
+                      <Cpu className="h-2.5 w-2.5 text-[#C084FC]" />
+                      {a.model}
+                    </span>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* Bottom Row: Starter Blueprints + Connected Ecosystem & Recent Runs */}
+      <div className="grid gap-5 lg:grid-cols-12">
+        {/* 1-Click Starter Blueprints */}
+        <section className="glass-panel rounded-2xl p-5 lg:col-span-7">
+          <div className="mb-4 flex items-center justify-between">
+            <div>
+              <h2 className="text-sm font-semibold text-white">Starter Blueprints</h2>
               <p className="text-xs text-zinc-400">
-                Recent workflow &amp; sandbox response times (ms)
+                1-click deploy ready-to-run multi-agent templates
               </p>
             </div>
-            {defaultProvider && (
-              <div className="inline-flex items-center gap-2 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-[11px] text-zinc-300">
-                <ProviderBrandIcon
-                  provider={defaultProvider.provider}
-                  name={defaultProvider.name}
-                  className="h-3.5 w-3.5"
-                />
-                <span className="font-mono">{defaultProvider.defaultModel}</span>
+            <Rocket className="h-4 w-4 text-[#C084FC]" />
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            {BLUEPRINTS.map((bp) => {
+              const Icon = bp.icon;
+              const isDeploying = deployingId === bp.id;
+              return (
+                <div
+                  key={bp.id}
+                  className="flex flex-col justify-between rounded-xl border border-white/[0.08] bg-white/[0.03] p-4"
+                >
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <span
+                        className={`flex h-8 w-8 items-center justify-center rounded-lg border ${bp.accent}`}
+                      >
+                        <Icon className="h-4 w-4" />
+                      </span>
+                      <span className="rounded bg-white/[0.06] px-2 py-0.5 text-[10px] text-zinc-300">
+                        {bp.tag}
+                      </span>
+                    </div>
+                    <h3 className="mt-3 text-sm font-semibold text-white">{bp.title}</h3>
+                    <p className="mt-1 text-xs leading-relaxed text-zinc-400">
+                      {bp.description}
+                    </p>
+                    <div className="mt-3 flex flex-wrap items-center gap-1 font-mono text-[10px] text-zinc-400">
+                      {bp.pipeline.map((step, idx) => (
+                        <span key={step} className="inline-flex items-center gap-1">
+                          <span className="rounded bg-black/40 px-1.5 py-0.5 text-zinc-300">
+                            {step}
+                          </span>
+                          {idx < bp.pipeline.length - 1 && <span>→</span>}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => handleDeployBlueprint(bp.id)}
+                    disabled={Boolean(deployingId)}
+                    className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#7C5CFF]/20 py-2 text-xs font-medium text-[#C084FC] transition hover:bg-[#7C5CFF]/35 hover:text-white disabled:opacity-50"
+                  >
+                    {isDeploying ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Plus className="h-3.5 w-3.5" />
+                    )}
+                    {isDeploying ? "Deploying..." : "Deploy Blueprint"}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Connected Providers & Recent Runs */}
+        <section className="glass-panel flex flex-col justify-between rounded-2xl p-5 lg:col-span-5">
+          <div>
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-white">Connected AI Providers</h2>
+              <Link href="/integrations" className="text-xs text-[#C084FC] hover:underline">
+                Manage
+              </Link>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {integrations.map((intg) => (
+                <div
+                  key={intg.id}
+                  className="inline-flex items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-xs text-zinc-200"
+                >
+                  <ProviderBrandIcon
+                    provider={intg.provider}
+                    name={intg.name}
+                    className="h-4 w-4"
+                  />
+                  <span>{intg.name}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="mt-5 border-t border-white/[0.07] pt-4">
+            <div className="mb-2.5 flex items-center justify-between">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                Recent Runs
+              </h3>
+              <Link href="/runs" className="text-xs text-cyan-300 hover:underline">
+                View all
+              </Link>
+            </div>
+            {recentActivity.length === 0 ? (
+              <p className="text-xs text-zinc-500">No executions yet.</p>
+            ) : (
+              <div className="space-y-1.5">
+                {recentActivity.map((item) => (
+                  <Link
+                    key={item.id}
+                    href="/runs"
+                    className="flex items-center justify-between rounded-lg border border-white/[0.05] bg-white/[0.02] px-3 py-2 text-xs hover:bg-white/[0.05]"
+                  >
+                    <span className="flex items-center gap-2 truncate text-zinc-200">
+                      {item.status === "COMPLETED" ? (
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                      ) : (
+                        <XCircle className="h-3.5 w-3.5 shrink-0 text-red-400" />
+                      )}
+                      <span className="truncate">{item.name}</span>
+                    </span>
+                    <span className="ml-2 shrink-0 text-[10px] text-zinc-500">{item.kind}</span>
+                  </Link>
+                ))}
               </div>
             )}
           </div>
-
-          {recentActivity.length === 0 ? (
-            <div className="my-8 rounded-xl border border-dashed border-white/[0.08] p-8 text-center text-xs text-zinc-500">
-              No execution telemetry yet. Run an agent in Studio or execute a flow to see live
-              latency bars here.
-            </div>
-          ) : (
-            <div className="mt-6 flex h-40 items-end gap-2.5 border-b border-white/[0.06] pb-2">
-              {recentActivity
-                .slice()
-                .reverse()
-                .map((item) => {
-                  const pct = Math.max(12, Math.round((item.durationMs / maxBarMs) * 100));
-                  const isErr = item.status === "FAILED";
-                  return (
-                    <div
-                      key={item.id}
-                      className="group relative flex flex-1 flex-col items-center justify-end h-full"
-                    >
-                      <div
-                        style={{ height: `${pct}%` }}
-                        className={`w-full max-w-[38px] rounded-t-lg transition-all ${
-                          isErr
-                            ? "bg-red-500/70 group-hover:bg-red-400"
-                            : "bg-gradient-to-t from-[#7C5CFF]/60 to-cyan-400/80 group-hover:brightness-125"
-                        }`}
-                        title={`${item.name}: ${item.durationMs}ms (${item.tokens} tokens)`}
-                      />
-                      <span className="mt-2 truncate w-full text-center font-mono text-[9px] text-zinc-500">
-                        {item.durationMs}ms
-                      </span>
-                    </div>
-                  );
-                })}
-            </div>
-          )}
-
-          <div className="mt-3 flex items-center justify-between text-[11px] text-zinc-400">
-            <span className="flex items-center gap-1.5">
-              <Cpu className="h-3.5 w-3.5 text-[#C084FC]" />
-              {integrations.length} AI provider{integrations.length === 1 ? "" : "s"} connected
-            </span>
-            <Link href="/runs" className="inline-flex items-center gap-1 text-[#C084FC] hover:underline">
-              View full logs
-              <ArrowUpRight className="h-3 w-3" />
-            </Link>
-          </div>
-        </div>
-
-        {/* 1-Click Starter Blueprints */}
-        <div className="glass-panel flex flex-col justify-between rounded-2xl p-5 lg:col-span-5">
-          <div>
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-sm font-semibold text-white">Starter Blueprints</h2>
-                <p className="text-xs text-zinc-400">
-                  1-click deploy production multi-agent templates
-                </p>
-              </div>
-              <Rocket className="h-4 w-4 text-[#C084FC]" />
-            </div>
-
-            <div className="mt-4 space-y-3">
-              {BLUEPRINTS.map((bp) => {
-                const Icon = bp.icon;
-                const isDeploying = deployingId === bp.id;
-                return (
-                  <div
-                    key={bp.id}
-                    className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-3.5 transition hover:border-white/[0.14]"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-start gap-3">
-                        <span
-                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${bp.accent}`}
-                        >
-                          <Icon className="h-4 w-4" />
-                        </span>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs font-semibold text-white">{bp.title}</span>
-                            <span className="rounded bg-white/[0.06] px-1.5 py-0.5 text-[9px] text-zinc-300">
-                              {bp.tag}
-                            </span>
-                          </div>
-                          <p className="mt-1 text-[11px] leading-relaxed text-zinc-400">
-                            {bp.description}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="mt-3 flex items-center justify-between border-t border-white/[0.06] pt-2.5">
-                      <span className="font-mono text-[10px] text-zinc-500">
-                        {bp.nodesCount} nodes
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => handleDeployBlueprint(bp.id)}
-                        disabled={Boolean(deployingId)}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#7C5CFF]/20 px-2.5 py-1 text-[11px] font-medium text-[#C084FC] transition hover:bg-[#7C5CFF]/35 hover:text-white disabled:opacity-50"
-                      >
-                        {isDeploying ? (
-                          <Loader2 className="h-3 w-3 animate-spin" />
-                        ) : (
-                          <Plus className="h-3 w-3" />
-                        )}
-                        {isDeploying ? "Deploying..." : "Deploy to Canvas"}
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Recent Executions Table */}
-      <div className="glass-panel rounded-2xl p-5">
-        <div className="mb-4 flex items-center justify-between">
-          <div>
-            <h2 className="text-sm font-semibold text-white">Recent Executions</h2>
-            <p className="text-xs text-zinc-400">Latest workflow and sandbox runs</p>
-          </div>
-          <Link
-            href="/runs"
-            className="inline-flex items-center gap-1 rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-xs font-medium text-zinc-300 hover:bg-white/[0.07]"
-          >
-            All Runs
-            <ArrowUpRight className="h-3.5 w-3.5" />
-          </Link>
-        </div>
-
-        {recentActivity.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-white/[0.08] p-6 text-center text-xs text-zinc-500">
-            No executions recorded yet.
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-white/[0.07] text-[11px] uppercase tracking-wider text-zinc-500">
-                  <th className="pb-2.5 font-medium">Name</th>
-                  <th className="pb-2.5 font-medium">Type</th>
-                  <th className="pb-2.5 font-medium">Status</th>
-                  <th className="pb-2.5 font-medium">Latency</th>
-                  <th className="pb-2.5 font-medium">Tokens</th>
-                  <th className="pb-2.5 text-right font-medium">When</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/[0.05]">
-                {recentActivity.map((row) => (
-                  <tr key={row.id} className="hover:bg-white/[0.02]">
-                    <td className="py-3 font-medium text-white">{row.name}</td>
-                    <td className="py-3">
-                      <span
-                        className={`rounded-md px-2 py-0.5 text-[10px] font-medium ${
-                          row.kind === "Workflow"
-                            ? "bg-emerald-500/10 text-emerald-300"
-                            : "bg-[#7C5CFF]/15 text-[#C084FC]"
-                        }`}
-                      >
-                        {row.kind}
-                      </span>
-                    </td>
-                    <td className="py-3">
-                      <span
-                        className={`inline-flex items-center gap-1 text-[11px] font-medium ${
-                          row.status === "COMPLETED" ? "text-emerald-400" : "text-red-400"
-                        }`}
-                      >
-                        {row.status === "COMPLETED" ? (
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                        ) : (
-                          <XCircle className="h-3.5 w-3.5" />
-                        )}
-                        {row.status}
-                      </span>
-                    </td>
-                    <td className="py-3 font-mono text-zinc-300">{row.durationMs}ms</td>
-                    <td className="py-3 font-mono text-zinc-400">{row.tokens}</td>
-                    <td className="py-3 text-right text-zinc-500">
-                      <span className="inline-flex items-center gap-1">
-                        <Clock className="h-3 w-3" />
-                        {new Date(row.timestamp).toLocaleTimeString([], {
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        </section>
       </div>
     </SpringFadeIn>
   );
