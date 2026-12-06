@@ -110,7 +110,9 @@ export function FlowNodeCard({ data, selected }: NodeProps) {
               <img
                 src={nodeData.toolIconUrl || findConnectorByToolName(nodeData.toolName)?.iconUrl}
                 alt={nodeData.toolName || "Tool"}
-                className="h-3.5 w-3.5 object-contain"
+                className={`h-3.5 w-3.5 object-contain ${
+                  findConnectorByToolName(nodeData.toolName)?.invertOnDark ? "dark:invert" : ""
+                }`}
               />
             ) : (
               <Icon className="h-3 w-3" />

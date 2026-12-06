@@ -74,7 +74,7 @@ const NODE_CATALOG: Array<{
     description: "Entry point for user or webhook payload.",
     category: "Entry",
     icon: PlayCircle,
-    color: "border-emerald-200 bg-emerald-50 text-emerald-700",
+    color: "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-400",
   },
   {
     type: "agent",
@@ -82,7 +82,7 @@ const NODE_CATALOG: Array<{
     description: "LLM agent with prompt, model & tools.",
     category: "AI",
     icon: Bot,
-    color: "border-indigo-200 bg-indigo-50 text-indigo-700",
+    color: "border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-400",
   },
   {
     type: "condition",
@@ -90,7 +90,7 @@ const NODE_CATALOG: Array<{
     description: "Routes True / False branches.",
     category: "Logic",
     icon: GitFork,
-    color: "border-amber-200 bg-amber-50 text-amber-700",
+    color: "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-400",
   },
   {
     type: "tool",
@@ -98,7 +98,7 @@ const NODE_CATALOG: Array<{
     description: "Built-in utility or HTTP webhook.",
     category: "Action",
     icon: Wrench,
-    color: "border-sky-200 bg-sky-50 text-sky-700",
+    color: "border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/15 dark:text-sky-400",
   },
   {
     type: "output",
@@ -106,7 +106,7 @@ const NODE_CATALOG: Array<{
     description: "Formats final workflow response.",
     category: "Exit",
     icon: TerminalSquare,
-    color: "border-purple-200 bg-purple-50 text-purple-700",
+    color: "border-purple-200 bg-purple-50 text-purple-700 dark:border-purple-500/30 dark:bg-purple-500/15 dark:text-purple-400",
   },
 ];
 
@@ -740,7 +740,9 @@ console.log(data.output);`;
                                   <img
                                     src={tile.iconUrl}
                                     alt={tile.label}
-                                    className="h-full w-full object-contain"
+                                    className={`h-full w-full object-contain ${
+                                      tile.invertOnDark ? "dark:invert" : ""
+                                    }`}
                                   />
                                 )}
                               </span>

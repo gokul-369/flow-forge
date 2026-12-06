@@ -652,7 +652,9 @@ export default function IntegrationsPage() {
                       <img
                         src={tile.iconUrl}
                         alt={tile.label}
-                        className="h-full w-full object-contain"
+                        className={`h-full w-full object-contain ${
+                          tile.invertOnDark ? "dark:invert" : ""
+                        }`}
                       />
                     </span>
                     <div className="min-w-0">

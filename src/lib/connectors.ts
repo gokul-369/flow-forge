@@ -2,6 +2,7 @@ export interface AppConnectorTile {
   label: string;
   subtitle: string;
   iconUrl: string;
+  invertOnDark?: boolean;
   toolName: string;
   toolDesc: string;
   method: "POST" | "GET" | "PUT";
@@ -47,6 +48,7 @@ export const APP_CONNECTOR_TILES: AppConnectorTile[] = [
     label: "GitHub",
     subtitle: "Issues & PRs",
     iconUrl: "https://cdn.simpleicons.org/github/18181B",
+    invertOnDark: true,
     toolName: "create_github_issue",
     toolDesc: "Create a new issue in a GitHub repository.",
     method: "POST",
@@ -58,6 +60,7 @@ export const APP_CONNECTOR_TILES: AppConnectorTile[] = [
     label: "Notion",
     subtitle: "Pages & DBs",
     iconUrl: "https://cdn.simpleicons.org/notion/18181B",
+    invertOnDark: true,
     toolName: "create_notion_page",
     toolDesc: "Create a page or note inside a Notion database.",
     method: "POST",
