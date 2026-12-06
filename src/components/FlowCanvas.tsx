@@ -508,11 +508,12 @@ export function FlowCanvas() {
     }
   }
 
-  const geniePortalTransition = useTransition(activeDockPortal !== null, {
-    from: { opacity: 0, y: 28, scaleX: 0.72, scaleY: 0.32 },
-    enter: { opacity: 1, y: 0, scaleX: 1, scaleY: 1 },
-    leave: { opacity: 0, y: 22, scaleX: 0.76, scaleY: 0.36 },
-    config: { mass: 0.9, tension: 260, friction: 22 },
+  const geniePortalTransition = useTransition(activeDockPortal, {
+    keys: (portal) => portal ?? "closed",
+    from: { opacity: 0, x: 24, y: 22, scaleX: 0.84, scaleY: 0.55 },
+    enter: { opacity: 1, x: 0, y: 0, scaleX: 1, scaleY: 1 },
+    leave: { opacity: 0, x: -24, y: 16, scaleX: 0.88, scaleY: 0.6 },
+    config: { mass: 0.85, tension: 280, friction: 24 },
   });
 
   const selectedNode = nodes.find((n) => n.id === selectedNodeId);
@@ -627,39 +628,39 @@ console.log(data.output);`;
         </div>
 
         {/* Unified Bottom-Up Mac Genie Portal attached to Bottom Dock */}
-        {geniePortalTransition((style, isOpen) =>
-          isOpen ? (
+        {geniePortalTransition((style, portal) =>
+          portal ? (
             <animated.div
               style={{
                 opacity: style.opacity,
                 transformOrigin: "bottom center",
                 transform: style.y.to(
                   (y) =>
-                    `translateX(-50%) translateY(${y}px) scale(${style.scaleX.get()}, ${style.scaleY.get()})`
+                    `translateX(calc(-50% + ${style.x.get()}px)) translateY(${y}px) scale(${style.scaleX.get()}, ${style.scaleY.get()})`
                 ),
               }}
               className="canvas-card absolute bottom-20 left-1/2 z-30 flex max-h-[min(520px,calc(100vh-140px))] w-[460px] max-w-[calc(100%-28px)] flex-col rounded-2xl p-5 shadow-2xl"
             >
               <div className="flex items-center justify-between border-b border-[#EFECE6] pb-3.5 dark:border-[#2C2C38]">
                 <div className="flex items-center gap-2">
-                  {activeDockPortal === "nodes" && (
+                  {portal === "nodes" && (
                     <Plus className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
                   )}
-                  {activeDockPortal === "runner" && (
+                  {portal === "runner" && (
                     <Play className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                   )}
-                  {activeDockPortal === "inspector" && (
+                  {portal === "inspector" && (
                     <SlidersHorizontal className="h-4 w-4 text-zinc-800 dark:text-zinc-200" />
                   )}
-                  {activeDockPortal === "api" && (
+                  {portal === "api" && (
                     <Code2 className="h-4 w-4 text-sky-600 dark:text-sky-400" />
                   )}
                   <h3 className="text-sm font-semibold text-zinc-900 dark:text-white">
-                    {activeDockPortal === "nodes"
+                    {portal === "nodes"
                       ? "Add Node onto Canvas"
-                      : activeDockPortal === "runner"
+                      : portal === "runner"
                       ? "DAG Runner (SSE)"
-                      : activeDockPortal === "inspector"
+                      : portal === "inspector"
                       ? selectedNode
                         ? `Inspector · ${selectedNode.id}`
                         : "Node Inspector"
@@ -676,7 +677,7 @@ console.log(data.output);`;
               </div>
 
               <div className="mt-4 flex flex-1 flex-col space-y-4 overflow-y-auto pr-1">
-                {activeDockPortal === "nodes" && (
+                {portal === "nodes" && (
                   <div className="space-y-4">
                     <div>
                       <div className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
@@ -758,7 +759,7 @@ console.log(data.output);`;
                   </div>
                 )}
 
-                {activeDockPortal === "inspector" && (
+                {portal === "inspector" && (
                   <>
                     {!selectedNode ? (
                       <p className="text-xs text-zinc-500 dark:text-zinc-400">
@@ -872,7 +873,7 @@ console.log(data.output);`;
                   </>
                 )}
 
-                {activeDockPortal === "runner" && (
+                {portal === "runner" && (
                   <>
                     <CustomTextarea
                       label="Trigger Input"
@@ -917,7 +918,7 @@ console.log(data.output);`;
                   </>
                 )}
 
-                {activeDockPortal === "api" && (
+                {portal === "api" && (
                   <>
                     <p className="text-xs text-zinc-500 dark:text-zinc-400">
                       Invoke <strong className="text-zinc-900 dark:text-white">{flowName}</strong> from any app.

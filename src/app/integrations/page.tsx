@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { animated, useTransition } from "@react-spring/web";
 import {
   Check,
   KeyRound,
@@ -262,6 +263,23 @@ export default function IntegrationsPage() {
 
   const modelOptions = liveModels ?? getModelsForProvider(provider);
 
+  const tabTransition = useTransition(activeTab, {
+    from: {
+      opacity: 0,
+      x: activeTab === "tools" ? 28 : -28,
+    },
+    enter: { opacity: 1, x: 0 },
+    leave: {
+      opacity: 0,
+      x: activeTab === "tools" ? -28 : 28,
+      position: "absolute" as const,
+      top: 0,
+      left: 0,
+      right: 0,
+    },
+    config: { mass: 0.85, tension: 260, friction: 24 },
+  });
+
   return (
     <SpringFadeIn className="mx-auto w-full max-w-6xl px-6 py-8">
       {/* Header + Sliding Spring Tabs */}
@@ -301,8 +319,20 @@ export default function IntegrationsPage() {
         </div>
       )}
 
-      {activeTab === "providers" ? (
-        <div className="grid gap-6 lg:grid-cols-12">
+      <div className="relative overflow-hidden">
+        {tabTransition((style, tab) => (
+          <animated.div
+            style={{
+              opacity: style.opacity,
+              transform: style.x.to((x) => `translateX(${x}px)`),
+              position: style.position,
+              top: style.top,
+              left: style.left,
+              right: style.right,
+            }}
+          >
+            {tab === "providers" ? (
+              <div className="grid gap-6 lg:grid-cols-12">
           <div className="space-y-3 lg:col-span-5">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
               Connected Providers
@@ -650,15 +680,17 @@ export default function IntegrationsPage() {
               />
               <CustomInput
                 label="Authorization Header (Optional)"
+                info="An access secret sent in the HTTP Authorization header (e.g. 'Bearer ghp_...' for GitHub or 'Bearer xoxb-...' for Slack bot APIs). Leave blank for incoming webhooks like Slack/Discord that already have a secret in the URL."
                 type="password"
                 value={toolAuthHeader}
                 onChange={setToolAuthHeader}
-                placeholder="Bearer ghp_... or token"
+                placeholder="Leave blank unless service requires a token"
                 mono
               />
             </div>
             <CustomTextarea
-              label="JSON Schema Parameters"
+              label="Input Parameters (JSON Schema)"
+              info="Describes what inputs the AI agent should fill in when calling this tool (for example, 'text' for Slack or 'title' for GitHub). Clicking any preset tile above fills this automatically."
               rows={5}
               value={toolParams}
               onChange={setToolParams}
@@ -678,7 +710,10 @@ export default function IntegrationsPage() {
             </button>
           </form>
         </div>
-      )}
+            )}
+          </animated.div>
+        ))}
+      </div>
 
       <ConfirmDialog
         open={Boolean(deleteIntegrationTarget)}

@@ -63,39 +63,6 @@ export default function HomePage() {
     initialized,
   } = useAppSelector((s) => s.studio);
   const [deployingId, setDeployingId] = useState<string | null>(null);
-  const [creatingAgent, setCreatingAgent] = useState(false);
-
-  async function handleCraftNewAgent() {
-    if (creatingAgent) return;
-    setCreatingAgent(true);
-    try {
-      const defIntegration = integrations.find((i) => i.isDefault) ?? integrations[0];
-      const res = await fetch("/api/agents", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: `Draft Agent ${agents.length + 1}`,
-          description: "Draft agent — configure prompt, model, and tools",
-          integrationId: defIntegration?.id ?? null,
-          model: defIntegration?.provider === "OPENAI" ? "gpt-4o-mini" : "gemini-2.5-flash",
-          systemPrompt:
-            "You are a helpful AI assistant. Clarify requirements and answer concisely.",
-          temperature: 0.7,
-          maxTokens: 2048,
-          toolIds: [],
-        }),
-      });
-      if (res.ok) {
-        const created = await res.json();
-        dispatch(upsertAgent(created));
-        router.push(`/agents?agentId=${created.id}`);
-      } else {
-        router.push("/agents");
-      }
-    } finally {
-      setCreatingAgent(false);
-    }
-  }
 
   async function handleDeployBlueprint(templateId: string) {
     setDeployingId(templateId);
@@ -157,19 +124,13 @@ export default function HomePage() {
         </div>
 
         <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={handleCraftNewAgent}
-            disabled={creatingAgent}
-            className="canvas-card inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-medium text-zinc-800 transition hover:border-indigo-400 disabled:opacity-60 dark:text-zinc-200"
+          <Link
+            href="/agents?new=1"
+            className="canvas-card inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-medium text-zinc-800 transition hover:border-indigo-400 dark:text-zinc-200"
           >
-            {creatingAgent ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-600 dark:text-indigo-400" />
-            ) : (
-              <Plus className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
-            )}
-            {creatingAgent ? "Creating Draft..." : "Craft Agent"}
-          </button>
+            <Plus className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+            Craft Agent
+          </Link>
           <Link
             href="/flows"
             className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-medium text-white shadow-xs transition hover:bg-indigo-700"

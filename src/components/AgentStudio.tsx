@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Check,
   Copy,
@@ -56,7 +56,9 @@ type SandboxSseEvent =
 
 export function AgentStudio() {
   const dispatch = useAppDispatch();
+  const router = useRouter();
   const searchParams = useSearchParams();
+  const autoCraftedRef = useRef(false);
   const { agents, tools, integrations, initialized } = useAppSelector((s) => s.studio);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -166,9 +168,18 @@ export function AgentStudio() {
   }
 
   const requestedAgentId = searchParams.get("agentId");
+  const isNewRequest = searchParams.get("new") === "1";
 
   useEffect(() => {
-    if (!initialized || agents.length === 0) return;
+    if (!initialized) return;
+    if (isNewRequest && !autoCraftedRef.current) {
+      autoCraftedRef.current = true;
+      handleCreateAgent().then(() => {
+        router.replace("/agents");
+      });
+      return;
+    }
+    if (agents.length === 0) return;
     if (requestedAgentId) {
       const target = agents.find((a) => a.id === requestedAgentId);
       if (target && selectedId !== target.id) {
@@ -180,7 +191,7 @@ export function AgentStudio() {
       selectAgent(agents[0].id);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialized, requestedAgentId, agents]);
+  }, [initialized, requestedAgentId, isNewRequest, agents]);
 
   async function handleCreateAgent(template?: StudioAgent) {
     setCreatingAgent(true);
@@ -448,8 +459,14 @@ export function AgentStudio() {
 
       {/* Center: Liquid-Expanding Agent Crafter */}
       <section className="canvas-card min-w-0 flex-1 rounded-2xl p-6">
-        {!initialized ? (
+        {!initialized || creatingAgent ? (
           <div className="space-y-5">
+            {creatingAgent && (
+              <div className="canvas-subcard inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-medium text-indigo-600 dark:text-indigo-400">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <span>Crafting new draft agent...</span>
+              </div>
+            )}
             <Skeleton className="h-8 w-56" />
             <div className="grid gap-4 sm:grid-cols-2">
               <Skeleton className="h-14 rounded-xl" />
