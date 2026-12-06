@@ -91,7 +91,7 @@ button:disabled {
 }
 .react-flow__controls {
   border: 1px solid var(--card-border) !important;
-  border-radius: 14px !important;
+  border-radius: 12px !important;
   overflow: hidden;
   box-shadow: var(--card-shadow) !important;
   background: var(--card-bg) !important;
@@ -99,8 +99,8 @@ button:disabled {
 .react-flow__controls-button {
   background: var(--card-bg) !important;
   border-bottom: 1px solid var(--card-border) !important;
-  color: var(--text-primary) !important;
-  fill: var(--text-primary) !important;
+  color: var(--text-secondary) !important;
+  fill: var(--text-secondary) !important;
   width: 32px !important;
   height: 32px !important;
   transition: background-color 0.15s ease, color 0.15s ease;
@@ -115,7 +115,9 @@ button:disabled {
 }
 .react-flow__controls-button svg {
   fill: currentColor !important;
-  stroke: currentColor !important;
+  stroke: none !important;
+  max-width: 13px !important;
+  max-height: 13px !important;
 }
 .react-flow__minimap {
   border: 1px solid var(--card-border) !important;
