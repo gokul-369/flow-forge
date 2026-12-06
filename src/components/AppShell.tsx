@@ -7,13 +7,13 @@ import { animated, useSpring } from "@react-spring/web";
 import {
   Activity,
   Bot,
-  ChevronLeft,
-  ChevronRight,
   GitBranch,
   LayoutGrid,
   Loader2,
   LogOut,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plug,
   Settings,
   X,
@@ -215,8 +215,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </nav>
       </div>
 
-      {/* Bottom: Logged-in User + Sign Out */}
-      <div className="border-t border-white/[0.08] pt-3.5">
+      {/* Bottom: Collapse Toggle + Logged-in User + Sign Out */}
+      <div className="space-y-2.5 border-t border-white/[0.08] pt-3">
+        {measureRefs && (
+          <button
+            type="button"
+            onClick={() => setCollapsed((c) => !c)}
+            title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            className={`flex w-full items-center ${
+              isCollapsed ? "justify-center px-2" : "gap-2.5 px-3"
+            } rounded-xl py-2 text-xs font-medium text-zinc-400 transition hover:bg-white/[0.05] hover:text-zinc-200`}
+          >
+            {isCollapsed ? (
+              <PanelLeftOpen className="h-4 w-4 shrink-0" />
+            ) : (
+              <>
+                <PanelLeftClose className="h-4 w-4 shrink-0" />
+                <span className="whitespace-nowrap">Collapse</span>
+              </>
+            )}
+          </button>
+        )}
+
         <div
           className={`flex items-center ${
             isCollapsed ? "flex-col gap-2" : "justify-between gap-2"
@@ -280,24 +300,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Collapsible Desktop Left Sidebar Rail */}
       <animated.aside
         style={sidebarSpring}
-        className="group/sidebar relative hidden shrink-0 border-r border-white/[0.08] lg:block"
+        className="hidden shrink-0 overflow-hidden border-r border-white/[0.08] lg:block"
       >
-        <div className="sticky top-0 h-screen overflow-hidden">
-          {renderSidebar(true, collapsed)}
-        </div>
-        <button
-          type="button"
-          onClick={() => setCollapsed((c) => !c)}
-          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          className="fixed top-6 z-40 flex h-6 w-6 -translate-x-1/2 items-center justify-center rounded-full border border-white/[0.14] bg-[#141521] text-zinc-400 shadow-lg transition hover:border-[#7C5CFF] hover:text-white"
-          style={{ left: collapsed ? 74 : 240 }}
-        >
-          {collapsed ? (
-            <ChevronRight className="h-3.5 w-3.5" />
-          ) : (
-            <ChevronLeft className="h-3.5 w-3.5" />
-          )}
-        </button>
+        <div className="sticky top-0 h-screen">{renderSidebar(true, collapsed)}</div>
       </animated.aside>
 
       {/* Mobile Drawer */}
