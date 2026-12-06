@@ -37,6 +37,21 @@ const secondaryItems = [
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
+function NavActivePill({ active }: { active: boolean }) {
+  const spring = useSpring({
+    opacity: active ? 1 : 0,
+    transform: active ? "scale(1)" : "scale(0.92)",
+    config: { mass: 0.7, tension: 320, friction: 24 },
+  });
+  return (
+    <animated.span
+      style={spring}
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 rounded-xl bg-indigo-50 ring-1 ring-indigo-200/70 dark:bg-indigo-500/15 dark:ring-indigo-500/30"
+    />
+  );
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -302,22 +317,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={() => router.push("/")}
-                className={`flex h-9 w-full items-center rounded-xl text-xs font-medium transition ${
+                className={`relative flex h-9 w-full items-center rounded-xl text-xs font-medium transition-colors duration-200 ${
                   isExpanded ? "justify-between px-1" : "justify-center px-0"
                 } ${
                   isStudioTreeActive
-                    ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300"
+                    ? "text-indigo-700 dark:text-indigo-300"
                     : "text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-white/[0.05] dark:hover:text-white"
                 }`}
               >
-                <span className="flex items-center gap-2">
+                <NavActivePill active={isStudioTreeActive} />
+                <span className="relative z-10 flex items-center gap-2">
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center">
                     <LayoutGrid className="h-4 w-4" />
                   </span>
                   {isExpanded && <span className="whitespace-nowrap">Workspace</span>}
                 </span>
                 {isExpanded && (
-                  <span className="pr-2 font-mono text-[10px] text-zinc-400">{flows.length}</span>
+                  <span className="relative z-10 pr-2 font-mono text-[10px] text-zinc-400">{flows.length}</span>
                 )}
               </button>
 
@@ -333,14 +349,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         href={sub.href}
                         prefetch
                         onClick={(e) => handleNav(e, sub.href)}
-                        className={`relative flex items-center rounded-lg px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition ${
+                        className={`relative flex items-center rounded-lg px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors duration-200 ${
                           active
-                            ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300"
+                            ? "text-indigo-700 dark:text-indigo-300"
                             : "text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-white/[0.05] dark:hover:text-white"
                         }`}
                       >
+                        <NavActivePill active={active} />
                         <span className="absolute -left-3 top-1/2 h-px w-2.5 bg-zinc-200 dark:bg-zinc-700" />
-                        {sub.label}
+                        <span className="relative z-10">{sub.label}</span>
                       </Link>
                     );
                   })}
@@ -401,18 +418,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   prefetch
                   title={item.label}
                   onClick={(e) => handleNav(e, item.href)}
-                  className={`flex h-9 items-center rounded-xl text-xs font-medium transition ${
+                  className={`relative flex h-9 items-center rounded-xl text-xs font-medium transition-colors duration-200 ${
                     isExpanded ? "gap-2 px-1" : "justify-center px-0"
                   } ${
                     active
-                      ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300"
+                      ? "text-indigo-700 dark:text-indigo-300"
                       : "text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-white/[0.05] dark:hover:text-white"
                   }`}
                 >
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center">
+                  <NavActivePill active={active} />
+                  <span className="relative z-10 flex h-9 w-9 shrink-0 items-center justify-center">
                     <Icon className="h-4 w-4" />
                   </span>
-                  {isExpanded && <span className="whitespace-nowrap">{item.label}</span>}
+                  {isExpanded && <span className="relative z-10 whitespace-nowrap">{item.label}</span>}
                 </Link>
               );
             })}

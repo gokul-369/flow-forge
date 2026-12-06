@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { animated, useSpring } from "@react-spring/web";
+import { InfoTip } from "@/components/ui/InfoTip";
 
 interface CustomSliderProps {
   value: number;
@@ -10,6 +11,7 @@ interface CustomSliderProps {
   max?: number;
   step?: number;
   label?: string;
+  info?: string;
   formatValue?: (val: number) => string;
 }
 
@@ -20,6 +22,7 @@ export function CustomSlider({
   max = 2,
   step = 0.1,
   label,
+  info,
   formatValue,
 }: CustomSliderProps) {
   const trackRef = useRef<HTMLDivElement>(null);
@@ -51,7 +54,10 @@ export function CustomSlider({
     <div className="space-y-1.5">
       {label && (
         <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-          <span>{label}</span>
+          <span className="inline-flex items-center gap-1.5">
+            <span>{label}</span>
+            {info && <InfoTip text={info} />}
+          </span>
           <span className="rounded-md border border-[#E4E2DA] bg-indigo-50 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-indigo-700 dark:border-[#2C2C38] dark:bg-indigo-500/20 dark:text-indigo-300">
             {formatValue ? formatValue(value) : step < 1 ? value.toFixed(1) : value}
           </span>

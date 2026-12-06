@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
+  Check,
   Copy,
+  Globe,
   MoreVertical,
   Play,
   Plus,
@@ -24,8 +26,8 @@ import type { ToolCallRecord } from "@/lib/types";
 import { CustomInput } from "@/components/ui/CustomInput";
 import { CustomTextarea } from "@/components/ui/CustomTextarea";
 import { CustomSelect, type SelectOption } from "@/components/ui/CustomSelect";
-import { CustomCheckbox } from "@/components/ui/CustomCheckbox";
 import { CustomSlider } from "@/components/ui/CustomSlider";
+import { InfoTip } from "@/components/ui/InfoTip";
 import { ContextMenu } from "@/components/ui/ContextMenu";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -517,13 +519,14 @@ export function AgentStudio() {
               </div>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-4">
               <CustomInput label="Name" value={name} onChange={setName} />
-              <CustomInput
+              <CustomTextarea
                 label="Description"
+                rows={2}
                 value={description}
                 onChange={setDescription}
-                placeholder="Role summary"
+                placeholder="Describe this agent's role, domain, and expected behavior..."
               />
             </div>
 
@@ -557,6 +560,7 @@ export function AgentStudio() {
             <div className="grid gap-4 sm:grid-cols-2">
               <CustomSlider
                 label="Temperature"
+                info="Controls randomness: 0.0 is focused and deterministic; 1.0+ is more creative and varied."
                 value={temperature}
                 onChange={setTemperature}
                 min={0}
@@ -565,6 +569,7 @@ export function AgentStudio() {
               />
               <CustomSlider
                 label="Max Tokens"
+                info="Maximum length of the agent's generated response in tokens (~4 characters per token)."
                 value={maxTokens}
                 onChange={setMaxTokens}
                 min={256}
@@ -575,6 +580,7 @@ export function AgentStudio() {
 
             <CustomTextarea
               label="System Prompt"
+              info="Persistent instructions that define the agent's persona, constraints, and output format."
               rows={8}
               value={systemPrompt}
               onChange={setSystemPrompt}
@@ -583,29 +589,72 @@ export function AgentStudio() {
             />
 
             <div>
-              <div className="mb-2.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                <Wrench className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
-                <span>Attached Tools ({selectedToolIds.length})</span>
+              <div className="mb-2.5 flex items-center justify-between">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                  <Wrench className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
+                  <span>Attached Tools ({selectedToolIds.length})</span>
+                  <InfoTip text="Callable built-in utilities or HTTP webhooks the agent can autonomously invoke during execution." />
+                </div>
+                {selectedToolIds.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedToolIds([])}
+                    className="text-[11px] font-medium text-zinc-400 transition hover:text-zinc-700 dark:hover:text-zinc-200"
+                  >
+                    Clear all
+                  </button>
+                )}
               </div>
               <div className="grid gap-2.5 sm:grid-cols-2">
                 {tools.map((t) => {
                   const active = selectedToolIds.includes(t.id);
+                  const isHttp = t.type === "HTTP";
                   return (
-                    <div
+                    <button
+                      type="button"
                       key={t.id}
-                      className={`rounded-xl border p-3 transition ${
+                      onClick={() => toggleTool(t.id)}
+                      className={`group flex items-start gap-3 rounded-xl border p-3.5 text-left transition-all ${
                         active
-                          ? "border-indigo-600 bg-indigo-50/50 dark:border-indigo-500 dark:bg-indigo-500/10"
-                          : "border-[#E4E2DA] bg-white hover:border-zinc-400 dark:border-[#2C2C38] dark:bg-[#14141A]"
+                          ? "border-indigo-600 bg-indigo-50/70 shadow-2xs dark:border-indigo-500 dark:bg-indigo-500/15"
+                          : "border-[#E4E2DA] bg-white hover:border-indigo-300 dark:border-[#2C2C38] dark:bg-[#14141A] dark:hover:border-indigo-500/50"
                       }`}
                     >
-                      <CustomCheckbox
-                        checked={active}
-                        onChange={() => toggleTool(t.id)}
-                        label={t.name}
-                        description={t.description}
-                      />
-                    </div>
+                      <span
+                        className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition ${
+                          active
+                            ? "border-indigo-600 bg-indigo-600 text-white"
+                            : "border-[#E4E2DA] bg-zinc-50 text-zinc-500 group-hover:text-indigo-600 dark:border-[#2C2C38] dark:bg-[#1E1E28] dark:text-zinc-400"
+                        }`}
+                      >
+                        {active ? (
+                          <Check className="h-4 w-4" />
+                        ) : isHttp ? (
+                          <Globe className="h-4 w-4" />
+                        ) : (
+                          <Wrench className="h-4 w-4" />
+                        )}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="truncate font-mono text-xs font-semibold text-zinc-900 dark:text-white">
+                            {t.name}
+                          </span>
+                          <span
+                            className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-semibold uppercase ${
+                              isHttp
+                                ? "bg-sky-100 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300"
+                                : "bg-zinc-100 text-zinc-600 dark:bg-white/10 dark:text-zinc-300"
+                            }`}
+                          >
+                            {t.type}
+                          </span>
+                        </div>
+                        <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">
+                          {t.description}
+                        </p>
+                      </div>
+                    </button>
                   );
                 })}
               </div>

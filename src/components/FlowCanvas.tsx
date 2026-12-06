@@ -121,9 +121,10 @@ export function FlowCanvas() {
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
 
-  // Floating drawers/sliders (only open on demand so canvas breathes!)
-  const [addNodeOpen, setAddNodeOpen] = useState(false);
-  const [rightPanel, setRightPanel] = useState<"runner" | "inspector" | "api" | null>(null);
+  // Bottom-up Genie Portal attached to the bottom dock
+  const [activeDockPortal, setActiveDockPortal] = useState<
+    "nodes" | "runner" | "inspector" | "api" | null
+  >(null);
 
   // Action loaders
   const [saving, setSaving] = useState(false);
@@ -277,8 +278,7 @@ export function FlowCanvas() {
     };
     setNodes((nds) => [...nds, newNode]);
     setSelectedNodeId(id);
-    setAddNodeOpen(false);
-    setRightPanel("inspector");
+    setActiveDockPortal("inspector");
   }
 
   function duplicateNode(node: Node) {
@@ -299,7 +299,7 @@ export function FlowCanvas() {
     setEdges((eds) => eds.filter((e) => e.source !== nodeId && e.target !== nodeId));
     if (selectedNodeId === nodeId) {
       setSelectedNodeId(null);
-      if (rightPanel === "inspector") setRightPanel(null);
+      if (activeDockPortal === "inspector") setActiveDockPortal(null);
     }
   }
 
@@ -454,18 +454,11 @@ export function FlowCanvas() {
     }
   }
 
-  const nodeTrayTransition = useTransition(addNodeOpen, {
-    from: { opacity: 0, x: -24, scale: 0.94 },
-    enter: { opacity: 1, x: 0, scale: 1 },
-    leave: { opacity: 0, x: -20, scale: 0.96 },
-    config: { mass: 0.9, tension: 260, friction: 24 },
-  });
-
-  const rightTrayTransition = useTransition(rightPanel !== null, {
-    from: { opacity: 0, x: 24, scale: 0.94 },
-    enter: { opacity: 1, x: 0, scale: 1 },
-    leave: { opacity: 0, x: 24, scale: 0.96 },
-    config: { mass: 0.9, tension: 260, friction: 24 },
+  const geniePortalTransition = useTransition(activeDockPortal !== null, {
+    from: { opacity: 0, y: 28, scaleX: 0.72, scaleY: 0.32 },
+    enter: { opacity: 1, y: 0, scaleX: 1, scaleY: 1 },
+    leave: { opacity: 0, y: 22, scaleX: 0.76, scaleY: 0.36 },
+    config: { mass: 0.9, tension: 260, friction: 22 },
   });
 
   const selectedNode = nodes.find((n) => n.id === selectedNodeId);
@@ -545,6 +538,7 @@ console.log(data.output);`;
             </div>
           ) : (
             <ReactFlow
+              style={{ backgroundColor: "var(--canvas-surface)" }}
               nodes={nodes}
               edges={edges}
               nodeTypes={nodeTypes}
@@ -553,7 +547,7 @@ console.log(data.output);`;
               onConnect={onConnect}
               onNodeClick={(_e, node) => {
                 setSelectedNodeId(node.id);
-                setRightPanel("inspector");
+                setActiveDockPortal("inspector");
               }}
               onNodeContextMenu={(e, node) => {
                 e.preventDefault();
@@ -562,93 +556,47 @@ console.log(data.output);`;
               onPaneClick={() => setSelectedNodeId(null)}
               fitView
             >
-              <Background color="#9494a3" gap={22} size={1} />
+              <Background color="var(--canvas-dot)" gap={22} size={1.25} />
               <Controls position="bottom-left" />
               <MiniMap position="bottom-right" nodeColor="#4f46e5" maskColor="rgba(120, 120, 130, 0.14)" />
             </ReactFlow>
           )}
         </div>
 
-        {/* Floating Left Node Palette Slider */}
-        {nodeTrayTransition((style, isOpen) =>
+        {/* Unified Bottom-Up Mac Genie Portal attached to Bottom Dock */}
+        {geniePortalTransition((style, isOpen) =>
           isOpen ? (
             <animated.div
               style={{
                 opacity: style.opacity,
-                transform: style.x.to((x) => `translateX(${x}px)`),
+                transformOrigin: "bottom center",
+                transform: style.y.to(
+                  (y) =>
+                    `translateX(-50%) translateY(${y}px) scale(${style.scaleX.get()}, ${style.scaleY.get()})`
+                ),
               }}
-              className="canvas-card absolute top-20 left-3.5 bottom-20 z-20 flex w-68 flex-col rounded-2xl p-4"
+              className="canvas-card absolute bottom-20 left-1/2 z-30 flex max-h-[min(520px,calc(100vh-140px))] w-[460px] max-w-[calc(100%-28px)] flex-col rounded-2xl p-5 shadow-2xl"
             >
-              <div className="flex items-center justify-between border-b border-[#EFECE6] pb-3">
-                <div>
-                  <h3 className="text-sm font-semibold text-zinc-900">Node Palette</h3>
-                  <p className="text-[11px] text-zinc-500">Click to add onto canvas</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setAddNodeOpen(false)}
-                  className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-              <div className="mt-3 flex-1 space-y-2 overflow-y-auto pr-1">
-                {NODE_CATALOG.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <button
-                      type="button"
-                      key={item.type}
-                      onClick={() => addNode(item.type)}
-                      className="flex w-full items-start gap-3 rounded-xl border border-[#EFECE6] bg-zinc-50/70 p-2.5 text-left transition hover:border-zinc-400 hover:bg-white"
-                    >
-                      <span
-                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${item.color}`}
-                      >
-                        <Icon className="h-4 w-4" />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="text-xs font-semibold text-zinc-900">
-                            {item.name}
-                          </span>
-                          <span className="rounded bg-zinc-200/70 px-1.5 py-0.5 text-[9px] font-medium text-zinc-600">
-                            {item.category}
-                          </span>
-                        </div>
-                        <p className="mt-0.5 text-[11px] leading-snug text-zinc-500">
-                          {item.description}
-                        </p>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </animated.div>
-          ) : null
-        )}
-
-        {/* Floating Right Slider (Inspector / Runner / API — opens on demand!) */}
-        {rightTrayTransition((style, isOpen) =>
-          isOpen ? (
-            <animated.div
-              style={{
-                opacity: style.opacity,
-                transform: style.x.to((x) => `translateX(${x}px)`),
-              }}
-              className="canvas-card absolute top-3.5 right-3.5 z-20 flex max-h-[calc(100%-100px)] w-[370px] max-w-[calc(100%-28px)] flex-col rounded-2xl p-5"
-            >
-              <div className="flex items-center justify-between border-b border-[#EFECE6] pb-3.5">
+              <div className="flex items-center justify-between border-b border-[#EFECE6] pb-3.5 dark:border-[#2C2C38]">
                 <div className="flex items-center gap-2">
-                  {rightPanel === "runner" && <Play className="h-4 w-4 text-emerald-600" />}
-                  {rightPanel === "inspector" && (
-                    <SlidersHorizontal className="h-4 w-4 text-zinc-800" />
+                  {activeDockPortal === "nodes" && (
+                    <Plus className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
                   )}
-                  {rightPanel === "api" && <Code2 className="h-4 w-4 text-sky-600" />}
-                  <h3 className="text-sm font-semibold text-zinc-900">
-                    {rightPanel === "runner"
+                  {activeDockPortal === "runner" && (
+                    <Play className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                  )}
+                  {activeDockPortal === "inspector" && (
+                    <SlidersHorizontal className="h-4 w-4 text-zinc-800 dark:text-zinc-200" />
+                  )}
+                  {activeDockPortal === "api" && (
+                    <Code2 className="h-4 w-4 text-sky-600 dark:text-sky-400" />
+                  )}
+                  <h3 className="text-sm font-semibold text-zinc-900 dark:text-white">
+                    {activeDockPortal === "nodes"
+                      ? "Add Node onto Canvas"
+                      : activeDockPortal === "runner"
                       ? "DAG Runner (SSE)"
-                      : rightPanel === "inspector"
+                      : activeDockPortal === "inspector"
                       ? selectedNode
                         ? `Inspector · ${selectedNode.id}`
                         : "Node Inspector"
@@ -657,18 +605,50 @@ console.log(data.output);`;
                 </div>
                 <button
                   type="button"
-                  onClick={() => setRightPanel(null)}
-                  className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900"
+                  onClick={() => setActiveDockPortal(null)}
+                  className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-[#22222C] dark:hover:text-white"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
 
               <div className="mt-4 flex flex-1 flex-col space-y-4 overflow-y-auto pr-1">
-                {rightPanel === "inspector" && (
+                {activeDockPortal === "nodes" && (
+                  <div className="grid gap-2.5 sm:grid-cols-2">
+                    {NODE_CATALOG.map((item) => {
+                      const Icon = item.icon;
+                      return (
+                        <button
+                          type="button"
+                          key={item.type}
+                          onClick={() => addNode(item.type)}
+                          className="canvas-subcard flex items-start gap-3 rounded-xl p-3 text-left transition hover:border-indigo-400 dark:hover:border-indigo-500"
+                        >
+                          <span
+                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${item.color}`}
+                          >
+                            <Icon className="h-4 w-4" />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="text-xs font-semibold text-zinc-900 dark:text-white">
+                                {item.name}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-zinc-500 dark:text-zinc-400">
+                              {item.description}
+                            </p>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {activeDockPortal === "inspector" && (
                   <>
                     {!selectedNode ? (
-                      <p className="text-xs text-zinc-500">
+                      <p className="text-xs text-zinc-500 dark:text-zinc-400">
                         Click any node on the canvas to edit its properties.
                       </p>
                     ) : (
@@ -677,7 +657,7 @@ console.log(data.output);`;
                           <button
                             type="button"
                             onClick={() => deleteNodeById(selectedNode.id)}
-                            className="text-xs font-medium text-red-600 hover:underline"
+                            className="text-xs font-medium text-red-600 hover:underline dark:text-red-400"
                           >
                             Remove Node
                           </button>
@@ -697,6 +677,7 @@ console.log(data.output);`;
                                 updateSelectedNodeData({
                                   agentId: val,
                                   agentName: ag?.name,
+                                  agentModel: ag?.model,
                                 });
                               }}
                               options={agents.map((a) => ({
@@ -778,7 +759,7 @@ console.log(data.output);`;
                   </>
                 )}
 
-                {rightPanel === "runner" && (
+                {activeDockPortal === "runner" && (
                   <>
                     <CustomTextarea
                       label="Trigger Input"
@@ -806,12 +787,12 @@ console.log(data.output);`;
                       )}
                     </button>
 
-                    <div className="flex-1 overflow-y-auto rounded-xl border border-[#E4E2DA] bg-zinc-50 p-3.5">
-                      <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                    <div className="canvas-subcard flex-1 overflow-y-auto rounded-xl p-3.5">
+                      <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                         Final Workflow Output
                       </div>
                       {finalRunOutput ? (
-                        <pre className="whitespace-pre-wrap font-mono text-xs leading-relaxed text-zinc-800">
+                        <pre className="whitespace-pre-wrap font-mono text-xs leading-relaxed text-zinc-800 dark:text-zinc-200">
                           {finalRunOutput}
                         </pre>
                       ) : (
@@ -823,19 +804,19 @@ console.log(data.output);`;
                   </>
                 )}
 
-                {rightPanel === "api" && (
+                {activeDockPortal === "api" && (
                   <>
-                    <p className="text-xs text-zinc-500">
-                      Invoke <strong className="text-zinc-900">{flowName}</strong> from any app.
-                      Add <code className="text-sky-700">?stream=true</code> for SSE streaming.
+                    <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                      Invoke <strong className="text-zinc-900 dark:text-white">{flowName}</strong> from any app.
+                      Add <code className="text-sky-700 dark:text-sky-400">?stream=true</code> for SSE streaming.
                     </p>
                     <div>
-                      <div className="mb-1.5 flex items-center justify-between text-xs font-medium text-zinc-700">
+                      <div className="mb-1.5 flex items-center justify-between text-xs font-medium text-zinc-700 dark:text-zinc-300">
                         <span>cURL</span>
                         <button
                           type="button"
                           onClick={() => copySnippet("curl", curlSnippet)}
-                          className="inline-flex items-center gap-1 text-[11px] text-zinc-900 hover:underline"
+                          className="inline-flex items-center gap-1 text-[11px] text-zinc-900 hover:underline dark:text-white"
                         >
                           {copiedKey === "curl" ? (
                             <Check className="h-3 w-3 text-emerald-600" />
@@ -845,17 +826,17 @@ console.log(data.output);`;
                           {copiedKey === "curl" ? "Copied" : "Copy"}
                         </button>
                       </div>
-                      <pre className="overflow-x-auto rounded-xl border border-[#E4E2DA] bg-zinc-50 p-3 font-mono text-[11px] text-zinc-800">
+                      <pre className="canvas-subcard overflow-x-auto rounded-xl p-3 font-mono text-[11px] text-zinc-800 dark:text-zinc-200">
                         {curlSnippet}
                       </pre>
                     </div>
                     <div>
-                      <div className="mb-1.5 flex items-center justify-between text-xs font-medium text-zinc-700">
+                      <div className="mb-1.5 flex items-center justify-between text-xs font-medium text-zinc-700 dark:text-zinc-300">
                         <span>TypeScript / JavaScript</span>
                         <button
                           type="button"
                           onClick={() => copySnippet("js", jsSnippet)}
-                          className="inline-flex items-center gap-1 text-[11px] text-zinc-900 hover:underline"
+                          className="inline-flex items-center gap-1 text-[11px] text-zinc-900 hover:underline dark:text-white"
                         >
                           {copiedKey === "js" ? (
                             <Check className="h-3 w-3 text-emerald-600" />
@@ -865,7 +846,7 @@ console.log(data.output);`;
                           {copiedKey === "js" ? "Copied" : "Copy"}
                         </button>
                       </div>
-                      <pre className="overflow-x-auto rounded-xl border border-[#E4E2DA] bg-zinc-50 p-3 font-mono text-[11px] text-zinc-800">
+                      <pre className="canvas-subcard overflow-x-auto rounded-xl p-3 font-mono text-[11px] text-zinc-800 dark:text-zinc-200">
                         {jsSnippet}
                       </pre>
                     </div>
@@ -880,10 +861,10 @@ console.log(data.output);`;
         <div className="canvas-card absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-2xl p-1.5 shadow-lg">
           <button
             type="button"
-            onClick={() => setAddNodeOpen((o) => !o)}
+            onClick={() => setActiveDockPortal((p) => (p === "nodes" ? null : "nodes"))}
             title="Add Node"
             className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium transition ${
-              addNodeOpen
+              activeDockPortal === "nodes"
                 ? "bg-indigo-600 text-white"
                 : "text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-200 dark:hover:bg-white/[0.06]"
             }`}
@@ -894,10 +875,10 @@ console.log(data.output);`;
 
           <button
             type="button"
-            onClick={() => setRightPanel((p) => (p === "runner" ? null : "runner"))}
+            onClick={() => setActiveDockPortal((p) => (p === "runner" ? null : "runner"))}
             title="Run Workflow"
             className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium transition ${
-              rightPanel === "runner"
+              activeDockPortal === "runner"
                 ? "bg-emerald-600 text-white"
                 : "text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-500/15"
             }`}
@@ -908,10 +889,10 @@ console.log(data.output);`;
 
           <button
             type="button"
-            onClick={() => setRightPanel((p) => (p === "inspector" ? null : "inspector"))}
+            onClick={() => setActiveDockPortal((p) => (p === "inspector" ? null : "inspector"))}
             title="Node Inspector"
             className={`rounded-xl p-2 transition ${
-              rightPanel === "inspector"
+              activeDockPortal === "inspector"
                 ? "bg-indigo-600 text-white"
                 : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-white/[0.06]"
             }`}
@@ -921,11 +902,11 @@ console.log(data.output);`;
 
           <button
             type="button"
-            onClick={() => setRightPanel((p) => (p === "api" ? null : "api"))}
+            onClick={() => setActiveDockPortal((p) => (p === "api" ? null : "api"))}
             disabled={!selectedFlowId}
             title="REST & SSE API"
             className={`rounded-xl p-2 transition disabled:opacity-40 ${
-              rightPanel === "api"
+              activeDockPortal === "api"
                 ? "bg-sky-600 text-white"
                 : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-white/[0.06]"
             }`}
@@ -980,7 +961,7 @@ console.log(data.output);`;
               icon: <SlidersHorizontal className="h-3.5 w-3.5 text-zinc-700" />,
               onClick: () => {
                 setSelectedNodeId(nodeMenu.node.id);
-                setRightPanel("inspector");
+                setActiveDockPortal("inspector");
               },
             },
             {
