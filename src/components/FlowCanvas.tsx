@@ -556,7 +556,12 @@ console.log(data.output);`;
               onPaneClick={() => setSelectedNodeId(null)}
               fitView
             >
-              <Background color="var(--canvas-dot)" gap={22} size={1.25} />
+              <Background
+                bgColor="var(--canvas-surface)"
+                color="var(--canvas-dot)"
+                gap={22}
+                size={1.25}
+              />
               <Controls position="bottom-left" />
               <MiniMap position="bottom-right" nodeColor="#4f46e5" maskColor="rgba(120, 120, 130, 0.14)" />
             </ReactFlow>
