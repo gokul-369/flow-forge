@@ -24,18 +24,18 @@ export function ConfirmDialog({
     <SpringModal open={open} onClose={onCancel} maxWidth="max-w-md">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-red-500/30 bg-red-500/10 text-red-400">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-red-200 bg-red-50 text-red-600">
             <AlertTriangle className="h-5 w-5" />
           </span>
           <div>
-            <h3 className="text-base font-semibold text-white">{title}</h3>
-            <p className="mt-1 text-xs leading-relaxed text-zinc-400">{description}</p>
+            <h3 className="text-base font-semibold text-zinc-900">{title}</h3>
+            <p className="mt-1 text-xs leading-relaxed text-zinc-500">{description}</p>
           </div>
         </div>
         <button
           type="button"
           onClick={onCancel}
-          className="rounded-lg p-1 text-zinc-500 hover:bg-white/[0.06] hover:text-zinc-200"
+          className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
         >
           <X className="h-4 w-4" />
         </button>
@@ -45,7 +45,7 @@ export function ConfirmDialog({
         <button
           type="button"
           onClick={onCancel}
-          className="rounded-xl border border-white/[0.08] bg-white/[0.04] px-4 py-2 text-xs font-medium text-zinc-200 hover:bg-white/[0.08]"
+          className="rounded-xl border border-[#E4E2DA] bg-white px-4 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
         >
           Cancel
         </button>
@@ -55,7 +55,7 @@ export function ConfirmDialog({
             onConfirm();
             onCancel();
           }}
-          className="rounded-xl bg-red-600 px-4 py-2 text-xs font-semibold text-white shadow-[0_0_20px_rgba(220,38,38,0.35)] hover:bg-red-500"
+          className="rounded-xl bg-red-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-red-700"
         >
           {confirmLabel}
         </button>

@@ -50,9 +50,9 @@ export function CustomSlider({
   return (
     <div className="space-y-1.5">
       {label && (
-        <div className="flex items-center justify-between text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+        <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
           <span>{label}</span>
-          <span className="rounded-md border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 font-mono text-[11px] text-[#C084FC]">
+          <span className="rounded-md border border-[#E4E2DA] bg-zinc-50 px-1.5 py-0.5 font-mono text-[11px] text-zinc-900">
             {formatValue ? formatValue(value) : step < 1 ? value.toFixed(1) : value}
           </span>
         </div>
@@ -71,18 +71,15 @@ export function CustomSlider({
         onPointerCancel={() => setDragging(false)}
         className="relative flex h-6 cursor-pointer items-center select-none"
       >
-        <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
-          <animated.div
-            style={fillSpring}
-            className="h-full rounded-full bg-gradient-to-r from-[#7C5CFF] to-cyan-400"
-          />
+        <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-200">
+          <animated.div style={fillSpring} className="h-full rounded-full bg-zinc-900" />
         </div>
         <animated.div
           style={{
             left: thumbSpring.left,
             transform: thumbSpring.scale.to((s) => `translateX(-50%) scale(${s})`),
           }}
-          className="absolute h-4 w-4 rounded-full border-2 border-white bg-[#7C5CFF] shadow-[0_0_14px_rgba(124,92,255,0.8)]"
+          className="absolute h-4 w-4 rounded-full border-2 border-zinc-900 bg-white shadow-sm"
         />
       </div>
     </div>

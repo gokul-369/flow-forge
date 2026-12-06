@@ -22,7 +22,7 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "FlowForge — AI Agent Crafter & Visual Workflow Studio",
   description:
-    "Craft AI agents with tools and orchestrate multi-agent DAG workflows with live SSE streaming.",
+    "Artist canvas for AI: craft tool-augmented agents and orchestrate multi-agent DAG workflows.",
 };
 
 export default function RootLayout({
@@ -33,9 +33,9 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${outfit.variable} ${spaceGrotesk.variable} ${jetbrainsMono.variable} dark h-full antialiased`}
+      className={`${outfit.variable} ${spaceGrotesk.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full text-zinc-100 selection:bg-[#7C5CFF]/30">
+      <body className="min-h-full text-zinc-900 selection:bg-indigo-500/20">
         <StoreProvider>
           <AppShell>{children}</AppShell>
         </StoreProvider>

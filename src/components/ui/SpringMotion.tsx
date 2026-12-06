@@ -47,9 +47,9 @@ export function SpringModal({
   }, [open, onClose]);
 
   const transitions = useTransition(open, {
-    from: { opacity: 0, scale: 0.92, y: 16 },
+    from: { opacity: 0, scale: 0.94, y: 12 },
     enter: { opacity: 1, scale: 1, y: 0 },
-    leave: { opacity: 0, scale: 0.94, y: 10 },
+    leave: { opacity: 0, scale: 0.95, y: 8 },
     config: { tension: 380, friction: 26 },
   });
 
@@ -57,7 +57,7 @@ export function SpringModal({
     item ? (
       <animated.div
         style={{ opacity: style.opacity }}
-        className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md"
+        className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/35 p-4"
         onMouseDown={(e) => {
           if (e.target === e.currentTarget) onClose();
         }}
@@ -66,7 +66,7 @@ export function SpringModal({
           style={{
             transform: style.scale.to((s) => `scale(${s}) translateY(${style.y.get()}px)`),
           }}
-          className={`glass-panel w-full ${maxWidth} rounded-2xl border border-white/[0.12] p-6 shadow-[0_25px_70px_-15px_rgba(0,0,0,0.85),0_0_40px_-12px_rgba(124,92,255,0.25)]`}
+          className={`w-full ${maxWidth} rounded-2xl border border-[#E4E2DA] bg-white p-6 shadow-2xl`}
         >
           {children}
         </animated.div>
@@ -111,7 +111,7 @@ export function SpringDrawer({
         style={{ opacity: style.opacity }}
         className={`fixed inset-0 z-50 flex ${
           side === "right" ? "justify-end" : "justify-start"
-        } bg-black/65 backdrop-blur-sm`}
+        } bg-zinc-950/25`}
         onMouseDown={(e) => {
           if (e.target === e.currentTarget) onClose();
         }}
@@ -120,9 +120,9 @@ export function SpringDrawer({
           style={{
             transform: style.x.to((x) => `translateX(${x}%)`),
           }}
-          className={`glass-panel flex h-full w-full ${width} flex-col overflow-y-auto ${
+          className={`flex h-full w-full ${width} flex-col overflow-y-auto ${
             side === "right" ? "border-l" : "border-r"
-          } border-white/[0.1] p-6 shadow-2xl`}
+          } border-[#E4E2DA] bg-white p-6 shadow-2xl`}
         >
           {children}
         </animated.div>
@@ -168,11 +168,11 @@ export function SpringTabs({
   return (
     <div
       ref={containerRef}
-      className="glass-panel relative inline-flex items-center rounded-xl p-1"
+      className="relative inline-flex items-center rounded-xl border border-[#E4E2DA] bg-white p-1 shadow-xs"
     >
       <animated.div
         style={pillSpring}
-        className="pointer-events-none absolute top-1 bottom-1 rounded-lg bg-gradient-to-r from-[#7C5CFF] to-[#9F7AEA] shadow-[0_0_16px_rgba(124,92,255,0.4)]"
+        className="pointer-events-none absolute top-1 bottom-1 rounded-lg bg-zinc-900"
       />
       {tabs.map((tab) => {
         const isActive = tab.id === activeId;
@@ -185,7 +185,7 @@ export function SpringTabs({
             }}
             onClick={() => onChange(tab.id)}
             className={`relative z-10 inline-flex items-center gap-2 rounded-lg px-4 py-1.5 text-xs font-medium transition-colors ${
-              isActive ? "text-white" : "text-zinc-400 hover:text-zinc-200"
+              isActive ? "text-white" : "text-zinc-500 hover:text-zinc-900"
             }`}
           >
             {tab.icon}
@@ -193,7 +193,7 @@ export function SpringTabs({
             {tab.badge !== undefined && (
               <span
                 className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] ${
-                  isActive ? "bg-white/20 text-white" : "bg-white/[0.06] text-zinc-400"
+                  isActive ? "bg-white/20 text-white" : "bg-zinc-100 text-zinc-600"
                 }`}
               >
                 {tab.badge}

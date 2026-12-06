@@ -52,7 +52,7 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
         opacity: spring.opacity,
         transform: spring.scale.to((s) => `scale(${s}) translateY(${spring.y.get()}px)`),
       }}
-      className="glass-panel fixed z-50 min-w-[180px] rounded-xl p-1.5 shadow-2xl"
+      className="fixed z-50 min-w-[180px] rounded-xl border border-[#E4E2DA] bg-white p-1.5 shadow-xl"
     >
       {items.map((item) => (
         <button
@@ -64,8 +64,8 @@ export function ContextMenu({ x, y, items, onClose }: ContextMenuProps) {
           }}
           className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-medium transition ${
             item.danger
-              ? "text-red-400 hover:bg-red-500/15 hover:text-red-300"
-              : "text-zinc-200 hover:bg-white/[0.07]"
+              ? "text-red-600 hover:bg-red-50"
+              : "text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900"
           }`}
         >
           {item.icon}

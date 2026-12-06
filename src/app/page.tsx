@@ -34,7 +34,7 @@ const BLUEPRINTS = [
     pipeline: ["Trigger", "Classifier", "Condition", "Responder"],
     tag: "Conditional DAG",
     icon: ShieldCheck,
-    accent: "text-amber-300 bg-amber-500/10 border-amber-500/25",
+    accent: "text-amber-700 bg-amber-50 border-amber-200",
   },
   {
     id: "code-review",
@@ -44,7 +44,7 @@ const BLUEPRINTS = [
     pipeline: ["Trigger", "PR Reviewer", "Report"],
     tag: "Engineering",
     icon: Layers,
-    accent: "text-cyan-300 bg-cyan-500/10 border-cyan-500/25",
+    accent: "text-sky-700 bg-sky-50 border-sky-200",
   },
 ];
 
@@ -111,29 +111,29 @@ export default function HomePage() {
       {/* Workspace Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-[#7C5CFF]/30 bg-[#7C5CFF]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#C084FC]">
-            <Sparkles className="h-3 w-3" />
-            <span>AI Agent &amp; Workflow Workspace</span>
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-[#E4E2DA] bg-white px-3 py-1 text-[11px] font-medium text-zinc-600 shadow-2xs">
+            <Sparkles className="h-3 w-3 text-indigo-600" />
+            <span>AI Agent &amp; Workflow Canvas</span>
           </div>
-          <h1 className="font-display mt-2 text-2xl font-semibold tracking-tight text-white sm:text-3xl">
+          <h1 className="font-display mt-2.5 text-2xl font-semibold tracking-tight text-zinc-900 sm:text-3xl">
             Welcome back, {user?.name ?? "Builder"}
           </h1>
-          <p className="mt-1 text-sm text-zinc-400">
-            Build tool-augmented agents, orchestrate multi-agent flows, and deploy REST endpoints.
+          <p className="mt-1 text-sm text-zinc-500">
+            Craft tool-augmented agents, sketch multi-agent flows, and deploy REST endpoints.
           </p>
         </div>
 
         <div className="flex items-center gap-2.5">
           <Link
             href="/agents"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.09] bg-white/[0.04] px-3.5 py-2 text-xs font-medium text-zinc-200 transition hover:bg-white/[0.08]"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E2DA] bg-white px-3.5 py-2 text-xs font-medium text-zinc-800 shadow-2xs transition hover:bg-zinc-50"
           >
-            <Plus className="h-3.5 w-3.5 text-[#C084FC]" />
+            <Plus className="h-3.5 w-3.5" />
             Craft Agent
           </Link>
           <Link
             href="/flows"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#7C5CFF] to-[#9F7AEA] px-3.5 py-2 text-xs font-medium text-white shadow-[0_0_22px_rgba(124,92,255,0.38)] transition hover:brightness-110"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-900 px-3.5 py-2 text-xs font-medium text-white shadow-xs transition hover:bg-zinc-800"
           >
             <GitBranch className="h-3.5 w-3.5" />
             Open Flow Canvas
@@ -142,99 +142,98 @@ export default function HomePage() {
       </div>
 
       {/* Compact Product Summary Strip */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
         <Link
           href="/agents"
-          className="glass-panel flex items-center justify-between rounded-2xl px-4 py-3.5 transition hover:border-[#7C5CFF]/50"
+          className="canvas-card flex items-center justify-between rounded-2xl px-4 py-3.5 transition hover:border-zinc-400"
         >
           <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#7C5CFF]/30 bg-[#7C5CFF]/15 text-[#C084FC]">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-600">
               <Bot className="h-4 w-4" />
             </span>
             <div>
-              <div className="text-xs text-zinc-400">Agents</div>
-              <div className="font-display text-xl font-semibold tabular-nums text-white">
+              <div className="text-xs text-zinc-500">Agents</div>
+              <div className="font-display text-xl font-semibold tabular-nums text-zinc-900">
                 {initialized ? agents.length : "—"}
               </div>
             </div>
           </div>
-          <ArrowUpRight className="h-4 w-4 text-zinc-500" />
+          <ArrowUpRight className="h-4 w-4 text-zinc-400" />
         </Link>
 
         <Link
           href="/flows"
-          className="glass-panel flex items-center justify-between rounded-2xl px-4 py-3.5 transition hover:border-emerald-400/50"
+          className="canvas-card flex items-center justify-between rounded-2xl px-4 py-3.5 transition hover:border-zinc-400"
         >
           <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/15 text-emerald-300">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700">
               <GitBranch className="h-4 w-4" />
             </span>
             <div>
-              <div className="text-xs text-zinc-400">Workflows</div>
-              <div className="font-display text-xl font-semibold tabular-nums text-white">
+              <div className="text-xs text-zinc-500">Workflows</div>
+              <div className="font-display text-xl font-semibold tabular-nums text-zinc-900">
                 {initialized ? flows.length : "—"}
               </div>
             </div>
           </div>
-          <ArrowUpRight className="h-4 w-4 text-zinc-500" />
+          <ArrowUpRight className="h-4 w-4 text-zinc-400" />
         </Link>
 
         <Link
           href="/runs"
-          className="glass-panel flex items-center justify-between rounded-2xl px-4 py-3.5 transition hover:border-cyan-400/50"
+          className="canvas-card flex items-center justify-between rounded-2xl px-4 py-3.5 transition hover:border-zinc-400"
         >
           <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-cyan-500/30 bg-cyan-500/15 text-cyan-300">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-sky-200 bg-sky-50 text-sky-700">
               <Activity className="h-4 w-4" />
             </span>
             <div>
-              <div className="text-xs text-zinc-400">Executions</div>
-              <div className="font-display text-xl font-semibold tabular-nums text-white">
+              <div className="text-xs text-zinc-500">Executions</div>
+              <div className="font-display text-xl font-semibold tabular-nums text-zinc-900">
                 {initialized ? metrics.totalRuns : "—"}
               </div>
             </div>
           </div>
-          <ArrowUpRight className="h-4 w-4 text-zinc-500" />
+          <ArrowUpRight className="h-4 w-4 text-zinc-400" />
         </Link>
 
         <Link
           href="/integrations"
-          className="glass-panel flex items-center justify-between rounded-2xl px-4 py-3.5 transition hover:border-amber-400/50"
+          className="canvas-card flex items-center justify-between rounded-2xl px-4 py-3.5 transition hover:border-zinc-400"
         >
           <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-500/30 bg-amber-500/15 text-amber-300">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-200 bg-amber-50 text-amber-700">
               <Wrench className="h-4 w-4" />
             </span>
             <div>
-              <div className="text-xs text-zinc-400">Providers &amp; Tools</div>
-              <div className="font-display text-xl font-semibold tabular-nums text-white">
+              <div className="text-xs text-zinc-500">Providers &amp; Tools</div>
+              <div className="font-display text-xl font-semibold tabular-nums text-zinc-900">
                 {initialized ? `${integrations.length} / ${tools.length}` : "—"}
               </div>
             </div>
           </div>
-          <ArrowUpRight className="h-4 w-4 text-zinc-500" />
+          <ArrowUpRight className="h-4 w-4 text-zinc-400" />
         </Link>
       </div>
 
       {/* Main Workspace Grid: Your Workflows & Your Agents */}
       <div className="grid gap-5 lg:grid-cols-12">
-        {/* Workflows Gallery */}
-        <section className="glass-panel rounded-2xl p-5 lg:col-span-6">
+        <section className="canvas-card rounded-2xl p-5 lg:col-span-6">
           <div className="mb-4 flex items-center justify-between">
             <div>
-              <h2 className="text-sm font-semibold text-white">Your Workflows</h2>
-              <p className="text-xs text-zinc-400">Multi-agent DAG pipelines</p>
+              <h2 className="text-sm font-semibold text-zinc-900">Your Workflows</h2>
+              <p className="text-xs text-zinc-500">Multi-agent DAG pipelines</p>
             </div>
             <Link
               href="/flows"
-              className="inline-flex items-center gap-1 text-xs font-medium text-emerald-300 hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 hover:underline"
             >
               Open Canvas <ArrowRight className="h-3 w-3" />
             </Link>
           </div>
 
           {flows.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-white/[0.08] p-6 text-center text-xs text-zinc-500">
+            <div className="rounded-xl border border-dashed border-[#E4E2DA] p-6 text-center text-xs text-zinc-400">
               No workflows yet. Deploy a blueprint below or create one in Flow Canvas.
             </div>
           ) : (
@@ -243,15 +242,15 @@ export default function HomePage() {
                 <Link
                   key={f.id}
                   href="/flows"
-                  className="flex items-center justify-between rounded-xl border border-white/[0.07] bg-white/[0.025] p-3.5 transition hover:border-emerald-500/40 hover:bg-white/[0.05]"
+                  className="flex items-center justify-between rounded-xl border border-[#EFECE6] bg-zinc-50/70 p-3.5 transition hover:border-zinc-400 hover:bg-white"
                 >
                   <div className="min-w-0">
-                    <div className="truncate text-sm font-medium text-white">{f.name}</div>
-                    <div className="mt-0.5 truncate text-xs text-zinc-400">
+                    <div className="truncate text-sm font-semibold text-zinc-900">{f.name}</div>
+                    <div className="mt-0.5 truncate text-xs text-zinc-500">
                       {f.description || `${f.nodes?.length ?? 0} nodes · ${f.edges?.length ?? 0} edges`}
                     </div>
                   </div>
-                  <span className="ml-3 shrink-0 rounded-lg border border-white/[0.08] bg-black/30 px-2 py-1 font-mono text-[10px] text-zinc-300">
+                  <span className="ml-3 shrink-0 rounded-lg border border-[#E4E2DA] bg-white px-2 py-1 font-mono text-[10px] text-zinc-700">
                     {f.nodes?.length ?? 0} nodes
                   </span>
                 </Link>
@@ -260,23 +259,22 @@ export default function HomePage() {
           )}
         </section>
 
-        {/* Agents Gallery */}
-        <section className="glass-panel rounded-2xl p-5 lg:col-span-6">
+        <section className="canvas-card rounded-2xl p-5 lg:col-span-6">
           <div className="mb-4 flex items-center justify-between">
             <div>
-              <h2 className="text-sm font-semibold text-white">Your Agents</h2>
-              <p className="text-xs text-zinc-400">Prompted personas with attached tools</p>
+              <h2 className="text-sm font-semibold text-zinc-900">Your Agents</h2>
+              <p className="text-xs text-zinc-500">Prompted personas with attached tools</p>
             </div>
             <Link
               href="/agents"
-              className="inline-flex items-center gap-1 text-xs font-medium text-[#C084FC] hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-medium text-indigo-700 hover:underline"
             >
               Open Studio <ArrowRight className="h-3 w-3" />
             </Link>
           </div>
 
           {agents.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-white/[0.08] p-6 text-center text-xs text-zinc-500">
+            <div className="rounded-xl border border-dashed border-[#E4E2DA] p-6 text-center text-xs text-zinc-400">
               No agents yet. Create your first agent in Agent Studio.
             </div>
           ) : (
@@ -285,20 +283,18 @@ export default function HomePage() {
                 <Link
                   key={a.id}
                   href="/agents"
-                  className="flex items-center justify-between rounded-xl border border-white/[0.07] bg-white/[0.025] p-3.5 transition hover:border-[#7C5CFF]/45 hover:bg-white/[0.05]"
+                  className="flex items-center justify-between rounded-xl border border-[#EFECE6] bg-zinc-50/70 p-3.5 transition hover:border-zinc-400 hover:bg-white"
                 >
                   <div className="min-w-0">
-                    <div className="truncate text-sm font-medium text-white">{a.name}</div>
-                    <div className="mt-0.5 truncate text-xs text-zinc-400">
+                    <div className="truncate text-sm font-semibold text-zinc-900">{a.name}</div>
+                    <div className="mt-0.5 truncate text-xs text-zinc-500">
                       {a.description || "Custom AI agent"}
                     </div>
                   </div>
-                  <div className="ml-3 flex shrink-0 items-center gap-1.5">
-                    <span className="inline-flex items-center gap-1 rounded-lg border border-white/[0.08] bg-black/30 px-2 py-1 font-mono text-[10px] text-zinc-300">
-                      <Cpu className="h-2.5 w-2.5 text-[#C084FC]" />
-                      {a.model}
-                    </span>
-                  </div>
+                  <span className="ml-3 inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#E4E2DA] bg-white px-2 py-1 font-mono text-[10px] text-zinc-700">
+                    <Cpu className="h-2.5 w-2.5 text-indigo-600" />
+                    {a.model}
+                  </span>
                 </Link>
               ))}
             </div>
@@ -308,16 +304,15 @@ export default function HomePage() {
 
       {/* Bottom Row: Starter Blueprints + Connected Ecosystem & Recent Runs */}
       <div className="grid gap-5 lg:grid-cols-12">
-        {/* 1-Click Starter Blueprints */}
-        <section className="glass-panel rounded-2xl p-5 lg:col-span-7">
+        <section className="canvas-card rounded-2xl p-5 lg:col-span-7">
           <div className="mb-4 flex items-center justify-between">
             <div>
-              <h2 className="text-sm font-semibold text-white">Starter Blueprints</h2>
-              <p className="text-xs text-zinc-400">
+              <h2 className="text-sm font-semibold text-zinc-900">Starter Blueprints</h2>
+              <p className="text-xs text-zinc-500">
                 1-click deploy ready-to-run multi-agent templates
               </p>
             </div>
-            <Rocket className="h-4 w-4 text-[#C084FC]" />
+            <Rocket className="h-4 w-4 text-zinc-500" />
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
@@ -327,7 +322,7 @@ export default function HomePage() {
               return (
                 <div
                   key={bp.id}
-                  className="flex flex-col justify-between rounded-xl border border-white/[0.08] bg-white/[0.03] p-4"
+                  className="flex flex-col justify-between rounded-xl border border-[#EFECE6] bg-zinc-50/60 p-4"
                 >
                   <div>
                     <div className="flex items-center justify-between">
@@ -336,18 +331,18 @@ export default function HomePage() {
                       >
                         <Icon className="h-4 w-4" />
                       </span>
-                      <span className="rounded bg-white/[0.06] px-2 py-0.5 text-[10px] text-zinc-300">
+                      <span className="rounded-md border border-[#E4E2DA] bg-white px-2 py-0.5 text-[10px] font-medium text-zinc-600">
                         {bp.tag}
                       </span>
                     </div>
-                    <h3 className="mt-3 text-sm font-semibold text-white">{bp.title}</h3>
-                    <p className="mt-1 text-xs leading-relaxed text-zinc-400">
+                    <h3 className="mt-3 text-sm font-semibold text-zinc-900">{bp.title}</h3>
+                    <p className="mt-1 text-xs leading-relaxed text-zinc-500">
                       {bp.description}
                     </p>
-                    <div className="mt-3 flex flex-wrap items-center gap-1 font-mono text-[10px] text-zinc-400">
+                    <div className="mt-3 flex flex-wrap items-center gap-1 font-mono text-[10px] text-zinc-500">
                       {bp.pipeline.map((step, idx) => (
                         <span key={step} className="inline-flex items-center gap-1">
-                          <span className="rounded bg-black/40 px-1.5 py-0.5 text-zinc-300">
+                          <span className="rounded border border-[#E4E2DA] bg-white px-1.5 py-0.5 text-zinc-700">
                             {step}
                           </span>
                           {idx < bp.pipeline.length - 1 && <span>→</span>}
@@ -360,7 +355,7 @@ export default function HomePage() {
                     type="button"
                     onClick={() => handleDeployBlueprint(bp.id)}
                     disabled={Boolean(deployingId)}
-                    className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#7C5CFF]/20 py-2 text-xs font-medium text-[#C084FC] transition hover:bg-[#7C5CFF]/35 hover:text-white disabled:opacity-50"
+                    className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-zinc-900 py-2 text-xs font-medium text-white transition hover:bg-zinc-800 disabled:opacity-50"
                   >
                     {isDeploying ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -375,12 +370,11 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Connected Providers & Recent Runs */}
-        <section className="glass-panel flex flex-col justify-between rounded-2xl p-5 lg:col-span-5">
+        <section className="canvas-card flex flex-col justify-between rounded-2xl p-5 lg:col-span-5">
           <div>
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-white">Connected AI Providers</h2>
-              <Link href="/integrations" className="text-xs text-[#C084FC] hover:underline">
+              <h2 className="text-sm font-semibold text-zinc-900">Connected AI Providers</h2>
+              <Link href="/integrations" className="text-xs font-medium text-indigo-700 hover:underline">
                 Manage
               </Link>
             </div>
@@ -388,7 +382,7 @@ export default function HomePage() {
               {integrations.map((intg) => (
                 <div
                   key={intg.id}
-                  className="inline-flex items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-xs text-zinc-200"
+                  className="inline-flex items-center gap-2 rounded-xl border border-[#E4E2DA] bg-zinc-50 px-3 py-1.5 text-xs font-medium text-zinc-800"
                 >
                   <ProviderBrandIcon
                     provider={intg.provider}
@@ -401,34 +395,34 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="mt-5 border-t border-white/[0.07] pt-4">
+          <div className="mt-5 border-t border-[#EFECE6] pt-4">
             <div className="mb-2.5 flex items-center justify-between">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
                 Recent Runs
               </h3>
-              <Link href="/runs" className="text-xs text-cyan-300 hover:underline">
+              <Link href="/runs" className="text-xs font-medium text-zinc-700 hover:underline">
                 View all
               </Link>
             </div>
             {recentActivity.length === 0 ? (
-              <p className="text-xs text-zinc-500">No executions yet.</p>
+              <p className="text-xs text-zinc-400">No executions yet.</p>
             ) : (
               <div className="space-y-1.5">
                 {recentActivity.map((item) => (
                   <Link
                     key={item.id}
                     href="/runs"
-                    className="flex items-center justify-between rounded-lg border border-white/[0.05] bg-white/[0.02] px-3 py-2 text-xs hover:bg-white/[0.05]"
+                    className="flex items-center justify-between rounded-lg border border-[#EFECE6] bg-zinc-50/70 px-3 py-2 text-xs hover:bg-white"
                   >
-                    <span className="flex items-center gap-2 truncate text-zinc-200">
+                    <span className="flex items-center gap-2 truncate font-medium text-zinc-800">
                       {item.status === "COMPLETED" ? (
-                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
                       ) : (
-                        <XCircle className="h-3.5 w-3.5 shrink-0 text-red-400" />
+                        <XCircle className="h-3.5 w-3.5 shrink-0 text-red-600" />
                       )}
                       <span className="truncate">{item.name}</span>
                     </span>
-                    <span className="ml-2 shrink-0 text-[10px] text-zinc-500">{item.kind}</span>
+                    <span className="ml-2 shrink-0 text-[10px] text-zinc-400">{item.kind}</span>
                   </Link>
                 ))}
               </div>

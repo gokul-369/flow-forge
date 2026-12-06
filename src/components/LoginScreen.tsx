@@ -41,21 +41,23 @@ export function LoginScreen() {
   return (
     <div className="flex min-h-screen items-center justify-center p-4">
       <SpringFadeIn className="w-full max-w-md">
-        <div className="glass-panel rounded-2xl p-8">
+        <div className="canvas-card rounded-2xl p-8">
           <div className="mb-6 flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-[#7C5CFF] to-[#C084FC] text-sm font-bold text-white shadow-[0_0_24px_rgba(124,92,255,0.45)]">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-zinc-900 text-sm font-bold text-white">
               FF
             </span>
             <div>
-              <h1 className="text-lg font-semibold text-white">Sign in to FlowForge</h1>
-              <p className="text-xs text-zinc-400">
-                Access your AI agents, workflows, and API keys
+              <h1 className="font-display text-lg font-semibold text-zinc-900">
+                Sign in to FlowForge
+              </h1>
+              <p className="text-xs text-zinc-500">
+                Your AI agent &amp; visual workflow canvas
               </p>
             </div>
           </div>
 
           {error && (
-            <div className="mb-4 rounded-xl border border-red-500/40 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-300">
+            <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
               {error}
             </div>
           )}
@@ -82,7 +84,7 @@ export function LoginScreen() {
             <button
               type="submit"
               disabled={loading}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#7C5CFF] to-[#9F7AEA] py-2.5 text-sm font-semibold text-white shadow-[0_0_24px_rgba(124,92,255,0.4)] transition hover:brightness-110 disabled:opacity-60"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-zinc-900 py-2.5 text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-60"
             >
               {loading ? (
                 <>
@@ -98,9 +100,8 @@ export function LoginScreen() {
             </button>
           </form>
 
-          <div className="mt-6 rounded-xl border border-white/[0.07] bg-black/30 p-3 text-center text-[11px] text-zinc-400">
-            Registration will be added next. All agents, flows, tools, and keys are scoped to
-            your signed-in account.
+          <div className="mt-6 rounded-xl border border-[#E4E2DA] bg-zinc-50 p-3 text-center text-[11px] text-zinc-500">
+            All agents, workflows, tools, and AI keys are scoped to your signed-in account.
           </div>
         </div>
       </SpringFadeIn>

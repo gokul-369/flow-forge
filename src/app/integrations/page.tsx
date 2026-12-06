@@ -116,7 +116,7 @@ const APP_CONNECTOR_TILES = [
   {
     label: "GitHub",
     subtitle: "Issues & PRs",
-    iconUrl: "https://cdn.simpleicons.org/github/FFFFFF",
+    iconUrl: "https://cdn.simpleicons.org/github/18181B",
     toolName: "create_github_issue",
     toolDesc: "Create a new issue in a GitHub repository.",
     method: "POST",
@@ -126,7 +126,7 @@ const APP_CONNECTOR_TILES = [
   {
     label: "Notion",
     subtitle: "Pages & DBs",
-    iconUrl: "https://cdn.simpleicons.org/notion/FFFFFF",
+    iconUrl: "https://cdn.simpleicons.org/notion/18181B",
     toolName: "create_notion_page",
     toolDesc: "Create a page or note inside a Notion database.",
     method: "POST",
@@ -158,12 +158,10 @@ export default function IntegrationsPage() {
   const [defaultModel, setDefaultModel] = useState("gemini-2.5-flash");
   const [isDefault, setIsDefault] = useState(true);
 
-  // Live models fetched from key
   const [liveModels, setLiveModels] = useState<SelectOption[] | null>(null);
   const [modelSource, setModelSource] = useState<"curated" | "live">("curated");
   const [fetchingModels, setFetchingModels] = useState(false);
 
-  // Action loaders
   const [addingIntegration, setAddingIntegration] = useState(false);
   const [settingDefaultId, setSettingDefaultId] = useState<string | null>(null);
   const [deletingIntegrationId, setDeletingIntegrationId] = useState<string | null>(null);
@@ -179,17 +177,8 @@ export default function IntegrationsPage() {
   const [toolParams, setToolParams] = useState(
     '{\n  "type": "object",\n  "properties": {\n    "query": { "type": "string", "description": "Input query" }\n  },\n  "required": ["query"]\n}'
   );
-
-  function applyConnectorTile(tile: (typeof APP_CONNECTOR_TILES)[number]) {
-    setToolName(tile.toolName);
-    setToolDesc(tile.toolDesc);
-    setToolMethod(tile.method);
-    setToolUrl(tile.url);
-    setToolParams(tile.params);
-  }
   const [error, setError] = useState<string | null>(null);
 
-  // Confirm delete state
   const [deleteIntegrationTarget, setDeleteIntegrationTarget] =
     useState<StudioIntegration | null>(null);
   const [deleteToolTarget, setDeleteToolTarget] = useState<StudioTool | null>(null);
@@ -201,6 +190,14 @@ export default function IntegrationsPage() {
     setDefaultModel(preset.defaultModel);
     setLiveModels(null);
     setModelSource("curated");
+  }
+
+  function applyConnectorTile(tile: (typeof APP_CONNECTOR_TILES)[number]) {
+    setToolName(tile.toolName);
+    setToolDesc(tile.toolDesc);
+    setToolMethod(tile.method);
+    setToolUrl(tile.url);
+    setToolParams(tile.params);
   }
 
   async function handleFetchModelsFromKey() {
@@ -332,11 +329,11 @@ export default function IntegrationsPage() {
       {/* Header + Sliding Spring Tabs */}
       <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-white">
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-zinc-900">
             AI Integrations &amp; Tools
           </h1>
-          <p className="mt-1 text-sm text-zinc-400">
-            Connect model providers with your API keys and manage agent-callable tools.
+          <p className="mt-1 text-sm text-zinc-500">
+            Connect model providers with your API keys and manage n8n-style app connectors.
           </p>
         </div>
 
@@ -352,7 +349,7 @@ export default function IntegrationsPage() {
             },
             {
               id: "tools",
-              label: "Tools Registry",
+              label: "Tools & Apps",
               icon: <Wrench className="h-3.5 w-3.5" />,
               badge: tools.length,
             },
@@ -361,16 +358,15 @@ export default function IntegrationsPage() {
       </div>
 
       {error && (
-        <div className="mb-6 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+        <div className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           {error}
         </div>
       )}
 
       {activeTab === "providers" ? (
         <div className="grid gap-6 lg:grid-cols-12">
-          {/* Connected Providers */}
           <div className="space-y-3 lg:col-span-5">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
               Connected Providers
             </h2>
             {!initialized ? (
@@ -382,10 +378,10 @@ export default function IntegrationsPage() {
               integrations.map((item) => (
                 <div
                   key={item.id}
-                  className="glass-panel flex items-center justify-between rounded-2xl p-4 transition hover:border-white/[0.16]"
+                  className="canvas-card flex items-center justify-between rounded-2xl p-4 transition hover:border-zinc-400"
                 >
                   <div className="flex items-center gap-3.5">
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-black/40">
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#E4E2DA] bg-zinc-50">
                       <ProviderBrandIcon
                         provider={item.provider}
                         name={item.name}
@@ -394,18 +390,18 @@ export default function IntegrationsPage() {
                     </span>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-sm font-semibold text-white">{item.name}</span>
+                        <span className="text-sm font-semibold text-zinc-900">{item.name}</span>
                         {item.isDefault && (
-                          <span className="rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                          <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
                             Default
                           </span>
                         )}
                       </div>
-                      <div className="mt-1 flex items-center gap-2 text-xs text-zinc-400">
-                        <span className="font-mono text-zinc-300">{item.defaultModel}</span>
+                      <div className="mt-1 flex items-center gap-2 text-xs text-zinc-500">
+                        <span className="font-mono text-zinc-700">{item.defaultModel}</span>
                         <span>·</span>
                         <span className="inline-flex items-center gap-1">
-                          <KeyRound className="h-3 w-3 text-zinc-500" />
+                          <KeyRound className="h-3 w-3 text-zinc-400" />
                           {item.hasKey ? item.apiKeyMasked : "Simulator"}
                         </span>
                       </div>
@@ -418,7 +414,7 @@ export default function IntegrationsPage() {
                         type="button"
                         onClick={() => handleSetDefault(item.id)}
                         disabled={settingDefaultId === item.id}
-                        className="rounded-lg border border-white/[0.08] px-2.5 py-1.5 text-xs text-zinc-300 hover:bg-white/[0.08] disabled:opacity-50"
+                        className="rounded-lg border border-[#E4E2DA] px-2.5 py-1.5 text-xs text-zinc-600 hover:bg-zinc-100 disabled:opacity-50"
                         title="Set as default"
                       >
                         {settingDefaultId === item.id ? (
@@ -432,7 +428,7 @@ export default function IntegrationsPage() {
                       type="button"
                       onClick={() => setDeleteIntegrationTarget(item)}
                       disabled={deletingIntegrationId === item.id}
-                      className="rounded-lg border border-white/[0.08] p-1.5 text-zinc-400 hover:border-red-500/40 hover:text-red-400 disabled:opacity-50"
+                      className="rounded-lg border border-[#E4E2DA] p-1.5 text-zinc-400 hover:border-red-300 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
                       title="Delete"
                     >
                       {deletingIntegrationId === item.id ? (
@@ -447,14 +443,13 @@ export default function IntegrationsPage() {
             )}
           </div>
 
-          {/* Add New Provider with Tile Selector */}
           <form
             onSubmit={handleAddIntegration}
-            className="glass-panel space-y-5 rounded-2xl p-6 lg:col-span-7"
+            className="canvas-card space-y-5 rounded-2xl p-6 lg:col-span-7"
           >
             <div>
-              <h2 className="text-base font-semibold text-white">Connect New Provider</h2>
-              <p className="text-xs text-zinc-400">
+              <h2 className="text-base font-semibold text-zinc-900">Connect New Provider</h2>
+              <p className="text-xs text-zinc-500">
                 Select a provider tile, paste your API key, and fetch live models.
               </p>
             </div>
@@ -469,11 +464,11 @@ export default function IntegrationsPage() {
                     onClick={() => applyPreset(p)}
                     className={`flex flex-col items-start gap-2.5 rounded-xl border p-3.5 text-left transition-all ${
                       active
-                        ? "border-[#7C5CFF]/70 bg-[#7C5CFF]/15 shadow-[0_0_20px_rgba(124,92,255,0.2)]"
-                        : "border-white/[0.08] bg-white/[0.03] hover:border-white/[0.16] hover:bg-white/[0.06]"
+                        ? "border-zinc-900 bg-zinc-50 shadow-2xs"
+                        : "border-[#E4E2DA] bg-white hover:border-zinc-400"
                     }`}
                   >
-                    <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/[0.08] bg-black/40">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E4E2DA] bg-zinc-50">
                       <ProviderBrandIcon
                         provider={p.provider}
                         name={p.name}
@@ -481,8 +476,8 @@ export default function IntegrationsPage() {
                       />
                     </span>
                     <div>
-                      <div className="text-xs font-semibold text-white">{p.label}</div>
-                      <div className="text-[11px] text-zinc-400">{p.subtitle}</div>
+                      <div className="text-xs font-semibold text-zinc-900">{p.label}</div>
+                      <div className="text-[11px] text-zinc-500">{p.subtitle}</div>
                     </div>
                   </button>
                 );
@@ -540,14 +535,14 @@ export default function IntegrationsPage() {
               />
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
                     Model ({modelSource})
                   </span>
                   <button
                     type="button"
                     onClick={handleFetchModelsFromKey}
                     disabled={fetchingModels || !apiKey}
-                    className="inline-flex items-center gap-1 text-[11px] font-medium text-[#C084FC] hover:text-white disabled:opacity-40"
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-700 hover:underline disabled:opacity-40"
                   >
                     <RefreshCw className={`h-3 w-3 ${fetchingModels ? "animate-spin" : ""}`} />
                     {fetchingModels ? "Fetching..." : "Fetch from Key"}
@@ -571,7 +566,7 @@ export default function IntegrationsPage() {
               <button
                 type="submit"
                 disabled={addingIntegration}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#7C5CFF] to-[#9F7AEA] px-4 py-2.5 text-sm font-medium text-white shadow-[0_0_20px_rgba(124,92,255,0.35)] transition hover:brightness-110 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-zinc-800 disabled:opacity-50"
               >
                 {addingIntegration ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -585,9 +580,8 @@ export default function IntegrationsPage() {
         </div>
       ) : (
         <div className="grid gap-6 lg:grid-cols-12">
-          {/* Registered Tools */}
           <div className="space-y-3 lg:col-span-5">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
               Available Tools
             </h2>
             {!initialized ? (
@@ -599,20 +593,20 @@ export default function IntegrationsPage() {
               tools.map((t) => (
                 <div
                   key={t.id}
-                  className="glass-panel flex items-center justify-between rounded-2xl p-4"
+                  className="canvas-card flex items-center justify-between rounded-2xl p-4"
                 >
                   <div className="flex items-center gap-3">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-sky-400/30 bg-sky-500/15 text-sky-300">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-sky-200 bg-sky-50 text-sky-700">
                       <Wrench className="h-4 w-4" />
                     </span>
                     <div>
                       <div className="flex items-center gap-2">
-                        <code className="text-sm font-semibold text-sky-300">{t.name}</code>
-                        <span className="rounded-full border border-white/[0.08] bg-white/[0.05] px-2 py-0.5 text-[10px] text-zinc-300">
+                        <code className="text-sm font-semibold text-zinc-900">{t.name}</code>
+                        <span className="rounded-full border border-[#E4E2DA] bg-zinc-50 px-2 py-0.5 text-[10px] text-zinc-600">
                           {t.type}
                         </span>
                       </div>
-                      <p className="mt-0.5 text-xs text-zinc-400">{t.description}</p>
+                      <p className="mt-0.5 text-xs text-zinc-500">{t.description}</p>
                     </div>
                   </div>
                   {t.type !== "BUILTIN" && (
@@ -620,7 +614,7 @@ export default function IntegrationsPage() {
                       type="button"
                       onClick={() => setDeleteToolTarget(t)}
                       disabled={deletingToolId === t.id}
-                      className="rounded-lg border border-white/[0.08] p-1.5 text-zinc-400 hover:border-red-500/40 hover:text-red-400 disabled:opacity-50"
+                      className="rounded-lg border border-[#E4E2DA] p-1.5 text-zinc-400 hover:border-red-300 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
                     >
                       {deletingToolId === t.id ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -634,16 +628,15 @@ export default function IntegrationsPage() {
             )}
           </div>
 
-          {/* Register App Connector / HTTP Tool */}
           <form
             onSubmit={handleAddTool}
-            className="glass-panel space-y-4 rounded-2xl p-6 lg:col-span-7"
+            className="canvas-card space-y-4 rounded-2xl p-6 lg:col-span-7"
           >
             <div>
-              <h2 className="text-base font-semibold text-white">
+              <h2 className="text-base font-semibold text-zinc-900">
                 App Connectors &amp; Webhook Tools
               </h2>
-              <p className="text-xs text-zinc-400">
+              <p className="text-xs text-zinc-500">
                 Pick an n8n-style app connector tile or define any custom REST webhook callable
                 by your agents.
               </p>
@@ -659,11 +652,11 @@ export default function IntegrationsPage() {
                     onClick={() => applyConnectorTile(tile)}
                     className={`flex items-center gap-2.5 rounded-xl border p-3 text-left transition-all ${
                       active
-                        ? "border-sky-400/60 bg-sky-500/15 shadow-[0_0_18px_rgba(56,189,248,0.2)]"
-                        : "border-white/[0.08] bg-white/[0.03] hover:border-white/[0.16] hover:bg-white/[0.06]"
+                        ? "border-zinc-900 bg-zinc-50 shadow-2xs"
+                        : "border-[#E4E2DA] bg-white hover:border-zinc-400"
                     }`}
                   >
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-black/40 p-1.5">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#E4E2DA] bg-zinc-50 p-1.5">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={tile.iconUrl}
@@ -672,10 +665,10 @@ export default function IntegrationsPage() {
                       />
                     </span>
                     <div className="min-w-0">
-                      <div className="truncate text-xs font-semibold text-white">
+                      <div className="truncate text-xs font-semibold text-zinc-900">
                         {tile.label}
                       </div>
-                      <div className="truncate text-[10px] text-zinc-400">{tile.subtitle}</div>
+                      <div className="truncate text-[10px] text-zinc-500">{tile.subtitle}</div>
                     </div>
                   </button>
                 );
@@ -736,7 +729,7 @@ export default function IntegrationsPage() {
             <button
               type="submit"
               disabled={addingTool}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-sky-500 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-zinc-800 disabled:opacity-50"
             >
               {addingTool ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
