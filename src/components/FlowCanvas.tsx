@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   ReactFlow,
@@ -16,6 +17,7 @@ import {
 } from "@xyflow/react";
 import { animated, useTransition } from "@react-spring/web";
 import {
+  Activity,
   Bot,
   Check,
   Code2,
@@ -924,9 +926,29 @@ console.log(data.output);`;
                 {portal === "api" && (
                   <>
                     <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                      Invoke <strong className="text-zinc-900 dark:text-white">{flowName}</strong> from any app.
+                      Invoke <strong className="text-zinc-900 dark:text-white">{flowName}</strong> from any app or webhook.
                       Add <code className="text-sky-700 dark:text-sky-400">?stream=true</code> for SSE streaming.
                     </p>
+                    <div>
+                      <div className="mb-1.5 flex items-center justify-between text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                        <span>Endpoint URL (POST)</span>
+                        <button
+                          type="button"
+                          onClick={() => copySnippet("url", invokeEndpoint)}
+                          className="inline-flex items-center gap-1 text-[11px] text-indigo-600 hover:underline dark:text-indigo-400"
+                        >
+                          {copiedKey === "url" ? (
+                            <Check className="h-3 w-3 text-emerald-600" />
+                          ) : (
+                            <Copy className="h-3 w-3" />
+                          )}
+                          {copiedKey === "url" ? "Copied URL" : "Copy URL"}
+                        </button>
+                      </div>
+                      <div className="canvas-subcard flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 font-mono text-[11px] text-zinc-800 dark:text-zinc-200">
+                        <span className="truncate select-all">{invokeEndpoint}</span>
+                      </div>
+                    </div>
                     <div>
                       <div className="mb-1.5 flex items-center justify-between text-xs font-medium text-zinc-700 dark:text-zinc-300">
                         <span>cURL</span>
@@ -1042,6 +1064,28 @@ console.log(data.output);`;
           >
             <Code2 className="h-4 w-4" />
           </button>
+
+          <button
+            type="button"
+            onClick={() => copySnippet("url", invokeEndpoint)}
+            disabled={!selectedFlowId}
+            title={copiedKey === "url" ? "API URL Copied" : "Copy API URL"}
+            className="rounded-xl p-2 text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900 disabled:opacity-40 dark:text-zinc-300 dark:hover:bg-white/[0.06]"
+          >
+            {copiedKey === "url" ? (
+              <Check className="h-4 w-4 text-emerald-500" />
+            ) : (
+              <Copy className="h-4 w-4" />
+            )}
+          </button>
+
+          <Link
+            href="/runs"
+            title="Execution Runs & Traces"
+            className="rounded-xl p-2 text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-white/[0.06]"
+          >
+            <Activity className="h-4 w-4" />
+          </Link>
 
           <div className="mx-1 h-5 w-px bg-zinc-200 dark:bg-zinc-700" />
 
