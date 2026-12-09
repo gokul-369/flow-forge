@@ -1179,20 +1179,6 @@ console.log(data.output);`;
 
           <button
             type="button"
-            onClick={() => copySnippet("url", invokeEndpoint)}
-            disabled={!selectedFlowId}
-            title={copiedKey === "url" ? "API URL Copied" : "Copy API URL"}
-            className="rounded-xl p-2 text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900 disabled:opacity-40 dark:text-zinc-300 dark:hover:bg-white/[0.06]"
-          >
-            {copiedKey === "url" ? (
-              <Check className="h-4 w-4 text-emerald-500" />
-            ) : (
-              <Copy className="h-4 w-4" />
-            )}
-          </button>
-
-          <button
-            type="button"
             onClick={() => {
               if (activeDockPortal === "runs") {
                 setActiveDockPortal(null);
