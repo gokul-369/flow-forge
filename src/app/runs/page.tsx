@@ -344,7 +344,7 @@ function RunsContent() {
                           }}
                           className={`w-full rounded-xl border p-3.5 text-left transition-all ${
                             active
-                              ? "border-indigo-600 bg-indigo-50/60 ring-2 ring-indigo-600/15 dark:border-indigo-500 dark:bg-indigo-500/15"
+                              ? "border-[#E4E2DA] border-l-[3px] border-l-indigo-600 bg-white shadow-xs dark:border-[#2C2C38] dark:border-l-indigo-400 dark:bg-[#191A22]"
                               : "border-[#E4E2DA] bg-white hover:border-indigo-300 dark:border-[#2C2C38] dark:bg-[#14141A] dark:hover:border-indigo-500/50"
                           }`}
                         >
@@ -590,7 +590,7 @@ function RunsContent() {
                         onClick={() => setSelectedSandboxRunId(run.id)}
                         className={`w-full rounded-xl border p-3.5 text-left transition-all ${
                           active
-                            ? "border-indigo-600 bg-indigo-50/60 ring-2 ring-indigo-600/15 dark:border-indigo-500 dark:bg-indigo-500/15"
+                            ? "border-[#E4E2DA] border-l-[3px] border-l-indigo-600 bg-white shadow-xs dark:border-[#2C2C38] dark:border-l-indigo-400 dark:bg-[#191A22]"
                             : "border-[#E4E2DA] bg-white hover:border-indigo-300 dark:border-[#2C2C38] dark:bg-[#14141A] dark:hover:border-indigo-500/50"
                         }`}
                       >

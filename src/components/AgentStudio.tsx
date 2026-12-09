@@ -427,7 +427,7 @@ export function AgentStudio() {
                   }}
                   className={`group relative rounded-xl border p-3 transition ${
                     isSelected
-                      ? "border-indigo-600 bg-indigo-50/60 dark:border-indigo-500 dark:bg-indigo-500/10"
+                      ? "border-[#E4E2DA] border-l-[3px] border-l-indigo-600 bg-white shadow-xs dark:border-[#2C2C38] dark:border-l-indigo-400 dark:bg-[#191A22]"
                       : "border-[#EFECE6] bg-white hover:border-zinc-300 dark:border-[#2C2C38] dark:bg-[#14141A] dark:hover:border-zinc-600"
                   } ${isDeleting ? "opacity-50" : ""}`}
                 >

@@ -40,14 +40,14 @@ const secondaryItems = [
 function NavActivePill({ active }: { active: boolean }) {
   const spring = useSpring({
     opacity: active ? 1 : 0,
-    transform: active ? "scale(1)" : "scale(0.92)",
+    transform: active ? "scaleY(1)" : "scaleY(0.3)",
     config: { mass: 0.7, tension: 320, friction: 24 },
   });
   return (
     <animated.span
       style={spring}
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 rounded-xl bg-indigo-50 ring-1 ring-indigo-200/70 dark:bg-indigo-500/15 dark:ring-indigo-500/30"
+      className="pointer-events-none absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-full bg-indigo-600 dark:bg-indigo-400"
     />
   );
 }
