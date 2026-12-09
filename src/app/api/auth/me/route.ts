@@ -1,11 +1,53 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { z } from "zod";
+import { prisma } from "@/lib/db";
+import { getCurrentUser, setSessionCookie } from "@/lib/auth";
 import { ensureSeeded } from "@/lib/seed";
+
+const updateProfileSchema = z.object({
+  name: z.string().trim().min(1).max(80).optional(),
+  avatarUrl: z.string().max(400000).nullable().optional(),
+});
 
 export async function GET() {
   await ensureSeeded();
-  const user = await getCurrentUser();
+  const session = await getCurrentUser();
+  if (!session) {
+    return NextResponse.json({ user: null });
+  }
+  const dbUser = await prisma.user.findUnique({
+    where: { id: session.id },
+    select: { email: true, name: true, avatarUrl: true },
+  });
   return NextResponse.json({
-    user: user ? { email: user.email, name: user.name } : null,
+    user: dbUser ?? { email: session.email, name: session.name, avatarUrl: null },
+  });
+}
+
+export async function PATCH(req: Request) {
+  const session = await getCurrentUser();
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const body = await req.json().catch(() => ({}));
+  const parsed = updateProfileSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Invalid profile fields" }, { status: 400 });
+  }
+
+  const updated = await prisma.user.update({
+    where: { id: session.id },
+    data: {
+      ...(parsed.data.name !== undefined ? { name: parsed.data.name } : {}),
+      ...(parsed.data.avatarUrl !== undefined ? { avatarUrl: parsed.data.avatarUrl } : {}),
+    },
+    select: { id: true, email: true, name: true, avatarUrl: true },
+  });
+
+  await setSessionCookie({ id: updated.id, email: updated.email, name: updated.name });
+
+  return NextResponse.json({
+    user: { email: updated.email, name: updated.name, avatarUrl: updated.avatarUrl },
   });
 }

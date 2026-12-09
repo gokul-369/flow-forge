@@ -450,9 +450,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           }`}
         >
           <div className="flex min-w-0 items-center gap-2.5">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-[11px] font-bold text-white">
-              {initials || "U"}
-            </span>
+            {user.avatarUrl ? (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={user.avatarUrl}
+                alt={user.name}
+                className="h-7 w-7 shrink-0 rounded-lg object-cover"
+              />
+            ) : (
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-[11px] font-bold text-white">
+                {initials || "U"}
+              </span>
+            )}
             {isExpanded && (
               <div className="min-w-0 leading-tight">
                 <div className="truncate text-xs font-semibold text-zinc-900 dark:text-white">

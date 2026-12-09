@@ -4,6 +4,7 @@ import type { FlowNodeData, FlowNodeType, ToolCallRecord } from "@/lib/types";
 export type StudioUser = {
   email: string;
   name: string;
+  avatarUrl?: string | null;
 };
 
 export type StudioTool = {

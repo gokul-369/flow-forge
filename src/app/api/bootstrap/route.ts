@@ -9,7 +9,7 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const [agents, flows, tools, integrations, workflowRuns, sandboxRuns] =
+  const [agents, flows, tools, integrations, workflowRuns, sandboxRuns, dbUser] =
     await Promise.all([
       prisma.agent.findMany({
         where: { userId: user.id },
@@ -50,6 +50,10 @@ export async function GET() {
         orderBy: { createdAt: "desc" },
         take: 15,
       }),
+      prisma.user.findUnique({
+        where: { id: user.id },
+        select: { email: true, name: true, avatarUrl: true },
+      }),
     ]);
 
   const combinedStats = [
@@ -80,7 +84,7 @@ export async function GET() {
   const totalTokens = combinedStats.reduce((acc, r) => acc + r.tokens, 0);
 
   return NextResponse.json({
-    user: { email: user.email, name: user.name },
+    user: dbUser ?? { email: user.email, name: user.name, avatarUrl: null },
     agents: agents.map(({ userId: _u, ...rest }) => rest),
     flows: flows.map(({ userId: _u, ...rest }) => rest),
     tools: tools.map(({ userId: _u, ...rest }) => rest),
