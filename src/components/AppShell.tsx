@@ -37,17 +37,23 @@ const secondaryItems = [
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
-function NavActivePill({ active }: { active: boolean }) {
+function SlidingNavIndicator({
+  top,
+  visible,
+}: {
+  top: number;
+  visible: boolean;
+}) {
   const spring = useSpring({
-    opacity: active ? 1 : 0,
-    transform: active ? "scaleY(1)" : "scaleY(0.3)",
-    config: { mass: 0.7, tension: 320, friction: 24 },
+    top,
+    opacity: visible ? 1 : 0,
+    config: { mass: 0.75, tension: 320, friction: 24 },
   });
   return (
     <animated.span
       style={spring}
       aria-hidden="true"
-      className="pointer-events-none absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-full bg-indigo-600 dark:bg-indigo-400"
+      className="pointer-events-none absolute left-0 z-20 h-4 w-[3px] rounded-full bg-indigo-600 dark:bg-indigo-400"
     />
   );
 }
@@ -61,6 +67,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [expanded, setExpanded] = useState(false);
   const collapseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const navListRef = useRef<HTMLDivElement>(null);
+  const [indicatorPos, setIndicatorPos] = useState<{ top: number; visible: boolean }>({
+    top: 10,
+    visible: false,
+  });
   const [flyoutOpen, setFlyoutOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [loggingOut, setLoggingOut] = useState(false);
@@ -122,6 +133,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const isStudioTreeActive = studioTreeItems.some((item) =>
     item.href === "/" ? activePath === "/" : activePath.startsWith(item.href)
   );
+
+  useEffect(() => {
+    function updateIndicator() {
+      const container = navListRef.current;
+      if (!container) return;
+      const activeEl = container.querySelector<HTMLElement>('[data-nav-active="true"]');
+      if (!activeEl) {
+        setIndicatorPos((prev) => ({ ...prev, visible: false }));
+        return;
+      }
+      const cRect = container.getBoundingClientRect();
+      const eRect = activeEl.getBoundingClientRect();
+      const top = eRect.top - cRect.top + (eRect.height - 16) / 2;
+      setIndicatorPos({ top, visible: true });
+    }
+    updateIndicator();
+    const t = setTimeout(updateIndicator, 220);
+    return () => clearTimeout(t);
+  }, [activePath, expanded, user]);
 
   // Liquid spring physics
   const sidebarSpring = useSpring({
@@ -298,7 +328,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             Studio
           </div>
 
-          <div className="space-y-1">
+          <div ref={navListRef} className="relative space-y-1">
+            <SlidingNavIndicator top={indicatorPos.top} visible={indicatorPos.visible} />
             {/* Studio Tree Parent */}
             <div
               className="relative"
@@ -308,15 +339,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Link
                 href="/"
                 onClick={closeNavMenus}
+                data-nav-active={!isExpanded && isStudioTreeActive ? "true" : undefined}
                 className={`relative flex h-9 w-full items-center rounded-xl text-xs font-medium transition-colors duration-200 ${
                   isExpanded ? "justify-between px-1" : "justify-center px-0"
                 } ${
                   isStudioTreeActive
-                    ? "text-indigo-700 dark:text-indigo-300"
+                    ? "font-semibold text-indigo-700 dark:text-indigo-300"
                     : "text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-white/[0.05] dark:hover:text-white"
                 }`}
               >
-                <NavActivePill active={isStudioTreeActive} />
                 <span className="relative z-10 flex items-center gap-2">
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center">
                     <LayoutGrid className="h-4 w-4" />
@@ -339,13 +370,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         key={sub.href}
                         href={sub.href}
                         onClick={closeNavMenus}
-                        className={`relative flex items-center rounded-lg px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors duration-200 ${
+                        data-nav-active={isExpanded && active ? "true" : undefined}
+                        className={`relative flex items-center rounded-lg px-2.5 py-1.5 text-xs whitespace-nowrap transition-colors duration-200 ${
                           active
-                            ? "text-indigo-700 dark:text-indigo-300"
-                            : "text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-white/[0.05] dark:hover:text-white"
+                            ? "font-semibold text-indigo-700 dark:text-indigo-300"
+                            : "font-medium text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-white/[0.05] dark:hover:text-white"
                         }`}
                       >
-                        <NavActivePill active={active} />
                         <span className="absolute -left-3 top-1/2 h-px w-2.5 bg-zinc-200 dark:bg-zinc-700" />
                         <span className="relative z-10">{sub.label}</span>
                       </Link>
@@ -380,10 +411,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                             key={sub.href}
                             href={sub.href}
                             onClick={closeNavMenus}
-                            className={`relative block rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
+                            className={`relative block rounded-lg px-2.5 py-1.5 text-xs transition ${
                               active
-                                ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300"
-                                : "text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-white/[0.05]"
+                                ? "font-semibold text-indigo-700 dark:text-indigo-300"
+                                : "font-medium text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-white/[0.05]"
                             }`}
                           >
                             <span className="absolute -left-3 top-1/2 h-px w-2.5 bg-zinc-200 dark:bg-zinc-700" />
@@ -406,15 +437,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   href={item.href}
                   title={item.label}
                   onClick={closeNavMenus}
-                  className={`relative flex h-9 items-center rounded-xl text-xs font-medium transition-colors duration-200 ${
+                  data-nav-active={active ? "true" : undefined}
+                  className={`relative flex h-9 items-center rounded-xl text-xs transition-colors duration-200 ${
                     isExpanded ? "gap-2 px-1" : "justify-center px-0"
                   } ${
                     active
-                      ? "text-indigo-700 dark:text-indigo-300"
-                      : "text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-white/[0.05] dark:hover:text-white"
+                      ? "font-semibold text-indigo-700 dark:text-indigo-300"
+                      : "font-medium text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-white/[0.05] dark:hover:text-white"
                   }`}
                 >
-                  <NavActivePill active={active} />
                   <span className="relative z-10 flex h-9 w-9 shrink-0 items-center justify-center">
                     <Icon className="h-4 w-4" />
                   </span>
