@@ -749,7 +749,7 @@ function StructuredDataView({ data, depth = 0 }: { data: unknown; depth?: number
           <div
             key={label}
             className={`py-2 first:pt-0 last:pb-0 ${
-              isComplex ? "space-y-1.5" : "flex flex-col gap-1 sm:flex-row sm:items-start sm:gap-4"
+              isComplex ? "space-y-1.5" : "flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-4"
             }`}
           >
             <div
