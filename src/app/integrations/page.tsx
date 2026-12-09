@@ -258,8 +258,9 @@ export default function IntegrationsPage() {
       const existingHeaders =
         ((existingTool?.config as { headers?: Record<string, string> } | undefined)?.headers) ?? {};
       const nextHeaders = { ...existingHeaders };
-      if (toolAuthHeader.trim()) {
-        nextHeaders.Authorization = toolAuthHeader.trim();
+      const rawAuth = toolAuthHeader.trim();
+      if (rawAuth) {
+        nextHeaders.Authorization = rawAuth.includes(" ") ? rawAuth : `Bearer ${rawAuth}`;
       } else {
         delete nextHeaders.Authorization;
       }
@@ -848,12 +849,12 @@ export default function IntegrationsPage() {
                 mono
               />
               <CustomInput
-                label="Authorization Header (Optional)"
-                info="An access secret sent in the HTTP Authorization header (e.g. 'Bearer ghp_...' for GitHub or 'Bearer xoxb-...' for Slack bot APIs). Leave blank for incoming webhooks like Slack/Discord that already have a secret in the URL."
+                label="Bearer Token (Optional)"
+                info="Paste your API token (e.g. github_pat_... or ghp_...). 'Bearer ' is added automatically if you omit it. Leave blank for public webhooks like Slack/Discord."
                 type="password"
                 value={toolAuthHeader}
                 onChange={setToolAuthHeader}
-                placeholder="Leave blank unless service requires a token"
+                placeholder="Paste token (e.g. github_pat_...)"
                 mono
               />
             </div>

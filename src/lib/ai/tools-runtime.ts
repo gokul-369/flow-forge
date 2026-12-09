@@ -78,12 +78,16 @@ export async function executeTool(
         return val !== undefined && val !== null ? String(val) : "";
       });
       const method = (cfg.method ?? "POST").toUpperCase();
+      const normalizedHeaders: Record<string, string> = { ...(cfg.headers ?? {}) };
+      if (normalizedHeaders.Authorization && !normalizedHeaders.Authorization.includes(" ")) {
+        normalizedHeaders.Authorization = `Bearer ${normalizedHeaders.Authorization}`;
+      }
       const res = await fetch(resolvedUrl, {
         method,
         headers: {
           "Content-Type": "application/json",
           "User-Agent": "FlowForge-Agent/1.0",
-          ...(cfg.headers ?? {}),
+          ...normalizedHeaders,
         },
         body: method === "GET" ? undefined : JSON.stringify(args),
         signal: AbortSignal.timeout(10000),
