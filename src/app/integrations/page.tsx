@@ -6,9 +6,11 @@ import {
   Check,
   KeyRound,
   Loader2,
+  Pencil,
   Plug,
   Plus,
   RefreshCw,
+  Search,
   Trash2,
   Wrench,
 } from "lucide-react";
@@ -20,7 +22,7 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { SpringFadeIn, SpringTabs } from "@/components/ui/SpringMotion";
 import { ProviderBrandIcon } from "@/components/icons/BrandIcons";
-import { APP_CONNECTOR_TILES } from "@/lib/connectors";
+import { APP_CONNECTOR_TILES, findConnectorByToolName } from "@/lib/connectors";
 import { getModelsForProvider } from "@/lib/models";
 import { useAppDispatch, useAppSelector } from "@/store";
 import {
@@ -29,6 +31,7 @@ import {
   removeIntegration,
   removeTool,
   setDefaultIntegration,
+  upsertTool,
   type StudioIntegration,
   type StudioTool,
 } from "@/store/studioSlice";
@@ -108,6 +111,9 @@ export default function IntegrationsPage() {
   const [deletingToolId, setDeletingToolId] = useState<string | null>(null);
 
   // Tool form
+  const [editingToolId, setEditingToolId] = useState<string | null>(null);
+  const [toolSearch, setToolSearch] = useState("");
+  const [toolSavedNotice, setToolSavedNotice] = useState<string | null>(null);
   const [toolName, setToolName] = useState("");
   const [toolDesc, setToolDesc] = useState("");
   const [toolUrl, setToolUrl] = useState("");
@@ -206,6 +212,35 @@ export default function IntegrationsPage() {
     }
   }
 
+  function resetToolForm() {
+    setEditingToolId(null);
+    setToolName("");
+    setToolDesc("");
+    setToolMethod("POST");
+    setToolUrl("");
+    setToolAuthHeader("");
+    setToolParams(
+      '{\n  "type": "object",\n  "properties": {\n    "query": { "type": "string", "description": "Input query" }\n  },\n  "required": ["query"]\n}'
+    );
+  }
+
+  function startEditTool(tool: StudioTool) {
+    if (tool.type === "BUILTIN") return;
+    const cfg = (tool.config ?? {}) as {
+      url?: string;
+      method?: string;
+      headers?: Record<string, string>;
+    };
+    setError(null);
+    setEditingToolId(tool.id);
+    setToolName(tool.name);
+    setToolDesc(tool.description);
+    setToolMethod((cfg.method ?? "POST").toUpperCase());
+    setToolUrl(cfg.url ?? "");
+    setToolAuthHeader(cfg.headers?.Authorization ?? cfg.headers?.authorization ?? "");
+    setToolParams(JSON.stringify(tool.parameters ?? { type: "object", properties: {} }, null, 2));
+  }
+
   async function handleAddTool(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
@@ -219,33 +254,56 @@ export default function IntegrationsPage() {
 
     setAddingTool(true);
     try {
-      const res = await fetch("/api/tools", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: toolName.trim(),
-          description: toolDesc.trim(),
-          type: "HTTP_WEBHOOK",
-          parameters: parsedParams,
-          config: {
-            url: toolUrl.trim(),
-            method: toolMethod,
-            ...(toolAuthHeader.trim()
-              ? { headers: { Authorization: toolAuthHeader.trim() } }
-              : {}),
-          },
-        }),
-      });
-
-      if (!res.ok) {
-        setError("Failed to create tool. Name must be alphanumeric/underscores.");
-        return;
+      const existingTool = editingToolId ? tools.find((t) => t.id === editingToolId) : null;
+      const existingHeaders =
+        ((existingTool?.config as { headers?: Record<string, string> } | undefined)?.headers) ?? {};
+      const nextHeaders = { ...existingHeaders };
+      if (toolAuthHeader.trim()) {
+        nextHeaders.Authorization = toolAuthHeader.trim();
+      } else {
+        delete nextHeaders.Authorization;
       }
-      const created: StudioTool = await res.json();
-      dispatch(addTool(created));
-      setToolName("");
-      setToolDesc("");
-      setToolUrl("");
+
+      const payload = {
+        name: toolName.trim(),
+        description: toolDesc.trim(),
+        parameters: parsedParams,
+        config: {
+          url: toolUrl.trim(),
+          method: toolMethod,
+          ...(Object.keys(nextHeaders).length > 0 ? { headers: nextHeaders } : {}),
+        },
+      };
+
+      if (editingToolId) {
+        const res = await fetch(`/api/tools/${editingToolId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) {
+          setError("Failed to update tool. Check name and URL.");
+          return;
+        }
+        const updated: StudioTool = await res.json();
+        dispatch(upsertTool(updated));
+        setToolSavedNotice("Saved");
+        setTimeout(() => setToolSavedNotice(null), 2000);
+      } else {
+        const res = await fetch("/api/tools", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...payload, type: "HTTP_WEBHOOK" }),
+        });
+
+        if (!res.ok) {
+          setError("Failed to create tool. Name must be alphanumeric/underscores.");
+          return;
+        }
+        const created: StudioTool = await res.json();
+        dispatch(addTool(created));
+        resetToolForm();
+      }
     } finally {
       setAddingTool(false);
     }
@@ -542,50 +600,122 @@ export default function IntegrationsPage() {
       ) : (
         <div className="grid gap-6 lg:grid-cols-12">
           <div className="space-y-3 lg:col-span-5">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-              Available Tools
-            </h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                Your Tools ({tools.length})
+              </h2>
+              <button
+                type="button"
+                onClick={resetToolForm}
+                className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1 text-[11px] font-medium text-white transition hover:bg-indigo-700"
+              >
+                <Plus className="h-3 w-3" />
+                New Tool
+              </button>
+            </div>
+            <CustomInput
+              value={toolSearch}
+              onChange={setToolSearch}
+              placeholder="Filter tools by name..."
+              icon={<Search className="h-3.5 w-3.5" />}
+            />
             {!initialized ? (
               <>
                 <Skeleton className="h-20 w-full rounded-2xl" />
                 <Skeleton className="h-20 w-full rounded-2xl" />
               </>
             ) : (
-              tools.map((t) => (
-                <div
-                  key={t.id}
-                  className="canvas-card flex items-center justify-between rounded-2xl p-4"
-                >
-                  <div className="flex items-center gap-3">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-sky-200 bg-sky-50 text-sky-700">
-                      <Wrench className="h-4 w-4" />
-                    </span>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <code className="text-sm font-semibold text-zinc-900 dark:text-white">{t.name}</code>
-                        <span className="canvas-subcard rounded-full px-2 py-0.5 text-[10px] text-zinc-600 dark:text-zinc-300">
-                          {t.type}
-                        </span>
-                      </div>
-                      <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">{t.description}</p>
-                    </div>
-                  </div>
-                  {t.type !== "BUILTIN" && (
-                    <button
-                      type="button"
-                      onClick={() => setDeleteToolTarget(t)}
-                      disabled={deletingToolId === t.id}
-                      className="rounded-lg border border-[#E4E2DA] p-1.5 text-zinc-400 hover:border-red-300 hover:bg-red-50 hover:text-red-600 disabled:opacity-50 dark:border-[#2C2C38] dark:hover:bg-red-950/30 dark:hover:text-red-400"
+              tools
+                .filter(
+                  (t) =>
+                    t.name.toLowerCase().includes(toolSearch.trim().toLowerCase()) ||
+                    t.description.toLowerCase().includes(toolSearch.trim().toLowerCase())
+                )
+                .map((t) => {
+                  const connector = findConnectorByToolName(t.name);
+                  const isEditing = editingToolId === t.id;
+                  const cfg = (t.config ?? {}) as { headers?: Record<string, string> };
+                  const hasToken = Boolean(cfg.headers?.Authorization || cfg.headers?.authorization);
+                  return (
+                    <div
+                      key={t.id}
+                      onClick={() => startEditTool(t)}
+                      className={`canvas-card flex items-center justify-between rounded-2xl p-4 transition ${
+                        t.type !== "BUILTIN" ? "cursor-pointer hover:border-indigo-400" : ""
+                      } ${
+                        isEditing
+                          ? "border-indigo-600 ring-2 ring-indigo-600/15 dark:border-indigo-500"
+                          : ""
+                      }`}
                     >
-                      {deletingToolId === t.id ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Trash2 className="h-3.5 w-3.5" />
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="canvas-subcard flex h-10 w-10 shrink-0 items-center justify-center rounded-xl p-2 text-sky-700 dark:text-sky-400">
+                          {connector ? (
+                            /* eslint-disable-next-line @next/next/no-img-element */
+                            <img
+                              src={connector.iconUrl}
+                              alt={connector.label}
+                              className={`h-full w-full object-contain ${
+                                connector.invertOnDark ? "dark:invert" : ""
+                              }`}
+                            />
+                          ) : (
+                            <Wrench className="h-4 w-4" />
+                          )}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <code className="truncate text-sm font-semibold text-zinc-900 dark:text-white">
+                              {t.name}
+                            </code>
+                            <span className="canvas-subcard rounded-full px-2 py-0.5 text-[10px] text-zinc-600 dark:text-zinc-300">
+                              {t.type === "BUILTIN" ? "Built-in" : "HTTP"}
+                            </span>
+                            {t.type !== "BUILTIN" && (
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                                  hasToken
+                                    ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400"
+                                    : "bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300"
+                                }`}
+                              >
+                                {hasToken ? "Auth Set" : "No Auth"}
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-0.5 line-clamp-1 text-xs text-zinc-500 dark:text-zinc-400">
+                            {t.description}
+                          </p>
+                        </div>
+                      </div>
+                      {t.type !== "BUILTIN" && (
+                        <div className="ml-2 flex shrink-0 items-center gap-1">
+                          <span
+                            title="Click to edit"
+                            className="rounded-lg p-1.5 text-zinc-400 hover:text-indigo-600"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </span>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDeleteToolTarget(t);
+                            }}
+                            disabled={deletingToolId === t.id}
+                            className="rounded-lg border border-[#E4E2DA] p-1.5 text-zinc-400 hover:border-red-300 hover:bg-red-50 hover:text-red-600 disabled:opacity-50 dark:border-[#2C2C38] dark:hover:bg-red-950/30 dark:hover:text-red-400"
+                          >
+                            {deletingToolId === t.id ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Trash2 className="h-3.5 w-3.5" />
+                            )}
+                          </button>
+                        </div>
                       )}
-                    </button>
-                  )}
-                </div>
-              ))
+                    </div>
+                  );
+                })
             )}
           </div>
 
@@ -593,17 +723,30 @@ export default function IntegrationsPage() {
             onSubmit={handleAddTool}
             className="canvas-card space-y-4 rounded-2xl p-6 lg:col-span-7"
           >
-            <div>
-              <h2 className="text-base font-semibold text-zinc-900 dark:text-white">
-                App Connectors &amp; Webhook Tools
-              </h2>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                Pick an n8n-style app connector tile or define any custom REST webhook callable
-                by your agents.
-              </p>
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h2 className="text-base font-semibold text-zinc-900 dark:text-white">
+                  {editingToolId ? `Edit Tool · ${toolName}` : "Create App Connector or Custom Tool"}
+                </h2>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                  {editingToolId
+                    ? "Update URL, Authorization Bearer token, or JSON parameters below."
+                    : "Click an existing tool on the left to edit it, or pick a preset below to create a new one."}
+                </p>
+              </div>
+              {editingToolId && (
+                <button
+                  type="button"
+                  onClick={resetToolForm}
+                  className="canvas-subcard rounded-lg px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:border-indigo-400 dark:text-zinc-200"
+                >
+                  + Create New Instead
+                </button>
+              )}
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+            {!editingToolId && (
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
               <button
                 type="button"
                 onClick={() => {
@@ -666,7 +809,8 @@ export default function IntegrationsPage() {
                   </button>
                 );
               })}
-            </div>
+              </div>
+            )}
 
             <div className="grid gap-3.5 sm:grid-cols-2">
               <CustomInput
@@ -721,18 +865,33 @@ export default function IntegrationsPage() {
               onChange={setToolParams}
               mono
             />
-            <button
-              type="submit"
-              disabled={addingTool}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-indigo-700 disabled:opacity-50"
-            >
-              {addingTool ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Plus className="h-4 w-4" />
+            <div className="flex items-center gap-3">
+              <button
+                type="submit"
+                disabled={addingTool}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-indigo-700 disabled:opacity-50"
+              >
+                {addingTool ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : editingToolId ? (
+                  <Check className="h-4 w-4" />
+                ) : (
+                  <Plus className="h-4 w-4" />
+                )}
+                {addingTool
+                  ? editingToolId
+                    ? "Saving..."
+                    : "Registering..."
+                  : editingToolId
+                  ? "Save Tool Changes"
+                  : "Register Tool"}
+              </button>
+              {toolSavedNotice && (
+                <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                  {toolSavedNotice}
+                </span>
               )}
-              {addingTool ? "Registering..." : "Register Tool"}
-            </button>
+            </div>
           </form>
         </div>
             )}

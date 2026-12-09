@@ -218,6 +218,14 @@ const studioSlice = createSlice({
     addTool(state, action: PayloadAction<StudioTool>) {
       state.tools.push(action.payload);
     },
+    upsertTool(state, action: PayloadAction<StudioTool>) {
+      const idx = state.tools.findIndex((t) => t.id === action.payload.id);
+      if (idx >= 0) {
+        state.tools[idx] = action.payload;
+      } else {
+        state.tools.push(action.payload);
+      }
+    },
     removeTool(state, action: PayloadAction<string>) {
       state.tools = state.tools.filter((t) => t.id !== action.payload);
     },
@@ -269,6 +277,7 @@ export const {
   removeIntegration,
   setDefaultIntegration,
   addTool,
+  upsertTool,
   removeTool,
 } = studioSlice.actions;
 
