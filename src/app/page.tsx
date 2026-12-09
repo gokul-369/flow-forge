@@ -148,77 +148,92 @@ export default function HomePage() {
 
       {/* Compact Product Summary Strip */}
       <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-        <Link
-          href="/agents"
-          className="canvas-card flex items-center justify-between rounded-2xl px-4 py-3.5 transition hover:border-zinc-400"
-        >
-          <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-600">
-              <Bot className="h-4 w-4" />
-            </span>
-            <div>
-              <div className="text-xs text-zinc-500 dark:text-zinc-400">Agents</div>
-              <div className="font-display text-xl font-semibold tabular-nums text-zinc-900 dark:text-white">
-                {initialized ? agents.length : "—"}
-              </div>
-            </div>
-          </div>
-          <ArrowUpRight className="h-4 w-4 text-zinc-400" />
-        </Link>
+        {[
+          {
+            href: "/agents",
+            label: "Agents",
+            value: initialized ? agents.length : "—",
+            icon: Bot,
+            iconClass:
+              "border-indigo-200 bg-indigo-50 text-indigo-600 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-400",
+            borderHover: "hover:border-indigo-400/80 dark:hover:border-indigo-500/70",
+            wash: "from-indigo-500/18 via-indigo-500/5 to-transparent dark:from-indigo-500/25",
+            orb: "bg-indigo-500/25 dark:bg-indigo-500/30",
+            arrowHover: "group-hover:text-indigo-600 dark:group-hover:text-indigo-400",
+          },
+          {
+            href: "/flows",
+            label: "Workflows",
+            value: initialized ? flows.length : "—",
+            icon: GitBranch,
+            iconClass:
+              "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-400",
+            borderHover: "hover:border-emerald-400/80 dark:hover:border-emerald-500/70",
+            wash: "from-emerald-500/18 via-emerald-500/5 to-transparent dark:from-emerald-500/25",
+            orb: "bg-emerald-500/25 dark:bg-emerald-500/30",
+            arrowHover: "group-hover:text-emerald-600 dark:group-hover:text-emerald-400",
+          },
+          {
+            href: "/runs",
+            label: "Executions",
+            value: initialized ? metrics.totalRuns : "—",
+            icon: Activity,
+            iconClass:
+              "border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/15 dark:text-sky-400",
+            borderHover: "hover:border-sky-400/80 dark:hover:border-sky-500/70",
+            wash: "from-sky-500/18 via-sky-500/5 to-transparent dark:from-sky-500/25",
+            orb: "bg-sky-500/25 dark:bg-sky-500/30",
+            arrowHover: "group-hover:text-sky-600 dark:group-hover:text-sky-400",
+          },
+          {
+            href: "/integrations",
+            label: "Providers & Tools",
+            value: initialized ? `${integrations.length} / ${tools.length}` : "—",
+            icon: Wrench,
+            iconClass:
+              "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-400",
+            borderHover: "hover:border-amber-400/80 dark:hover:border-amber-500/70",
+            wash: "from-amber-500/18 via-amber-500/5 to-transparent dark:from-amber-500/25",
+            orb: "bg-amber-500/25 dark:bg-amber-500/30",
+            arrowHover: "group-hover:text-amber-600 dark:group-hover:text-amber-400",
+          },
+        ].map((card) => {
+          const Icon = card.icon;
+          return (
+            <Link
+              key={card.href}
+              href={card.href}
+              className={`canvas-card group relative flex items-center justify-between overflow-hidden rounded-2xl px-4 py-3.5 transition-all duration-300 ${card.borderHover}`}
+            >
+              {/* Top-Right Accent Hue Gradient on Hover */}
+              <span
+                aria-hidden="true"
+                className={`pointer-events-none absolute inset-0 bg-gradient-to-bl ${card.wash} opacity-0 transition-opacity duration-300 group-hover:opacity-100`}
+              />
+              <span
+                aria-hidden="true"
+                className={`pointer-events-none absolute -top-8 -right-8 h-24 w-24 rounded-full ${card.orb} opacity-0 blur-2xl transition-all duration-500 group-hover:scale-125 group-hover:opacity-100`}
+              />
 
-        <Link
-          href="/flows"
-          className="canvas-card flex items-center justify-between rounded-2xl px-4 py-3.5 transition hover:border-zinc-400"
-        >
-          <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700">
-              <GitBranch className="h-4 w-4" />
-            </span>
-            <div>
-              <div className="text-xs text-zinc-500 dark:text-zinc-400">Workflows</div>
-              <div className="font-display text-xl font-semibold tabular-nums text-zinc-900 dark:text-white">
-                {initialized ? flows.length : "—"}
+              <div className="relative z-10 flex items-center gap-3">
+                <span
+                  className={`flex h-9 w-9 items-center justify-center rounded-xl border transition-transform duration-300 group-hover:scale-105 ${card.iconClass}`}
+                >
+                  <Icon className="h-4 w-4" />
+                </span>
+                <div>
+                  <div className="text-xs text-zinc-500 dark:text-zinc-400">{card.label}</div>
+                  <div className="font-display text-xl font-semibold tabular-nums text-zinc-900 dark:text-white">
+                    {card.value}
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
-          <ArrowUpRight className="h-4 w-4 text-zinc-400" />
-        </Link>
-
-        <Link
-          href="/runs"
-          className="canvas-card flex items-center justify-between rounded-2xl px-4 py-3.5 transition hover:border-zinc-400"
-        >
-          <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-sky-200 bg-sky-50 text-sky-700">
-              <Activity className="h-4 w-4" />
-            </span>
-            <div>
-              <div className="text-xs text-zinc-500 dark:text-zinc-400">Executions</div>
-              <div className="font-display text-xl font-semibold tabular-nums text-zinc-900 dark:text-white">
-                {initialized ? metrics.totalRuns : "—"}
-              </div>
-            </div>
-          </div>
-          <ArrowUpRight className="h-4 w-4 text-zinc-400" />
-        </Link>
-
-        <Link
-          href="/integrations"
-          className="canvas-card flex items-center justify-between rounded-2xl px-4 py-3.5 transition hover:border-zinc-400"
-        >
-          <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-200 bg-amber-50 text-amber-700">
-              <Wrench className="h-4 w-4" />
-            </span>
-            <div>
-              <div className="text-xs text-zinc-500 dark:text-zinc-400">Providers &amp; Tools</div>
-              <div className="font-display text-xl font-semibold tabular-nums text-zinc-900 dark:text-white">
-                {initialized ? `${integrations.length} / ${tools.length}` : "—"}
-              </div>
-            </div>
-          </div>
-          <ArrowUpRight className="h-4 w-4 text-zinc-400" />
-        </Link>
+              <ArrowUpRight
+                className={`relative z-10 h-4 w-4 text-zinc-400 transition-all duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 ${card.arrowHover}`}
+              />
+            </Link>
+          );
+        })}
       </div>
 
       {/* Main Workspace Grid: Your Workflows & Your Agents */}
