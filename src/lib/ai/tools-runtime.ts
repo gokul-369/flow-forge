@@ -150,24 +150,39 @@ export async function executeTool(
         signal: AbortSignal.timeout(10000),
       });
 
-      // If GitHub PR Review rejects inline line numbers with 422, fall back to summary review without inline comments
+      // Handle GitHub PR Review 422 gracefully:
+      // 1) Cannot APPROVE or REQUEST_CHANGES on your own PR -> retry as COMMENT (keeping inline comments!)
+      // 2) Invalid inline line/path -> retry without inline comments
       if (
         res.status === 422 &&
         method === "POST" &&
         resolvedUrl.includes("/pulls/") &&
-        resolvedUrl.endsWith("/reviews") &&
-        Array.isArray(bodyPayload.comments)
+        resolvedUrl.endsWith("/reviews")
       ) {
-        const fallbackBody = {
-          event: bodyPayload.event ?? "COMMENT",
-          body: bodyPayload.body,
-        };
-        res = await fetch(resolvedUrl, {
-          method,
-          headers: fetchHeaders,
-          body: JSON.stringify(fallbackBody),
-          signal: AbortSignal.timeout(10000),
-        });
+        const errText = await res.text();
+        if (
+          errText.toLowerCase().includes("own pull request") &&
+          bodyPayload.event !== "COMMENT"
+        ) {
+          bodyPayload = { ...bodyPayload, event: "COMMENT" };
+          res = await fetch(resolvedUrl, {
+            method,
+            headers: fetchHeaders,
+            body: JSON.stringify(bodyPayload),
+            signal: AbortSignal.timeout(10000),
+          });
+        }
+        if (res.status === 422 && Array.isArray(bodyPayload.comments)) {
+          res = await fetch(resolvedUrl, {
+            method,
+            headers: fetchHeaders,
+            body: JSON.stringify({
+              event: bodyPayload.event ?? "COMMENT",
+              body: bodyPayload.body,
+            }),
+            signal: AbortSignal.timeout(10000),
+          });
+        }
       }
       const text = await res.text();
       let parsed: unknown = text;
