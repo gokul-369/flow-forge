@@ -125,7 +125,7 @@ function PayloadCard({
         </button>
       </div>
       <div
-        className={`canvas-subcard ${maxHeight} overflow-y-auto rounded-2xl p-4 ${
+        className={`canvas-subcard ${maxHeight} min-h-0 overflow-y-auto rounded-2xl p-4 ${
           error ? "border-red-300 dark:border-red-500/40" : ""
         }`}
       >
@@ -328,7 +328,7 @@ function RunsContent() {
   }
 
   return (
-    <SpringFadeIn className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-6 py-7">
+    <SpringFadeIn className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-6 py-6 lg:h-screen lg:overflow-hidden">
       {/* Header Toolbar */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
@@ -431,7 +431,7 @@ function RunsContent() {
             opacity: style.opacity,
             transform: style.x.to((x) => `translateX(${x}px)`),
           }}
-          className="flex flex-1 flex-col gap-5 lg:flex-row"
+          className="flex min-h-0 flex-1 flex-col gap-5 lg:flex-row"
         >
           {currentTab === "workflows" ? (
             wfList.length === 0 ? (
@@ -447,13 +447,13 @@ function RunsContent() {
             ) : (
               <>
                 {/* Left Pane: Run History List */}
-                <aside className="canvas-card flex w-full shrink-0 flex-col rounded-2xl p-4 lg:sticky lg:top-6 lg:w-[340px] lg:self-start">
+                <aside className="canvas-card flex min-h-0 w-full shrink-0 flex-col rounded-2xl p-4 lg:h-full lg:w-[340px]">
                   <div className="mb-3 flex items-center justify-between px-1">
                     <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                       Run History ({wfTotal ?? wfList.length})
                     </span>
                   </div>
-                  <div className="max-h-[calc(100vh-180px)] overflow-y-auto pr-0.5">
+                  <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">
                     <InfiniteScrollList
                       items={wfList}
                       keyExtractor={(run) => run.id}
@@ -543,7 +543,7 @@ function RunsContent() {
 
                 {/* Right Pane: Visual Flow Execution Detail */}
                 {activeWorkflowRun && (
-                  <section className="canvas-card flex min-w-0 flex-1 flex-col gap-5 rounded-2xl p-6">
+                  <section className="canvas-card flex min-h-0 min-w-0 flex-1 flex-col gap-4 rounded-2xl p-6 lg:h-full">
                     {/* Summary Header */}
                     <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#EFECE6] pb-4 dark:border-[#2C2C38]">
                       <div>
@@ -697,19 +697,20 @@ function RunsContent() {
 
                     {/* Trigger Input Payload (Formatted JSON / Text) */}
                     <PayloadCard
+                      className="shrink-0"
                       title={
                         <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                           Trigger Input
                         </span>
                       }
                       value={activeWorkflowRun.input}
-                      maxHeight="max-h-[180px]"
+                      maxHeight="max-h-[140px]"
                     />
 
                     {/* Selected Step Output Inspector */}
                     {activeNodeStep && (
                       <PayloadCard
-                        className="flex-1"
+                        className="min-h-0 flex-1"
                         title={
                           <div className="flex items-center gap-2">
                             <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
@@ -722,7 +723,7 @@ function RunsContent() {
                         }
                         value={activeNodeStep.output}
                         error={activeNodeStep.error}
-                        maxHeight="flex-1 min-h-[240px]"
+                        maxHeight="flex-1"
                       />
                     )}
                   </section>
@@ -742,11 +743,11 @@ function RunsContent() {
           ) : (
             <>
               {/* Left Pane: Sandbox Runs List */}
-              <aside className="canvas-card flex w-full shrink-0 flex-col rounded-2xl p-4 lg:sticky lg:top-6 lg:w-[340px] lg:self-start">
+              <aside className="canvas-card flex min-h-0 w-full shrink-0 flex-col rounded-2xl p-4 lg:h-full lg:w-[340px]">
                 <div className="mb-3 px-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                   Sandbox History ({sbTotal ?? sbList.length})
                 </div>
-                <div className="max-h-[calc(100vh-180px)] overflow-y-auto pr-0.5">
+                <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">
                   <InfiniteScrollList
                     items={sbList}
                     keyExtractor={(run) => run.id}
@@ -812,7 +813,7 @@ function RunsContent() {
 
               {/* Right Pane: Sandbox Detail */}
               {activeSandboxRun && (
-                <section className="canvas-card flex min-w-0 flex-1 flex-col gap-5 rounded-2xl p-6">
+                <section className="canvas-card flex min-h-0 min-w-0 flex-1 flex-col gap-4 rounded-2xl p-6 lg:h-full">
                   <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#EFECE6] pb-4 dark:border-[#2C2C38]">
                     <div>
                       <h2 className="font-display text-lg font-semibold text-zinc-900 dark:text-white">
@@ -826,24 +827,25 @@ function RunsContent() {
                   </div>
 
                   <PayloadCard
+                    className="shrink-0"
                     title={
                       <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                         Prompt Input
                       </span>
                     }
                     value={activeSandboxRun.input}
-                    maxHeight="max-h-[200px]"
+                    maxHeight="max-h-[160px]"
                   />
 
                   <PayloadCard
-                    className="flex-1"
+                    className="min-h-0 flex-1"
                     title={
                       <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                         Agent Output
                       </span>
                     }
                     value={activeSandboxRun.output || "No output"}
-                    maxHeight="flex-1 min-h-[240px]"
+                    maxHeight="flex-1"
                   />
                 </section>
               )}
