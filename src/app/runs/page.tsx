@@ -128,6 +128,101 @@ function FormattedJsonBlock({ jsonText }: { jsonText: string }) {
   );
 }
 
+function renderInlineMarkdown(text: string): React.ReactNode[] {
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return (
+        <strong key={idx} className="font-semibold text-zinc-900 dark:text-white">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
+      return (
+        <code
+          key={idx}
+          className="rounded bg-zinc-200/70 px-1.5 py-0.5 font-mono text-[11px] text-indigo-700 dark:bg-white/10 dark:text-indigo-300"
+        >
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return <span key={idx}>{part}</span>;
+  });
+}
+
+function FormattedMarkdownBlock({ text }: { text: string }) {
+  const segments = text.split(/(```[\s\S]*?```)/g);
+  return (
+    <div className="space-y-3 text-xs leading-relaxed text-zinc-800 dark:text-zinc-200">
+      {segments.map((seg, idx) => {
+        if (seg.startsWith("```") && seg.endsWith("```")) {
+          const inner = seg.slice(3, -3);
+          const firstNewline = inner.indexOf("\n");
+          const lang = firstNewline >= 0 ? inner.slice(0, firstNewline).trim() : "";
+          const code = firstNewline >= 0 ? inner.slice(firstNewline + 1) : inner;
+          return (
+            <div
+              key={idx}
+              className="overflow-hidden rounded-xl border border-[#E4E2DA] bg-white dark:border-[#2C2C38] dark:bg-[#111218]"
+            >
+              {lang && (
+                <div className="border-b border-[#EFECE6] px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-400 dark:border-[#2C2C38]">
+                  {lang}
+                </div>
+              )}
+              <pre className="overflow-x-auto p-3 font-mono text-[11px] leading-relaxed text-zinc-800 dark:text-zinc-200">
+                {code.trimEnd()}
+              </pre>
+            </div>
+          );
+        }
+
+        const lines = seg.split("\n");
+        return (
+          <div key={idx} className="space-y-1.5">
+            {lines.map((line, lIdx) => {
+              const trimmed = line.trim();
+              if (!trimmed) return <div key={lIdx} className="h-1" />;
+              if (trimmed.startsWith("### ")) {
+                return (
+                  <h4
+                    key={lIdx}
+                    className="pt-2 font-display text-sm font-semibold text-zinc-900 dark:text-white"
+                  >
+                    {renderInlineMarkdown(trimmed.slice(4))}
+                  </h4>
+                );
+              }
+              if (trimmed.startsWith("## ") || trimmed.startsWith("# ")) {
+                const content = trimmed.replace(/^#+\s+/, "");
+                return (
+                  <h3
+                    key={lIdx}
+                    className="pt-2 font-display text-base font-semibold text-zinc-900 dark:text-white"
+                  >
+                    {renderInlineMarkdown(content)}
+                  </h3>
+                );
+              }
+              if (trimmed.startsWith("* ") || trimmed.startsWith("- ")) {
+                return (
+                  <div key={lIdx} className="flex items-start gap-2 pl-2">
+                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-500" />
+                    <span className="flex-1">{renderInlineMarkdown(trimmed.slice(2))}</span>
+                  </div>
+                );
+              }
+              return <p key={lIdx}>{renderInlineMarkdown(line)}</p>;
+            })}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function PayloadCard({
   title,
   badge,
@@ -190,9 +285,7 @@ function PayloadCard({
         ) : isJson ? (
           <FormattedJsonBlock jsonText={formatted} />
         ) : (
-          <pre className="whitespace-pre-wrap font-mono text-xs leading-relaxed text-zinc-800 dark:text-zinc-200">
-            {formatted}
-          </pre>
+          <FormattedMarkdownBlock text={formatted} />
         )}
       </div>
     </div>
