@@ -1,22 +1,70 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { animated, useTransition } from "@react-spring/web";
 import {
   Activity,
+  ArrowRight,
   Bot,
+  Check,
   CheckCircle2,
   Clock,
+  Copy,
   GitBranch,
+  GitFork,
+  PlayCircle,
   RefreshCw,
+  TerminalSquare,
+  Wrench,
   X,
   XCircle,
 } from "lucide-react";
 import { useAppSelector } from "@/store";
 import { CustomSelect } from "@/components/ui/CustomSelect";
-import { SpringDrawer, SpringFadeIn, SpringTabs } from "@/components/ui/SpringMotion";
+import { SpringFadeIn, SpringTabs } from "@/components/ui/SpringMotion";
 import type { StudioAgentSandboxLog, StudioWorkflowRun } from "@/store/studioSlice";
+
+const NODE_VISUAL_META: Record<
+  string,
+  { label: string; icon: typeof Bot; color: string; dot: string }
+> = {
+  trigger: {
+    label: "Trigger",
+    icon: PlayCircle,
+    color:
+      "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-400",
+    dot: "bg-emerald-500",
+  },
+  agent: {
+    label: "Agent",
+    icon: Bot,
+    color:
+      "border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-400",
+    dot: "bg-indigo-600",
+  },
+  condition: {
+    label: "Condition",
+    icon: GitFork,
+    color:
+      "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-400",
+    dot: "bg-amber-500",
+  },
+  tool: {
+    label: "Tool",
+    icon: Wrench,
+    color:
+      "border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/15 dark:text-sky-400",
+    dot: "bg-sky-500",
+  },
+  output: {
+    label: "Output",
+    icon: TerminalSquare,
+    color:
+      "border-purple-200 bg-purple-50 text-purple-700 dark:border-purple-500/30 dark:bg-purple-500/15 dark:text-purple-400",
+    dot: "bg-purple-500",
+  },
+};
 
 function RunsContent() {
   const router = useRouter();
@@ -28,23 +76,54 @@ function RunsContent() {
   const [liveSandboxRuns, setLiveSandboxRuns] = useState<StudioAgentSandboxLog[] | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
-  const [selectedWorkflowRun, setSelectedWorkflowRun] = useState<StudioWorkflowRun | null>(null);
-  const [selectedSandboxRun, setSelectedSandboxRun] = useState<StudioAgentSandboxLog | null>(null);
+  const [selectedWorkflowRunId, setSelectedWorkflowRunId] = useState<string | null>(null);
+  const [selectedNodeStepId, setSelectedNodeStepId] = useState<string | null>(null);
+  const [selectedSandboxRunId, setSelectedSandboxRunId] = useState<string | null>(null);
+  const [copiedOutput, setCopiedOutput] = useState(false);
 
   const allWfList = liveWorkflowRuns ?? workflowRuns;
-  const wfList = filterFlowId
-    ? allWfList.filter((r) => r.workflowId === filterFlowId)
-    : allWfList;
+  const wfList = useMemo(
+    () => (filterFlowId ? allWfList.filter((r) => r.workflowId === filterFlowId) : allWfList),
+    [allWfList, filterFlowId]
+  );
   const sbList = liveSandboxRuns ?? sandboxRuns;
   const filteredFlowName = filterFlowId
     ? flows.find((f) => f.id === filterFlowId)?.name ?? "Selected Flow"
     : null;
 
+  // Auto-select first run when list loads or filter changes
+  useEffect(() => {
+    if (wfList.length > 0 && !wfList.some((r) => r.id === selectedWorkflowRunId)) {
+      setSelectedWorkflowRunId(wfList[0].id);
+      setSelectedNodeStepId(wfList[0].nodeLogs?.[0]?.id ?? null);
+    } else if (wfList.length === 0) {
+      setSelectedWorkflowRunId(null);
+      setSelectedNodeStepId(null);
+    }
+  }, [wfList, selectedWorkflowRunId]);
+
+  useEffect(() => {
+    if (sbList.length > 0 && !sbList.some((r) => r.id === selectedSandboxRunId)) {
+      setSelectedSandboxRunId(sbList[0].id);
+    } else if (sbList.length === 0) {
+      setSelectedSandboxRunId(null);
+    }
+  }, [sbList, selectedSandboxRunId]);
+
+  const activeWorkflowRun = wfList.find((r) => r.id === selectedWorkflowRunId) ?? wfList[0] ?? null;
+  const activeNodeLogs = activeWorkflowRun?.nodeLogs ?? [];
+  const activeNodeStep =
+    activeNodeLogs.find((n) => n.id === selectedNodeStepId) ??
+    activeNodeLogs[activeNodeLogs.length - 1] ??
+    null;
+
+  const activeSandboxRun = sbList.find((r) => r.id === selectedSandboxRunId) ?? sbList[0] ?? null;
+
   const tabTransition = useTransition(tab, {
     exitBeforeEnter: true,
-    from: { opacity: 0, x: tab === "sandbox" ? 28 : -28 },
+    from: { opacity: 0, x: tab === "sandbox" ? 24 : -24 },
     enter: { opacity: 1, x: 0 },
-    leave: { opacity: 0, x: tab === "sandbox" ? -28 : 28 },
+    leave: { opacity: 0, x: tab === "sandbox" ? -24 : 24 },
     config: { mass: 0.7, tension: 320, friction: 26 },
   });
 
@@ -62,17 +141,36 @@ function RunsContent() {
     }
   }
 
+  function formatNodeText(output: unknown, error?: string | null): string {
+    if (error) return error;
+    if (output === null || output === undefined) return "No output";
+    if (typeof output === "string") return output;
+    if (
+      typeof output === "object" &&
+      "text" in (output as Record<string, unknown>) &&
+      typeof (output as Record<string, unknown>).text === "string"
+    ) {
+      return (output as Record<string, string>).text;
+    }
+    return JSON.stringify(output, null, 2);
+  }
+
+  function handleCopy(text: string) {
+    navigator.clipboard.writeText(text);
+    setCopiedOutput(true);
+    setTimeout(() => setCopiedOutput(false), 1500);
+  }
+
   return (
-    <SpringFadeIn className="mx-auto w-full max-w-6xl space-y-6 px-6 py-8">
+    <SpringFadeIn className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-6 py-7">
+      {/* Header Toolbar */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h1 className="font-display text-2xl font-semibold tracking-tight text-zinc-900 dark:text-white">
             Execution Runs &amp; Traces
           </h1>
           <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-zinc-500 dark:text-zinc-400">
-            <span>
-              Inspect node-by-node DAG execution logs, latency, token usage, and outputs.
-            </span>
+            <span>Visualize workflow execution steps, latency, tokens, and outputs.</span>
             {filteredFlowName && (
               <button
                 type="button"
@@ -143,258 +241,372 @@ function RunsContent() {
         </div>
       </div>
 
-      <div className="canvas-card overflow-hidden rounded-2xl p-5">
-        {tabTransition((style, currentTab) => (
-          <animated.div
-            style={{
-              opacity: style.opacity,
-              transform: style.x.to((x) => `translateX(${x}px)`),
-            }}
-          >
-            {currentTab === "workflows" ? (
-          wfList.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-[#E4E2DA] p-10 text-center text-xs text-zinc-400 dark:border-[#2C2C38]">
-              No workflow runs yet. Execute a workflow in Flow Canvas to inspect traces here.
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-[#EFECE6] text-[11px] uppercase tracking-wider text-zinc-400 dark:border-[#2C2C38]">
-                    <th className="pb-3 font-medium">Workflow</th>
-                    <th className="pb-3 font-medium">Status</th>
-                    <th className="pb-3 font-medium">Nodes</th>
-                    <th className="pb-3 font-medium">Duration</th>
-                    <th className="pb-3 font-medium">Tokens</th>
-                    <th className="pb-3 text-right font-medium">Started</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#EFECE6] dark:divide-[#2C2C38]">
-                  {wfList.map((run) => {
-                    const dur =
-                      run.completedAt && run.startedAt
-                        ? new Date(run.completedAt).getTime() - new Date(run.startedAt).getTime()
-                        : (run.nodeLogs ?? []).reduce((a, n) => a + (n.durationMs ?? 0), 0);
-                    const tokens = (run.nodeLogs ?? []).reduce(
-                      (a, n) => a + (n.tokensUsed ?? 0),
-                      0
-                    );
-                    return (
-                      <tr
-                        key={run.id}
-                        onClick={() => setSelectedWorkflowRun(run)}
-                        className="cursor-pointer transition hover:bg-zinc-50 dark:hover:bg-[#1E1E26]"
-                      >
-                        <td className="py-3.5 font-semibold text-zinc-900 dark:text-white">
-                          {run.workflow?.name ?? "Workflow"}
-                        </td>
-                        <td className="py-3.5">
+      {/* Master-Detail Split Layout */}
+      {tabTransition((style, currentTab) => (
+        <animated.div
+          style={{
+            opacity: style.opacity,
+            transform: style.x.to((x) => `translateX(${x}px)`),
+          }}
+          className="flex flex-1 flex-col gap-5 lg:flex-row"
+        >
+          {currentTab === "workflows" ? (
+            wfList.length === 0 ? (
+              <div className="canvas-card flex flex-1 flex-col items-center justify-center rounded-2xl p-12 text-center">
+                <Activity className="mb-3 h-8 w-8 text-zinc-400" />
+                <p className="text-sm font-medium text-zinc-700 dark:text-zinc-200">
+                  No workflow runs yet
+                </p>
+                <p className="mt-1 text-xs text-zinc-400">
+                  Execute a workflow in Flow Canvas or invoke its REST API to inspect visual traces here.
+                </p>
+              </div>
+            ) : (
+              <>
+                {/* Left Pane: Run History List */}
+                <aside className="canvas-card flex w-full shrink-0 flex-col rounded-2xl p-4 lg:w-[340px]">
+                  <div className="mb-3 flex items-center justify-between px-1">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                      Run History ({wfList.length})
+                    </span>
+                  </div>
+                  <div className="max-h-[calc(100vh-230px)] space-y-2 overflow-y-auto pr-0.5">
+                    {wfList.map((run) => {
+                      const active = activeWorkflowRun?.id === run.id;
+                      const dur =
+                        run.completedAt && run.startedAt
+                          ? new Date(run.completedAt).getTime() - new Date(run.startedAt).getTime()
+                          : (run.nodeLogs ?? []).reduce((a, n) => a + (n.durationMs ?? 0), 0);
+                      const tokens = (run.nodeLogs ?? []).reduce(
+                        (a, n) => a + (n.tokensUsed ?? 0),
+                        0
+                      );
+                      return (
+                        <button
+                          type="button"
+                          key={run.id}
+                          onClick={() => {
+                            setSelectedWorkflowRunId(run.id);
+                            setSelectedNodeStepId(run.nodeLogs?.[0]?.id ?? null);
+                          }}
+                          className={`w-full rounded-xl border p-3.5 text-left transition-all ${
+                            active
+                              ? "border-indigo-600 bg-indigo-50/60 ring-2 ring-indigo-600/15 dark:border-indigo-500 dark:bg-indigo-500/15"
+                              : "border-[#E4E2DA] bg-white hover:border-indigo-300 dark:border-[#2C2C38] dark:bg-[#14141A] dark:hover:border-indigo-500/50"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="truncate text-sm font-semibold text-zinc-900 dark:text-white">
+                              {run.workflow?.name ?? "Workflow"}
+                            </span>
+                            <span
+                              className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                run.status === "COMPLETED"
+                                  ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400"
+                                  : "bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-400"
+                              }`}
+                            >
+                              {run.status === "COMPLETED" ? (
+                                <CheckCircle2 className="h-3 w-3" />
+                              ) : (
+                                <XCircle className="h-3 w-3" />
+                              )}
+                              {run.status}
+                            </span>
+                          </div>
+                          <div className="mt-2 flex items-center justify-between text-[11px] text-zinc-500 dark:text-zinc-400">
+                            <span className="font-mono">
+                              {run.nodeLogs?.length ?? 0} steps · {dur}ms · {tokens} tok
+                            </span>
+                          </div>
+                          <div className="mt-1.5 flex items-center gap-1 text-[10px] text-zinc-400">
+                            <Clock className="h-3 w-3" />
+                            {new Date(run.startedAt).toLocaleString()}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </aside>
+
+                {/* Right Pane: Visual Flow Execution Detail */}
+                {activeWorkflowRun && (
+                  <section className="canvas-card flex min-w-0 flex-1 flex-col gap-5 rounded-2xl p-6">
+                    {/* Summary Header */}
+                    <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#EFECE6] pb-4 dark:border-[#2C2C38]">
+                      <div>
+                        <div className="flex items-center gap-2.5">
+                          <h2 className="font-display text-lg font-semibold text-zinc-900 dark:text-white">
+                            {activeWorkflowRun.workflow?.name ?? "Workflow Run"}
+                          </h2>
                           <span
-                            className={`inline-flex items-center gap-1 text-[11px] font-medium ${
-                              run.status === "COMPLETED" ? "text-emerald-600" : "text-red-600"
+                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                              activeWorkflowRun.status === "COMPLETED"
+                                ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400"
+                                : "bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-400"
                             }`}
                           >
-                            {run.status === "COMPLETED" ? (
+                            {activeWorkflowRun.status === "COMPLETED" ? (
                               <CheckCircle2 className="h-3.5 w-3.5" />
                             ) : (
                               <XCircle className="h-3.5 w-3.5" />
                             )}
-                            {run.status}
+                            {activeWorkflowRun.status}
                           </span>
-                        </td>
-                        <td className="py-3.5 font-mono text-zinc-500 dark:text-zinc-400">
-                          {run.nodeLogs?.length ?? 0} steps
-                        </td>
-                        <td className="py-3.5 font-mono text-zinc-700 dark:text-zinc-300">{dur}ms</td>
-                        <td className="py-3.5 font-mono text-zinc-500">{tokens}</td>
-                        <td className="py-3.5 text-right text-zinc-400">
-                          <span className="inline-flex items-center gap-1">
-                            <Clock className="h-3 w-3" />
-                            {new Date(run.startedAt).toLocaleString()}
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                        </div>
+                        <p className="mt-1 font-mono text-[11px] text-zinc-400">
+                          Run ID: {activeWorkflowRun.id} ·{" "}
+                          {new Date(activeWorkflowRun.startedAt).toLocaleString()}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <div className="canvas-subcard rounded-xl px-3 py-1.5 text-center">
+                          <div className="text-[10px] uppercase tracking-wider text-zinc-400">
+                            Steps
+                          </div>
+                          <div className="font-mono text-xs font-semibold text-zinc-900 dark:text-white">
+                            {activeNodeLogs.length}
+                          </div>
+                        </div>
+                        <div className="canvas-subcard rounded-xl px-3 py-1.5 text-center">
+                          <div className="text-[10px] uppercase tracking-wider text-zinc-400">
+                            Duration
+                          </div>
+                          <div className="font-mono text-xs font-semibold text-zinc-900 dark:text-white">
+                            {activeWorkflowRun.completedAt && activeWorkflowRun.startedAt
+                              ? new Date(activeWorkflowRun.completedAt).getTime() -
+                                new Date(activeWorkflowRun.startedAt).getTime()
+                              : activeNodeLogs.reduce((a, n) => a + (n.durationMs ?? 0), 0)}
+                            ms
+                          </div>
+                        </div>
+                        <div className="canvas-subcard rounded-xl px-3 py-1.5 text-center">
+                          <div className="text-[10px] uppercase tracking-wider text-zinc-400">
+                            Tokens
+                          </div>
+                          <div className="font-mono text-xs font-semibold text-zinc-900 dark:text-white">
+                            {activeNodeLogs.reduce((a, n) => a + (n.tokensUsed ?? 0), 0)}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Visual Flow Pipeline */}
+                    <div>
+                      <div className="mb-2.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                        Execution Flow (Click a node to inspect)
+                      </div>
+                      <div className="canvas-surface overflow-x-auto rounded-2xl p-4">
+                        <div className="flex min-w-max items-center gap-2">
+                          {activeNodeLogs.map((step, idx) => {
+                            const meta =
+                              NODE_VISUAL_META[step.nodeType] ?? NODE_VISUAL_META.agent;
+                            const Icon = meta.icon;
+                            const isSelected = activeNodeStep?.id === step.id;
+                            const isError = Boolean(step.error) || step.status === "FAILED";
+                            return (
+                              <div key={step.id} className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedNodeStepId(step.id)}
+                                  className={`canvas-card flex w-44 flex-col rounded-xl p-3 text-left transition-all ${
+                                    isSelected
+                                      ? "border-indigo-600 ring-2 ring-indigo-600/20 dark:border-indigo-500"
+                                      : isError
+                                      ? "border-red-400 dark:border-red-500/60"
+                                      : "hover:border-indigo-400"
+                                  }`}
+                                >
+                                  <div className="flex items-center justify-between gap-1.5">
+                                    <span className="flex items-center gap-1.5">
+                                      <span
+                                        className={`flex h-6 w-6 items-center justify-center rounded-lg border ${meta.color}`}
+                                      >
+                                        <Icon className="h-3.5 w-3.5" />
+                                      </span>
+                                      <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                                        {meta.label}
+                                      </span>
+                                    </span>
+                                    {isError ? (
+                                      <XCircle className="h-3.5 w-3.5 text-red-500" />
+                                    ) : step.status === "SKIPPED" ? (
+                                      <span className="text-[9px] text-zinc-400">SKIP</span>
+                                    ) : (
+                                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+                                    )}
+                                  </div>
+                                  <div className="mt-2 truncate font-mono text-xs font-semibold text-zinc-900 dark:text-white">
+                                    {step.nodeId}
+                                  </div>
+                                  <div className="mt-1 flex items-center justify-between font-mono text-[10px] text-zinc-500 dark:text-zinc-400">
+                                    <span>{step.durationMs ?? 0}ms</span>
+                                    {step.tokensUsed ? <span>{step.tokensUsed} tok</span> : null}
+                                  </div>
+                                </button>
+                                {idx < activeNodeLogs.length - 1 && (
+                                  <ArrowRight className="h-4 w-4 shrink-0 text-zinc-400" />
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Selected Step Output Inspector */}
+                    {activeNodeStep && (
+                      <div className="flex flex-1 flex-col">
+                        <div className="mb-2 flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                              Step Output ·
+                            </span>
+                            <code className="rounded-md bg-indigo-50 px-2 py-0.5 font-mono text-xs font-semibold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+                              {activeNodeStep.nodeId}
+                            </code>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleCopy(
+                                formatNodeText(activeNodeStep.output, activeNodeStep.error)
+                              )
+                            }
+                            className="canvas-subcard inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium text-zinc-700 hover:border-indigo-400 dark:text-zinc-200"
+                          >
+                            {copiedOutput ? (
+                              <Check className="h-3 w-3 text-emerald-500" />
+                            ) : (
+                              <Copy className="h-3 w-3" />
+                            )}
+                            {copiedOutput ? "Copied" : "Copy"}
+                          </button>
+                        </div>
+                        <pre
+                          className={`canvas-subcard max-h-[380px] flex-1 overflow-y-auto whitespace-pre-wrap rounded-2xl p-4 font-mono text-xs leading-relaxed ${
+                            activeNodeStep.error
+                              ? "border-red-300 text-red-700 dark:border-red-500/40 dark:text-red-300"
+                              : "text-zinc-800 dark:text-zinc-200"
+                          }`}
+                        >
+                          {formatNodeText(activeNodeStep.output, activeNodeStep.error)}
+                        </pre>
+                      </div>
+                    )}
+                  </section>
+                )}
+              </>
+            )
+          ) : sbList.length === 0 ? (
+            <div className="canvas-card flex flex-1 flex-col items-center justify-center rounded-2xl p-12 text-center">
+              <Bot className="mb-3 h-8 w-8 text-zinc-400" />
+              <p className="text-sm font-medium text-zinc-700 dark:text-zinc-200">
+                No sandbox runs yet
+              </p>
+              <p className="mt-1 text-xs text-zinc-400">
+                Test an agent in Agent Studio to inspect runs here.
+              </p>
             </div>
-          )
-        ) : sbList.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-[#E4E2DA] p-10 text-center text-xs text-zinc-400 dark:border-[#2C2C38]">
-            No sandbox runs yet. Test an agent in Agent Studio to inspect runs here.
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-[#EFECE6] text-[11px] uppercase tracking-wider text-zinc-400 dark:border-[#2C2C38]">
-                  <th className="pb-3 font-medium">Agent</th>
-                  <th className="pb-3 font-medium">Prompt</th>
-                  <th className="pb-3 font-medium">Status</th>
-                  <th className="pb-3 font-medium">Duration</th>
-                  <th className="pb-3 font-medium">Tokens</th>
-                  <th className="pb-3 text-right font-medium">Created</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#EFECE6] dark:divide-[#2C2C38]">
-                {sbList.map((run) => (
-                  <tr
-                    key={run.id}
-                    onClick={() => setSelectedSandboxRun(run)}
-                    className="cursor-pointer transition hover:bg-zinc-50 dark:hover:bg-[#1E1E26]"
-                  >
-                    <td className="py-3.5 font-semibold text-zinc-900 dark:text-white">
-                      {run.agent?.name ?? "Agent"}
-                    </td>
-                    <td className="max-w-xs truncate py-3.5 text-zinc-600 dark:text-zinc-300">{run.input}</td>
-                    <td className="py-3.5">
-                      <span
-                        className={`inline-flex items-center gap-1 text-[11px] font-medium ${
-                          run.status === "COMPLETED" ? "text-emerald-600" : "text-red-600"
+          ) : (
+            <>
+              {/* Left Pane: Sandbox Runs List */}
+              <aside className="canvas-card flex w-full shrink-0 flex-col rounded-2xl p-4 lg:w-[340px]">
+                <div className="mb-3 px-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                  Sandbox History ({sbList.length})
+                </div>
+                <div className="max-h-[calc(100vh-230px)] space-y-2 overflow-y-auto pr-0.5">
+                  {sbList.map((run) => {
+                    const active = activeSandboxRun?.id === run.id;
+                    return (
+                      <button
+                        type="button"
+                        key={run.id}
+                        onClick={() => setSelectedSandboxRunId(run.id)}
+                        className={`w-full rounded-xl border p-3.5 text-left transition-all ${
+                          active
+                            ? "border-indigo-600 bg-indigo-50/60 ring-2 ring-indigo-600/15 dark:border-indigo-500 dark:bg-indigo-500/15"
+                            : "border-[#E4E2DA] bg-white hover:border-indigo-300 dark:border-[#2C2C38] dark:bg-[#14141A] dark:hover:border-indigo-500/50"
                         }`}
                       >
-                        {run.status === "COMPLETED" ? (
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                        ) : (
-                          <XCircle className="h-3.5 w-3.5" />
-                        )}
-                        {run.status}
-                      </span>
-                    </td>
-                    <td className="py-3.5 font-mono text-zinc-700 dark:text-zinc-300">
-                      {run.durationMs ?? 0}ms
-                    </td>
-                    <td className="py-3.5 font-mono text-zinc-500">{run.tokensUsed ?? 0}</td>
-                    <td className="py-3.5 text-right text-zinc-400">
-                      {new Date(run.createdAt).toLocaleString()}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-          </animated.div>
-        ))}
-      </div>
-
-      {/* Workflow Trace Drawer */}
-      <SpringDrawer
-        open={Boolean(selectedWorkflowRun)}
-        onClose={() => setSelectedWorkflowRun(null)}
-        side="right"
-        width="max-w-xl"
-      >
-        {selectedWorkflowRun && (
-          <div className="space-y-5">
-            <div className="flex items-start justify-between border-b border-[#EFECE6] pb-4 dark:border-[#2C2C38]">
-              <div>
-                <div className="flex items-center gap-2">
-                  <Activity className="h-4 w-4 text-zinc-800 dark:text-zinc-200" />
-                  <h3 className="text-base font-semibold text-zinc-900 dark:text-white">
-                    {selectedWorkflowRun.workflow?.name ?? "Workflow Trace"}
-                  </h3>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="truncate text-sm font-semibold text-zinc-900 dark:text-white">
+                            {run.agent?.name ?? "Agent"}
+                          </span>
+                          {run.status === "COMPLETED" ? (
+                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                          ) : (
+                            <XCircle className="h-3.5 w-3.5 shrink-0 text-red-500" />
+                          )}
+                        </div>
+                        <p className="mt-1 line-clamp-1 text-xs text-zinc-500 dark:text-zinc-400">
+                          {run.input}
+                        </p>
+                        <div className="mt-2 flex items-center justify-between font-mono text-[10px] text-zinc-400">
+                          <span>
+                            {run.durationMs ?? 0}ms · {run.tokensUsed ?? 0} tok
+                          </span>
+                          <span>{new Date(run.createdAt).toLocaleDateString()}</span>
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
-                <p className="mt-1 font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
-                  Run ID: {selectedWorkflowRun.id}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedWorkflowRun(null)}
-                className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-[#22222C] dark:hover:text-white"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+              </aside>
 
-            <div className="space-y-3">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                Node Execution Steps ({selectedWorkflowRun.nodeLogs?.length ?? 0})
-              </div>
-              {(selectedWorkflowRun.nodeLogs ?? []).map((n) => (
-                <div
-                  key={n.id}
-                  className="canvas-subcard rounded-xl p-3.5"
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-xs font-semibold text-zinc-900 dark:text-white">
-                        {n.nodeId}
-                      </span>
-                      <span className="canvas-card rounded px-1.5 py-0.5 text-[10px] uppercase text-zinc-500 dark:text-zinc-300">
-                        {n.nodeType}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2 font-mono text-[10px] text-zinc-500 dark:text-zinc-400">
-                      <span>{n.durationMs ?? 0}ms</span>
-                      {n.tokensUsed ? <span>· {n.tokensUsed} tok</span> : null}
-                      <span
-                        className={
-                          n.status === "COMPLETED" ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"
-                        }
-                      >
-                        {n.status}
-                      </span>
+              {/* Right Pane: Sandbox Detail */}
+              {activeSandboxRun && (
+                <section className="canvas-card flex min-w-0 flex-1 flex-col gap-5 rounded-2xl p-6">
+                  <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#EFECE6] pb-4 dark:border-[#2C2C38]">
+                    <div>
+                      <h2 className="font-display text-lg font-semibold text-zinc-900 dark:text-white">
+                        {activeSandboxRun.agent?.name ?? "Sandbox Run"}
+                      </h2>
+                      <p className="mt-1 font-mono text-[11px] text-zinc-400">
+                        {activeSandboxRun.durationMs ?? 0}ms · {activeSandboxRun.tokensUsed ?? 0}{" "}
+                        tokens · {new Date(activeSandboxRun.createdAt).toLocaleString()}
+                      </p>
                     </div>
                   </div>
-                  {(n.output !== null || n.error) && (
-                    <pre className="canvas-card mt-2 max-h-36 overflow-y-auto whitespace-pre-wrap rounded-lg p-2.5 font-mono text-[11px] text-zinc-800 dark:text-zinc-200">
-                      {n.error ||
-                        (typeof n.output === "string"
-                          ? n.output
-                          : JSON.stringify(n.output, null, 2))}
-                    </pre>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-      </SpringDrawer>
 
-      {/* Sandbox Trace Drawer */}
-      <SpringDrawer
-        open={Boolean(selectedSandboxRun)}
-        onClose={() => setSelectedSandboxRun(null)}
-        side="right"
-        width="max-w-lg"
-      >
-        {selectedSandboxRun && (
-          <div className="space-y-4">
-            <div className="flex items-start justify-between border-b border-[#EFECE6] pb-4 dark:border-[#2C2C38]">
-              <div>
-                <h3 className="text-base font-semibold text-zinc-900 dark:text-white">
-                  {selectedSandboxRun.agent?.name ?? "Sandbox Run"}
-                </h3>
-                <p className="mt-1 font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
-                  {selectedSandboxRun.durationMs ?? 0}ms · {selectedSandboxRun.tokensUsed ?? 0} tokens
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedSandboxRun(null)}
-                className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-[#22222C] dark:hover:text-white"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div>
-              <div className="mb-1 text-[11px] font-semibold uppercase text-zinc-500 dark:text-zinc-400">Input</div>
-              <pre className="canvas-subcard whitespace-pre-wrap rounded-xl p-3 font-mono text-xs text-zinc-800 dark:text-zinc-200">
-                {selectedSandboxRun.input}
-              </pre>
-            </div>
-            <div>
-              <div className="mb-1 text-[11px] font-semibold uppercase text-zinc-500 dark:text-zinc-400">Output</div>
-              <pre className="canvas-subcard whitespace-pre-wrap rounded-xl p-3 font-mono text-xs text-zinc-900 dark:text-white">
-                {selectedSandboxRun.output || "No output"}
-              </pre>
-            </div>
-          </div>
-        )}
-      </SpringDrawer>
+                  <div>
+                    <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                      Prompt Input
+                    </div>
+                    <pre className="canvas-subcard whitespace-pre-wrap rounded-2xl p-4 font-mono text-xs text-zinc-800 dark:text-zinc-200">
+                      {activeSandboxRun.input}
+                    </pre>
+                  </div>
+
+                  <div className="flex flex-1 flex-col">
+                    <div className="mb-1.5 flex items-center justify-between">
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                        Agent Output
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(activeSandboxRun.output || "")}
+                        className="canvas-subcard inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium text-zinc-700 hover:border-indigo-400 dark:text-zinc-200"
+                      >
+                        {copiedOutput ? (
+                          <Check className="h-3 w-3 text-emerald-500" />
+                        ) : (
+                          <Copy className="h-3 w-3" />
+                        )}
+                        {copiedOutput ? "Copied" : "Copy"}
+                      </button>
+                    </div>
+                    <pre className="canvas-subcard max-h-[420px] flex-1 overflow-y-auto whitespace-pre-wrap rounded-2xl p-4 font-mono text-xs leading-relaxed text-zinc-900 dark:text-white">
+                      {activeSandboxRun.output || "No output"}
+                    </pre>
+                  </div>
+                </section>
+              )}
+            </>
+          )}
+        </animated.div>
+      ))}
     </SpringFadeIn>
   );
 }
