@@ -342,12 +342,18 @@ function RunsContent() {
                             setSelectedWorkflowRunId(run.id);
                             setSelectedNodeStepId(run.nodeLogs?.[0]?.id ?? null);
                           }}
-                          className={`w-full rounded-xl border p-3.5 text-left transition-all ${
+                          className={`relative w-full rounded-xl border p-3.5 text-left transition-all ${
                             active
-                              ? "border-[#E4E2DA] border-l-[3px] border-l-indigo-600 bg-white shadow-xs dark:border-[#2C2C38] dark:border-l-indigo-400 dark:bg-[#191A22]"
-                              : "border-[#E4E2DA] bg-white hover:border-indigo-300 dark:border-[#2C2C38] dark:bg-[#14141A] dark:hover:border-indigo-500/50"
+                              ? "border-indigo-500/60 bg-white shadow-xs dark:border-indigo-500/60 dark:bg-[#191A22]"
+                              : "border-[#E4E2DA] bg-white hover:border-indigo-400 dark:border-[#2C2C38] dark:bg-[#14141A] dark:hover:border-indigo-500/60"
                           }`}
                         >
+                          {active && (
+                            <span
+                              aria-hidden="true"
+                              className="pointer-events-none absolute left-0 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-r-full bg-indigo-600 dark:bg-indigo-400"
+                            />
+                          )}
                           <div className="flex items-center justify-between gap-2">
                             <span className="truncate text-sm font-semibold text-zinc-900 dark:text-white">
                               {run.workflow?.name ?? "Workflow"}
@@ -588,12 +594,18 @@ function RunsContent() {
                         type="button"
                         key={run.id}
                         onClick={() => setSelectedSandboxRunId(run.id)}
-                        className={`w-full rounded-xl border p-3.5 text-left transition-all ${
+                        className={`relative w-full rounded-xl border p-3.5 text-left transition-all ${
                           active
-                            ? "border-[#E4E2DA] border-l-[3px] border-l-indigo-600 bg-white shadow-xs dark:border-[#2C2C38] dark:border-l-indigo-400 dark:bg-[#191A22]"
-                            : "border-[#E4E2DA] bg-white hover:border-indigo-300 dark:border-[#2C2C38] dark:bg-[#14141A] dark:hover:border-indigo-500/50"
+                            ? "border-indigo-500/60 bg-white shadow-xs dark:border-indigo-500/60 dark:bg-[#191A22]"
+                            : "border-[#E4E2DA] bg-white hover:border-indigo-400 dark:border-[#2C2C38] dark:bg-[#14141A] dark:hover:border-indigo-500/60"
                         }`}
                       >
+                        {active && (
+                          <span
+                            aria-hidden="true"
+                            className="pointer-events-none absolute left-0 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-r-full bg-indigo-600 dark:bg-indigo-400"
+                          />
+                        )}
                         <div className="flex items-center justify-between gap-2">
                           <span className="truncate text-sm font-semibold text-zinc-900 dark:text-white">
                             {run.agent?.name ?? "Agent"}

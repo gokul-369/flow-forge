@@ -398,7 +398,7 @@ export default function IntegrationsPage() {
               integrations.map((item) => (
                 <div
                   key={item.id}
-                  className="canvas-card flex items-center justify-between rounded-2xl p-4 transition hover:border-zinc-400"
+                  className="canvas-card flex items-center justify-between rounded-2xl p-4 transition hover:border-indigo-400 dark:hover:border-indigo-500/60"
                 >
                   <div className="flex items-center gap-3.5">
                     <span className="canvas-subcard flex h-11 w-11 shrink-0 items-center justify-center rounded-xl">
@@ -485,7 +485,7 @@ export default function IntegrationsPage() {
                     className={`flex flex-col items-start gap-2.5 rounded-xl border p-3.5 text-left transition-all ${
                       active
                         ? "border-indigo-600 bg-indigo-50/60 dark:border-indigo-500 dark:bg-indigo-500/10"
-                        : "border-[#E4E2DA] bg-white hover:border-zinc-400 dark:border-[#2C2C38] dark:bg-[#14141A]"
+                        : "border-[#E4E2DA] bg-white hover:border-indigo-400 dark:border-[#2C2C38] dark:bg-[#14141A] dark:hover:border-indigo-500/60"
                     }`}
                   >
                     <span className="canvas-subcard flex h-9 w-9 items-center justify-center rounded-lg">
@@ -788,7 +788,7 @@ export default function IntegrationsPage() {
                     className={`flex items-center gap-2.5 rounded-xl border p-3 text-left transition-all ${
                       active
                         ? "border-indigo-600 bg-indigo-50/60 dark:border-indigo-500 dark:bg-indigo-500/10"
-                        : "border-[#E4E2DA] bg-white hover:border-zinc-400 dark:border-[#2C2C38] dark:bg-[#14141A]"
+                        : "border-[#E4E2DA] bg-white hover:border-indigo-400 dark:border-[#2C2C38] dark:bg-[#14141A] dark:hover:border-indigo-500/60"
                     }`}
                   >
                     <span className="canvas-subcard flex h-8 w-8 shrink-0 items-center justify-center rounded-lg p-1.5">

@@ -63,7 +63,7 @@ export function CustomSelect({
           className={`flex w-full items-center justify-between gap-2 rounded-xl border bg-white px-3.5 py-2 text-left text-sm transition-all dark:bg-[#14141A] ${
             open
               ? "border-indigo-600 ring-2 ring-indigo-600/15 dark:border-indigo-500"
-              : "border-[#E4E2DA] hover:border-zinc-400 dark:border-[#2C2C38] dark:hover:border-zinc-600"
+              : "border-[#E4E2DA] hover:border-indigo-400 dark:border-[#2C2C38] dark:hover:border-indigo-500/60"
           }`}
         >
           <span

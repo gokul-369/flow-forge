@@ -425,12 +425,18 @@ export function AgentStudio() {
                     e.preventDefault();
                     setMenuState({ x: e.clientX, y: e.clientY, agent: a });
                   }}
-                  className={`group relative rounded-xl border p-3 transition ${
+                  className={`group relative rounded-xl border p-3 transition-all duration-200 ${
                     isSelected
-                      ? "border-[#E4E2DA] border-l-[3px] border-l-indigo-600 bg-white shadow-xs dark:border-[#2C2C38] dark:border-l-indigo-400 dark:bg-[#191A22]"
-                      : "border-[#EFECE6] bg-white hover:border-zinc-300 dark:border-[#2C2C38] dark:bg-[#14141A] dark:hover:border-zinc-600"
+                      ? "border-indigo-500/60 bg-white shadow-xs dark:border-indigo-500/60 dark:bg-[#191A22]"
+                      : "border-[#EFECE6] bg-white hover:border-indigo-400 dark:border-[#2C2C38] dark:bg-[#14141A] dark:hover:border-indigo-500/60"
                   } ${isDeleting ? "opacity-50" : ""}`}
                 >
+                  {isSelected && (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-0 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-r-full bg-indigo-600 dark:bg-indigo-400"
+                    />
+                  )}
                   <div className="flex items-start gap-2.5">
                     <button
                       type="button"
@@ -444,12 +450,12 @@ export function AgentStudio() {
                         <div className="truncate text-sm font-semibold text-zinc-900 dark:text-white">
                           {a.name}
                         </div>
-                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                          <span className="inline-flex max-w-[148px] items-center gap-1 rounded-md border border-[#E4E2DA] bg-white px-1.5 py-0.5 font-mono text-[10px] text-zinc-600 dark:border-[#2C2C38] dark:bg-[#191920] dark:text-zinc-300">
+                        <div className="mt-1.5 flex flex-nowrap items-center gap-1.5">
+                          <span className="inline-flex min-w-0 flex-1 items-center gap-1 rounded-md border border-[#E4E2DA] bg-white px-1.5 py-0.5 font-mono text-[10px] text-zinc-600 dark:border-[#2C2C38] dark:bg-[#191920] dark:text-zinc-300">
                             <Cpu className="h-2.5 w-2.5 shrink-0 text-indigo-600 dark:text-indigo-400" />
-                            <span className="truncate whitespace-nowrap">{a.model}</span>
+                            <span className="truncate">{a.model}</span>
                           </span>
-                          <span className="inline-flex items-center gap-1 rounded-md border border-[#E4E2DA] bg-white px-1.5 py-0.5 text-[10px] text-zinc-500 dark:border-[#2C2C38] dark:bg-[#191920] dark:text-zinc-400">
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#E4E2DA] bg-white px-1.5 py-0.5 text-[10px] text-zinc-500 dark:border-[#2C2C38] dark:bg-[#191920] dark:text-zinc-400">
                             <Wrench className="h-2.5 w-2.5 text-sky-600 dark:text-sky-400" />
                             {a.tools.length}
                           </span>
