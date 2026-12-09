@@ -23,6 +23,10 @@ export const metadata: Metadata = {
   title: "FlowForge — AI Agent Crafter & Visual Workflow Studio",
   description:
     "Artist canvas for AI: craft tool-augmented agents and orchestrate multi-agent DAG workflows.",
+  icons: {
+    icon: "/flowforge-icon.png",
+    apple: "/flowforge-icon.png",
+  },
 };
 
 export default function RootLayout({
