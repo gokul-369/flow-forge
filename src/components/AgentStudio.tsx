@@ -445,9 +445,9 @@ export function AgentStudio() {
                           {a.name}
                         </div>
                         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                          <span className="inline-flex items-center gap-1 rounded-md border border-[#E4E2DA] bg-white px-1.5 py-0.5 font-mono text-[10px] text-zinc-600 dark:border-[#2C2C38] dark:bg-[#191920] dark:text-zinc-300">
-                            <Cpu className="h-2.5 w-2.5 text-indigo-600 dark:text-indigo-400" />
-                            {a.model}
+                          <span className="inline-flex max-w-[148px] items-center gap-1 rounded-md border border-[#E4E2DA] bg-white px-1.5 py-0.5 font-mono text-[10px] text-zinc-600 dark:border-[#2C2C38] dark:bg-[#191920] dark:text-zinc-300">
+                            <Cpu className="h-2.5 w-2.5 shrink-0 text-indigo-600 dark:text-indigo-400" />
+                            <span className="truncate whitespace-nowrap">{a.model}</span>
                           </span>
                           <span className="inline-flex items-center gap-1 rounded-md border border-[#E4E2DA] bg-white px-1.5 py-0.5 text-[10px] text-zinc-500 dark:border-[#2C2C38] dark:bg-[#191920] dark:text-zinc-400">
                             <Wrench className="h-2.5 w-2.5 text-sky-600 dark:text-sky-400" />
