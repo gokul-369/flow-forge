@@ -43,7 +43,7 @@ const PROVIDER_TILES = [
     name: "Google Gemini",
     provider: "gemini",
     baseUrl: "https://generativelanguage.googleapis.com/v1beta",
-    defaultModel: "gemini-2.5-flash",
+    defaultModel: "gemini-3.5-flash-lite",
   },
   {
     label: "OpenAI",
@@ -97,7 +97,7 @@ export default function IntegrationsPage() {
   const [provider, setProvider] = useState("gemini");
   const [baseUrl, setBaseUrl] = useState("https://generativelanguage.googleapis.com/v1beta");
   const [apiKey, setApiKey] = useState("");
-  const [defaultModel, setDefaultModel] = useState("gemini-2.5-flash");
+  const [defaultModel, setDefaultModel] = useState("gemini-3.5-flash-lite");
   const [isDefault, setIsDefault] = useState(true);
 
   const [liveModels, setLiveModels] = useState<SelectOption[] | null>(null);

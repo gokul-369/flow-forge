@@ -102,7 +102,7 @@ async function runGeminiAgent(
   baseUrl: string
 ): Promise<RunAgentResult> {
   const start = Date.now();
-  const model = opts.model || opts.integration?.defaultModel || "gemini-2.5-flash";
+  const model = opts.model || opts.integration?.defaultModel || "gemini-3.5-flash-lite";
   const cleanBase = (baseUrl || "https://generativelanguage.googleapis.com/v1beta").replace(/\/$/, "");
   const toolsByName = new Map((opts.tools ?? []).map((t) => [t.name, t]));
 

@@ -14,7 +14,7 @@ export async function POST(req: Request) {
     orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
   });
 
-  const model = defaultInt?.defaultModel || "gemini-2.5-flash";
+  const model = defaultInt?.defaultModel || "gemini-3.5-flash-lite";
   const integrationId = defaultInt?.id ?? null;
 
   if (templateId === "triage-router") {

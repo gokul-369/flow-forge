@@ -9,7 +9,7 @@ const createIntegrationSchema = z.object({
   provider: z.enum(["openai-compatible", "gemini", "anthropic", "mock"]).default("gemini"),
   baseUrl: z.string().min(1),
   apiKey: z.string().default(""),
-  defaultModel: z.string().min(1).default("gemini-2.5-flash"),
+  defaultModel: z.string().min(1).default("gemini-3.5-flash-lite"),
   isDefault: z.boolean().default(false),
 });
 

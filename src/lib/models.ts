@@ -2,7 +2,7 @@ import type { SelectOption } from "@/components/ui/CustomSelect";
 
 export const MODEL_OPTIONS_BY_PROVIDER: Record<string, SelectOption[]> = {
   gemini: [
-    { value: "gemini-2.5-flash", label: "gemini-2.5-flash", sublabel: "Fast, multimodal, recommended" },
+    { value: "gemini-3.5-flash-lite", label: "gemini-3.5-flash-lite", sublabel: "Fast, multimodal, recommended" },
     { value: "gemini-2.5-pro", label: "gemini-2.5-pro", sublabel: "Complex reasoning & coding" },
     { value: "gemini-2.0-flash", label: "gemini-2.0-flash", sublabel: "Low latency workhorse" },
     { value: "gemini-2.0-flash-lite", label: "gemini-2.0-flash-lite", sublabel: "Ultra-fast & lightweight" },

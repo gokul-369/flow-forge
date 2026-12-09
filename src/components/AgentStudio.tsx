@@ -69,7 +69,7 @@ export function AgentStudio() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [integrationId, setIntegrationId] = useState<string>("");
-  const [model, setModel] = useState("gemini-2.5-flash");
+  const [model, setModel] = useState("gemini-3.5-flash-lite");
   const [systemPrompt, setSystemPrompt] = useState("");
   const [temperature, setTemperature] = useState(0.7);
   const [maxTokens, setMaxTokens] = useState(2048);
@@ -216,7 +216,7 @@ export function AgentStudio() {
                 name: "New Custom Agent",
                 description: "Describe what this agent specializes in",
                 integrationId: defIntegration?.id ?? null,
-                model: defIntegration?.defaultModel ?? "gemini-2.5-flash",
+                model: defIntegration?.defaultModel ?? "gemini-3.5-flash-lite",
                 systemPrompt: "You are a helpful, precise AI assistant.",
                 temperature: 0.7,
                 maxTokens: 2048,
