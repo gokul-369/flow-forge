@@ -64,7 +64,7 @@ export function AgentStudio() {
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const [sandboxOpen, setSandboxOpen] = useState(true);
+  const [sandboxOpen, setSandboxOpen] = useState(false);
 
   // Form state
   const [name, setName] = useState("");

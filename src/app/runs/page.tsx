@@ -13,6 +13,7 @@ import {
   Copy,
   GitBranch,
   GitFork,
+  Loader2,
   PlayCircle,
   RefreshCw,
   TerminalSquare,
@@ -139,12 +140,33 @@ function RunsContent() {
   const [liveWorkflowRuns, setLiveWorkflowRuns] = useState<StudioWorkflowRun[] | null>(null);
   const [liveSandboxRuns, setLiveSandboxRuns] = useState<StudioAgentSandboxLog[] | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [liveWatch, setLiveWatch] = useState(true);
 
   const [selectedWorkflowRunId, setSelectedWorkflowRunId] = useState<string | null>(null);
   const [selectedNodeStepId, setSelectedNodeStepId] = useState<string | null>(null);
   const [selectedSandboxRunId, setSelectedSandboxRunId] = useState<string | null>(null);
 
   const allWfList = liveWorkflowRuns ?? workflowRuns;
+  const hasRunning = allWfList.some((r) => r.status === "RUNNING");
+
+  // Real-time auto-polling for in-progress runs (every 1.5s while RUNNING, 4s while Live Watch is on)
+  useEffect(() => {
+    if (!liveWatch && !hasRunning) return;
+    const intervalMs = hasRunning ? 1500 : 4000;
+    const timer = setInterval(async () => {
+      try {
+        const res = await fetch("/api/runs", { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          setLiveWorkflowRuns(data.workflowRuns ?? []);
+          setLiveSandboxRuns(data.sandboxRuns ?? []);
+        }
+      } catch {
+        // ignore transient poll error
+      }
+    }, intervalMs);
+    return () => clearInterval(timer);
+  }, [liveWatch, hasRunning]);
   const wfList = useMemo(
     () => (filterFlowId ? allWfList.filter((r) => r.workflowId === filterFlowId) : allWfList),
     [allWfList, filterFlowId]
@@ -284,6 +306,23 @@ function RunsContent() {
           )}
           <button
             type="button"
+            onClick={() => setLiveWatch((v) => !v)}
+            title="Auto-refresh incoming and in-progress runs in real time"
+            className={`canvas-card inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium transition ${
+              liveWatch || hasRunning
+                ? "border-emerald-300 text-emerald-700 dark:border-emerald-500/40 dark:text-emerald-400"
+                : "text-zinc-500 hover:border-indigo-400 dark:text-zinc-400"
+            }`}
+          >
+            <span
+              className={`h-2 w-2 rounded-full ${
+                liveWatch || hasRunning ? "animate-pulse bg-emerald-500" : "bg-zinc-400"
+              }`}
+            />
+            {hasRunning ? "Live (Running)" : liveWatch ? "Live" : "Paused"}
+          </button>
+          <button
+            type="button"
             onClick={handleRefresh}
             disabled={refreshing}
             className="canvas-card inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium text-zinc-700 hover:border-indigo-400 disabled:opacity-50 dark:text-zinc-200"
@@ -362,11 +401,15 @@ function RunsContent() {
                               className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                                 run.status === "COMPLETED"
                                   ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400"
+                                  : run.status === "RUNNING"
+                                  ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300"
                                   : "bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-400"
                               }`}
                             >
                               {run.status === "COMPLETED" ? (
                                 <CheckCircle2 className="h-3 w-3" />
+                              ) : run.status === "RUNNING" ? (
+                                <Loader2 className="h-3 w-3 animate-spin" />
                               ) : (
                                 <XCircle className="h-3 w-3" />
                               )}
@@ -402,11 +445,15 @@ function RunsContent() {
                             className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                               activeWorkflowRun.status === "COMPLETED"
                                 ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400"
+                                : activeWorkflowRun.status === "RUNNING"
+                                ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300"
                                 : "bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-400"
                             }`}
                           >
                             {activeWorkflowRun.status === "COMPLETED" ? (
                               <CheckCircle2 className="h-3.5 w-3.5" />
+                            ) : activeWorkflowRun.status === "RUNNING" ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
                             ) : (
                               <XCircle className="h-3.5 w-3.5" />
                             )}
@@ -512,6 +559,8 @@ function RunsContent() {
                                     </span>
                                     {isError ? (
                                       <XCircle className="h-3.5 w-3.5 text-red-500" />
+                                    ) : step.status === "RUNNING" ? (
+                                      <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-600 dark:text-indigo-400" />
                                     ) : step.status === "SKIPPED" ? (
                                       <span className="text-[9px] text-zinc-400">SKIP</span>
                                     ) : (
