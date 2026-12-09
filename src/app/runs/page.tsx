@@ -66,6 +66,139 @@ const NODE_VISUAL_META: Record<
   },
 };
 
+function parsePayload(raw: unknown): { formatted: string; isJson: boolean } {
+  let val = raw;
+  if (
+    val &&
+    typeof val === "object" &&
+    !Array.isArray(val) &&
+    "text" in (val as Record<string, unknown>) &&
+    Object.keys(val as Record<string, unknown>).length === 1
+  ) {
+    val = (val as Record<string, unknown>).text;
+  }
+
+  if (val === null || val === undefined || val === "") {
+    return { formatted: "No data", isJson: false };
+  }
+
+  if (typeof val === "string") {
+    const trimmed = val.trim();
+    if (
+      (trimmed.startsWith("{") && trimmed.endsWith("}")) ||
+      (trimmed.startsWith("[") && trimmed.endsWith("]"))
+    ) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        return { formatted: JSON.stringify(parsed, null, 2), isJson: true };
+      } catch {
+        return { formatted: val, isJson: false };
+      }
+    }
+    return { formatted: val, isJson: false };
+  }
+
+  return { formatted: JSON.stringify(val, null, 2), isJson: true };
+}
+
+function FormattedJsonBlock({ jsonText }: { jsonText: string }) {
+  const lines = jsonText.split("\n");
+  return (
+    <pre className="font-mono text-xs leading-relaxed">
+      {lines.map((line, i) => {
+        const keyMatch = line.match(/^(\s*)"([^"]+)":(.*)$/);
+        if (keyMatch) {
+          const [, indent, key, rest] = keyMatch;
+          return (
+            <div key={i} className="whitespace-pre-wrap break-words">
+              <span>{indent}</span>
+              <span className="text-indigo-600 dark:text-indigo-400">&quot;{key}&quot;</span>
+              <span className="text-zinc-400">:</span>
+              <span className="text-emerald-700 dark:text-emerald-300">{rest}</span>
+            </div>
+          );
+        }
+        return (
+          <div key={i} className="whitespace-pre-wrap break-words text-zinc-700 dark:text-zinc-300">
+            {line}
+          </div>
+        );
+      })}
+    </pre>
+  );
+}
+
+function PayloadCard({
+  title,
+  badge,
+  value,
+  error,
+  maxHeight = "max-h-[340px]",
+}: {
+  title: React.ReactNode;
+  badge?: string;
+  value: unknown;
+  error?: string | null;
+  maxHeight?: string;
+}) {
+  const [copied, setCopied] = useState(false);
+  const { formatted, isJson } = error
+    ? { formatted: error, isJson: false }
+    : parsePayload(value);
+
+  function copy() {
+    navigator.clipboard.writeText(formatted);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  }
+
+  return (
+    <div className="flex flex-col">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          {title}
+          <span
+            className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${
+              error
+                ? "bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300"
+                : isJson
+                ? "bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300"
+                : "canvas-subcard text-zinc-500 dark:text-zinc-400"
+            }`}
+          >
+            {error ? "Error" : badge ?? (isJson ? "JSON" : "Text")}
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={copy}
+          className="canvas-subcard inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium text-zinc-700 hover:border-indigo-400 dark:text-zinc-200"
+        >
+          {copied ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
+          {copied ? "Copied" : "Copy"}
+        </button>
+      </div>
+      <div
+        className={`canvas-subcard ${maxHeight} overflow-y-auto rounded-2xl p-4 ${
+          error ? "border-red-300 dark:border-red-500/40" : ""
+        }`}
+      >
+        {error ? (
+          <pre className="whitespace-pre-wrap font-mono text-xs leading-relaxed text-red-700 dark:text-red-300">
+            {formatted}
+          </pre>
+        ) : isJson ? (
+          <FormattedJsonBlock jsonText={formatted} />
+        ) : (
+          <pre className="whitespace-pre-wrap font-mono text-xs leading-relaxed text-zinc-800 dark:text-zinc-200">
+            {formatted}
+          </pre>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function RunsContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -79,7 +212,6 @@ function RunsContent() {
   const [selectedWorkflowRunId, setSelectedWorkflowRunId] = useState<string | null>(null);
   const [selectedNodeStepId, setSelectedNodeStepId] = useState<string | null>(null);
   const [selectedSandboxRunId, setSelectedSandboxRunId] = useState<string | null>(null);
-  const [copiedOutput, setCopiedOutput] = useState(false);
 
   const allWfList = liveWorkflowRuns ?? workflowRuns;
   const wfList = useMemo(
@@ -139,26 +271,6 @@ function RunsContent() {
     } finally {
       setRefreshing(false);
     }
-  }
-
-  function formatNodeText(output: unknown, error?: string | null): string {
-    if (error) return error;
-    if (output === null || output === undefined) return "No output";
-    if (typeof output === "string") return output;
-    if (
-      typeof output === "object" &&
-      "text" in (output as Record<string, unknown>) &&
-      typeof (output as Record<string, unknown>).text === "string"
-    ) {
-      return (output as Record<string, string>).text;
-    }
-    return JSON.stringify(output, null, 2);
-  }
-
-  function handleCopy(text: string) {
-    navigator.clipboard.writeText(text);
-    setCopiedOutput(true);
-    setTimeout(() => setCopiedOutput(false), 1500);
   }
 
   return (
@@ -455,10 +567,21 @@ function RunsContent() {
                       </div>
                     </div>
 
+                    {/* Trigger Input Payload (Formatted JSON / Text) */}
+                    <PayloadCard
+                      title={
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                          Trigger Input
+                        </span>
+                      }
+                      value={activeWorkflowRun.input}
+                      maxHeight="max-h-[180px]"
+                    />
+
                     {/* Selected Step Output Inspector */}
                     {activeNodeStep && (
-                      <div className="flex flex-1 flex-col">
-                        <div className="mb-2 flex items-center justify-between">
+                      <PayloadCard
+                        title={
                           <div className="flex items-center gap-2">
                             <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                               Step Output ·
@@ -467,33 +590,11 @@ function RunsContent() {
                               {activeNodeStep.nodeId}
                             </code>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleCopy(
-                                formatNodeText(activeNodeStep.output, activeNodeStep.error)
-                              )
-                            }
-                            className="canvas-subcard inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium text-zinc-700 hover:border-indigo-400 dark:text-zinc-200"
-                          >
-                            {copiedOutput ? (
-                              <Check className="h-3 w-3 text-emerald-500" />
-                            ) : (
-                              <Copy className="h-3 w-3" />
-                            )}
-                            {copiedOutput ? "Copied" : "Copy"}
-                          </button>
-                        </div>
-                        <pre
-                          className={`canvas-subcard max-h-[380px] flex-1 overflow-y-auto whitespace-pre-wrap rounded-2xl p-4 font-mono text-xs leading-relaxed ${
-                            activeNodeStep.error
-                              ? "border-red-300 text-red-700 dark:border-red-500/40 dark:text-red-300"
-                              : "text-zinc-800 dark:text-zinc-200"
-                          }`}
-                        >
-                          {formatNodeText(activeNodeStep.output, activeNodeStep.error)}
-                        </pre>
-                      </div>
+                        }
+                        value={activeNodeStep.output}
+                        error={activeNodeStep.error}
+                        maxHeight="max-h-[380px]"
+                      />
                     )}
                   </section>
                 )}
@@ -570,37 +671,25 @@ function RunsContent() {
                     </div>
                   </div>
 
-                  <div>
-                    <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                      Prompt Input
-                    </div>
-                    <pre className="canvas-subcard whitespace-pre-wrap rounded-2xl p-4 font-mono text-xs text-zinc-800 dark:text-zinc-200">
-                      {activeSandboxRun.input}
-                    </pre>
-                  </div>
+                  <PayloadCard
+                    title={
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                        Prompt Input
+                      </span>
+                    }
+                    value={activeSandboxRun.input}
+                    maxHeight="max-h-[200px]"
+                  />
 
-                  <div className="flex flex-1 flex-col">
-                    <div className="mb-1.5 flex items-center justify-between">
+                  <PayloadCard
+                    title={
                       <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                         Agent Output
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => handleCopy(activeSandboxRun.output || "")}
-                        className="canvas-subcard inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium text-zinc-700 hover:border-indigo-400 dark:text-zinc-200"
-                      >
-                        {copiedOutput ? (
-                          <Check className="h-3 w-3 text-emerald-500" />
-                        ) : (
-                          <Copy className="h-3 w-3" />
-                        )}
-                        {copiedOutput ? "Copied" : "Copy"}
-                      </button>
-                    </div>
-                    <pre className="canvas-subcard max-h-[420px] flex-1 overflow-y-auto whitespace-pre-wrap rounded-2xl p-4 font-mono text-xs leading-relaxed text-zinc-900 dark:text-white">
-                      {activeSandboxRun.output || "No output"}
-                    </pre>
-                  </div>
+                    }
+                    value={activeSandboxRun.output || "No output"}
+                    maxHeight="max-h-[420px]"
+                  />
                 </section>
               )}
             </>
