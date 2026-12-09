@@ -3,25 +3,55 @@ import { runAgentCompletion } from "@/lib/ai/gateway";
 import { executeTool } from "@/lib/ai/tools-runtime";
 import type { FlowEdge, FlowNode, SseEvent } from "@/lib/types";
 
+function resolvePath(root: unknown, parts: string[]): unknown {
+  let cur: unknown = root;
+  if (typeof cur === "string") {
+    try {
+      cur = JSON.parse(cur);
+    } catch {
+      return undefined;
+    }
+  }
+  for (const part of parts) {
+    if (cur && typeof cur === "object" && part in (cur as Record<string, unknown>)) {
+      cur = (cur as Record<string, unknown>)[part];
+    } else {
+      return undefined;
+    }
+  }
+  return cur;
+}
+
+function formatInterpolatedValue(val: unknown, jsonEscape: boolean): string {
+  const str = typeof val === "string" ? val : JSON.stringify(val);
+  if (!jsonEscape) return str;
+  // Strip outer quotes from JSON.stringify(str) so it safely embeds inside "..."
+  return JSON.stringify(str).slice(1, -1);
+}
+
 function interpolateTemplate(
   template: string,
   outputs: Record<string, unknown>,
-  rawInput: string
+  rawInput: string,
+  jsonEscape = false
 ): string {
   return template.replace(/\{\{([^}]+)\}\}/g, (_, expr: string) => {
     const key = expr.trim();
-    if (key === "input") return rawInput;
-    const [nodeId, prop] = key.split(".");
+    if (key === "input") return formatInterpolatedValue(rawInput, jsonEscape);
+    if (key.startsWith("input.")) {
+      const sub = resolvePath(rawInput, key.slice("input.".length).split("."));
+      if (sub === undefined) return "";
+      return formatInterpolatedValue(sub, jsonEscape);
+    }
+    const [nodeId, ...rest] = key.split(".");
     const val = outputs[nodeId];
     if (val === undefined) return "";
-    if (!prop || prop === "output") {
-      return typeof val === "string" ? val : JSON.stringify(val);
+    if (rest.length === 0 || (rest.length === 1 && rest[0] === "output")) {
+      return formatInterpolatedValue(val, jsonEscape);
     }
-    if (typeof val === "object" && val !== null && prop in val) {
-      const sub = (val as Record<string, unknown>)[prop];
-      return typeof sub === "string" ? sub : JSON.stringify(sub);
-    }
-    return "";
+    const sub = resolvePath(val, rest);
+    if (sub === undefined) return "";
+    return formatInterpolatedValue(sub, jsonEscape);
   });
 }
 
@@ -228,7 +258,7 @@ export async function executeWorkflowDag(params: {
           const tool = await prisma.tool.findUnique({ where: { id: node.data.toolId } });
           if (!tool) throw new Error(`Tool (${node.data.toolId}) not found.`);
           const rawArgs = node.data.toolArgsTemplate
-            ? interpolateTemplate(node.data.toolArgsTemplate, outputs, params.input)
+            ? interpolateTemplate(node.data.toolArgsTemplate, outputs, params.input, true)
             : "{}";
           let parsedArgs: Record<string, unknown> = {};
           try {

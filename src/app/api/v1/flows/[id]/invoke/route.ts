@@ -24,6 +24,8 @@ export async function POST(
       ? body.input
       : body.input !== undefined
       ? JSON.stringify(body.input)
+      : Object.keys(body).length > 0
+      ? JSON.stringify(body)
       : "";
 
   if (wantStream) {

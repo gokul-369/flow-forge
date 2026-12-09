@@ -21,7 +21,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "@/store";
-import { upsertAgent, upsertFlow } from "@/store/studioSlice";
+import { addTool, upsertAgent, upsertFlow } from "@/store/studioSlice";
 import { SpringFadeIn } from "@/components/ui/SpringMotion";
 import { ProviderBrandIcon, AgentModelIcon } from "@/components/icons/BrandIcons";
 
@@ -38,11 +38,11 @@ const BLUEPRINTS = [
   },
   {
     id: "code-review",
-    title: "Automated PR Reviewer",
+    title: "GitHub PR Review Pipeline",
     description:
-      "Audits code snippets or diffs for security vulnerabilities, edge cases, and refactoring ideas.",
-    pipeline: ["Trigger", "PR Reviewer", "Report"],
-    tag: "Engineering",
+      "Webhook-triggered flow: fetches the GitHub PR diff, runs AI code review, and posts the review comment back to the PR.",
+    pipeline: ["GH Webhook", "Fetch Diff", "PR Reviewer", "Post Comment"],
+    tag: "GitHub E2E",
     icon: Layers,
     accent: "text-sky-700 bg-sky-50 border-sky-200",
   },
@@ -77,10 +77,15 @@ export default function HomePage() {
         for (const ag of data.createdAgents ?? []) {
           dispatch(upsertAgent(ag));
         }
+        for (const tl of data.createdTools ?? []) {
+          dispatch(addTool(tl));
+        }
         if (data.workflow) {
           dispatch(upsertFlow(data.workflow));
+          router.push(`/flows?flowId=${data.workflow.id}`);
+        } else {
+          router.push("/flows");
         }
-        router.push("/flows");
       }
     } finally {
       setDeployingId(null);

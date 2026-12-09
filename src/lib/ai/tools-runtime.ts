@@ -73,11 +73,16 @@ export async function executeTool(
       if (!cfg.url) {
         throw new Error(`HTTP_WEBHOOK tool "${tool.name}" is missing config.url`);
       }
+      const resolvedUrl = cfg.url.replace(/\{\{([^}]+)\}\}/g, (_, k: string) => {
+        const val = args[k.trim()];
+        return val !== undefined && val !== null ? String(val) : "";
+      });
       const method = (cfg.method ?? "POST").toUpperCase();
-      const res = await fetch(cfg.url, {
+      const res = await fetch(resolvedUrl, {
         method,
         headers: {
           "Content-Type": "application/json",
+          "User-Agent": "FlowForge-Agent/1.0",
           ...(cfg.headers ?? {}),
         },
         body: method === "GET" ? undefined : JSON.stringify(args),

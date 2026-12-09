@@ -116,5 +116,8 @@ export const APP_CONNECTOR_TILES: AppConnectorTile[] = [
 
 export function findConnectorByToolName(toolName?: string): AppConnectorTile | undefined {
   if (!toolName) return undefined;
+  if (toolName === "fetch_github_pr_diff" || toolName === "post_github_pr_comment") {
+    return APP_CONNECTOR_TILES.find((c) => c.label === "GitHub");
+  }
   return APP_CONNECTOR_TILES.find((c) => c.toolName === toolName);
 }

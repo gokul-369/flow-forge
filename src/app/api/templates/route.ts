@@ -106,16 +106,79 @@ export async function POST(req: Request) {
     return NextResponse.json({ workflow, createdAgents: [classifier, responder] }, { status: 201 });
   }
 
-  // Default: "code-review"
+  // Default: "code-review" — Full End-to-End GitHub PR Webhook Review Pipeline
+  let fetchDiffTool = await prisma.tool.findFirst({
+    where: { userId: user.id, name: "fetch_github_pr_diff" },
+  });
+  const createdTools = [];
+  if (!fetchDiffTool) {
+    fetchDiffTool = await prisma.tool.create({
+      data: {
+        userId: user.id,
+        name: "fetch_github_pr_diff",
+        description: "Fetches the raw unified diff for a GitHub Pull Request.",
+        type: "HTTP_WEBHOOK",
+        parameters: {
+          type: "object",
+          properties: {
+            repo: { type: "string", description: "owner/repo" },
+            pr_number: { type: "string", description: "Pull request number" },
+          },
+          required: ["repo", "pr_number"],
+        },
+        config: {
+          method: "GET",
+          url: "https://api.github.com/repos/{{repo}}/pulls/{{pr_number}}",
+          headers: {
+            Accept: "application/vnd.github.v3.diff",
+          },
+        },
+      },
+    });
+    createdTools.push(fetchDiffTool);
+  }
+
+  let postCommentTool = await prisma.tool.findFirst({
+    where: { userId: user.id, name: "post_github_pr_comment" },
+  });
+  if (!postCommentTool) {
+    postCommentTool = await prisma.tool.create({
+      data: {
+        userId: user.id,
+        name: "post_github_pr_comment",
+        description:
+          "Posts an AI code review comment onto a GitHub Pull Request (add Authorization: Bearer <GITHUB_TOKEN> in Tools & Apps).",
+        type: "HTTP_WEBHOOK",
+        parameters: {
+          type: "object",
+          properties: {
+            repo: { type: "string", description: "owner/repo" },
+            pr_number: { type: "string", description: "Pull request number" },
+            body: { type: "string", description: "Markdown review comment" },
+          },
+          required: ["repo", "pr_number", "body"],
+        },
+        config: {
+          method: "POST",
+          url: "https://api.github.com/repos/{{repo}}/issues/{{pr_number}}/comments",
+          headers: {
+            Accept: "application/vnd.github+json",
+          },
+        },
+      },
+    });
+    createdTools.push(postCommentTool);
+  }
+
   const reviewer = await prisma.agent.create({
     data: {
       userId: user.id,
       name: "PR Code Reviewer",
-      description: "Audits code snippets for security, performance, and edge cases.",
+      description: "Audits GitHub PR diffs for bugs, security risks, and improvements.",
       integrationId,
       model,
       systemPrompt:
-        "You are a Staff Engineer reviewing code. List bugs, security risks, and concrete refactoring suggestions.",
+        "You are a Staff Engineer reviewing a GitHub Pull Request diff. Provide crisp, actionable markdown review comments covering bugs, security risks, edge cases, and refactoring suggestions.",
       temperature: 0.3,
       maxTokens: 2048,
     },
@@ -125,38 +188,69 @@ export async function POST(req: Request) {
   const workflow = await prisma.workflow.create({
     data: {
       userId: user.id,
-      name: "Automated PR Reviewer",
-      description: "Analyzes code diffs and outputs structured review comments.",
+      name: "GitHub PR Review Pipeline",
+      description:
+        "Triggered by a GitHub PR webhook: fetches the PR diff, runs AI code review, and posts the review comment back to GitHub.",
       nodes: [
         {
           id: "trigger-1",
           type: "trigger",
-          position: { x: 60, y: 160 },
-          data: { label: "Code Diff Input" },
+          position: { x: 40, y: 170 },
+          data: { label: "GH PR Webhook" },
+        },
+        {
+          id: "tool-1",
+          type: "tool",
+          position: { x: 320, y: 170 },
+          data: {
+            label: "Fetch PR Diff",
+            toolId: fetchDiffTool.id,
+            toolName: fetchDiffTool.name,
+            toolArgsTemplate:
+              '{\n  "repo": "{{input.repository.full_name}}",\n  "pr_number": "{{input.pull_request.number}}"\n}',
+          },
         },
         {
           id: "agent-1",
           type: "agent",
-          position: { x: 360, y: 145 },
+          position: { x: 610, y: 155 },
           data: {
             label: "PR Code Reviewer",
             agentId: reviewer.id,
-            promptTemplate: "Review the following code:\n\n{{trigger-1.output}}",
+            promptTemplate:
+              "Review this GitHub Pull Request diff for repo {{input.repository.full_name}} PR #{{input.pull_request.number}}:\n\n{{tool-1.data}}",
+          },
+        },
+        {
+          id: "tool-2",
+          type: "tool",
+          position: { x: 910, y: 170 },
+          data: {
+            label: "Post PR Comment",
+            toolId: postCommentTool.id,
+            toolName: postCommentTool.name,
+            toolArgsTemplate:
+              '{\n  "repo": "{{input.repository.full_name}}",\n  "pr_number": "{{input.pull_request.number}}",\n  "body": "{{agent-1.output}}"\n}',
           },
         },
         {
           id: "output-1",
           type: "output",
-          position: { x: 680, y: 160 },
-          data: { label: "Review Report", promptTemplate: "{{agent-1.output}}" },
+          position: { x: 1210, y: 170 },
+          data: { label: "Review Posted", promptTemplate: "{{agent-1.output}}" },
         },
       ],
       edges: [
-        { id: "e1", source: "trigger-1", target: "agent-1" },
-        { id: "e2", source: "agent-1", target: "output-1" },
+        { id: "e1", source: "trigger-1", target: "tool-1" },
+        { id: "e2", source: "tool-1", target: "agent-1" },
+        { id: "e3", source: "agent-1", target: "tool-2" },
+        { id: "e4", source: "tool-2", target: "output-1" },
       ],
     },
   });
 
-  return NextResponse.json({ workflow, createdAgents: [reviewer] }, { status: 201 });
+  return NextResponse.json(
+    { workflow, createdAgents: [reviewer], createdTools },
+    { status: 201 }
+  );
 }
