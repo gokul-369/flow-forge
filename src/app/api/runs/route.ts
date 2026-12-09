@@ -2,13 +2,19 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 
-export async function GET() {
+export async function GET(req: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
+  const { searchParams } = new URL(req.url);
+  const workflowId = searchParams.get("workflowId");
+
   const [workflowRuns, sandboxRuns] = await Promise.all([
     prisma.workflowRun.findMany({
-      where: { workflow: { userId: user.id } },
+      where: {
+        workflow: { userId: user.id },
+        ...(workflowId ? { workflowId } : {}),
+      },
       include: {
         workflow: { select: { id: true, name: true } },
         nodeLogs: { orderBy: { startedAt: "asc" } },

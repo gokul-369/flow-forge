@@ -20,6 +20,8 @@ import {
   Activity,
   Bot,
   Check,
+  CheckCircle2,
+  Clock,
   Code2,
   Copy,
   GitFork,
@@ -27,12 +29,14 @@ import {
   Play,
   PlayCircle,
   Plus,
+  RefreshCw,
   Save,
   SlidersHorizontal,
   TerminalSquare,
   Trash2,
   Wrench,
   X,
+  XCircle,
 } from "lucide-react";
 import { FlowNodeCard, type RuntimeNodeStatus } from "./FlowNodeCard";
 import { consumeSseStream } from "@/lib/sse";
@@ -45,7 +49,13 @@ import { ContextMenu } from "@/components/ui/ContextMenu";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useAppDispatch, useAppSelector } from "@/store";
-import { addTool, removeFlow, upsertFlow, type StudioWorkflow } from "@/store/studioSlice";
+import {
+  addTool,
+  removeFlow,
+  upsertFlow,
+  type StudioWorkflow,
+  type StudioWorkflowRun,
+} from "@/store/studioSlice";
 
 type NodeRuntimeState = {
   status: RuntimeNodeStatus;
@@ -115,7 +125,7 @@ const NODE_CATALOG: Array<{
 export function FlowCanvas() {
   const dispatch = useAppDispatch();
   const searchParams = useSearchParams();
-  const { flows, agents, tools, initialized } = useAppSelector((s) => s.studio);
+  const { flows, agents, tools, workflowRuns, initialized } = useAppSelector((s) => s.studio);
 
   const [selectedFlowId, setSelectedFlowId] = useState<string | null>(null);
   const [flowName, setFlowName] = useState("");
@@ -126,8 +136,10 @@ export function FlowCanvas() {
 
   // Bottom-up Genie Portal attached to the bottom dock
   const [activeDockPortal, setActiveDockPortal] = useState<
-    "nodes" | "runner" | "inspector" | "api" | null
+    "nodes" | "runner" | "inspector" | "api" | "runs" | null
   >(null);
+  const [flowRunsList, setFlowRunsList] = useState<StudioWorkflowRun[] | null>(null);
+  const [loadingFlowRuns, setLoadingFlowRuns] = useState(false);
 
   // Action loaders
   const [saving, setSaving] = useState(false);
@@ -550,6 +562,25 @@ console.log(data.output);`;
     setTimeout(() => setCopiedKey(null), 1500);
   }
 
+  async function fetchSelectedFlowRuns(flowId: string) {
+    setLoadingFlowRuns(true);
+    try {
+      const res = await fetch(`/api/runs?workflowId=${encodeURIComponent(flowId)}`);
+      if (res.ok) {
+        const data = await res.json();
+        setFlowRunsList(data.workflowRuns ?? []);
+      }
+    } finally {
+      setLoadingFlowRuns(false);
+    }
+  }
+
+  const displayedFlowRuns = useMemo(() => {
+    if (!selectedFlowId) return [];
+    const base = flowRunsList ?? workflowRuns;
+    return base.filter((r) => r.workflowId === selectedFlowId);
+  }, [flowRunsList, workflowRuns, selectedFlowId]);
+
   return (
     <div className="relative flex flex-1 p-3 pl-0">
       <div className="canvas-surface relative flex-1 overflow-hidden rounded-2xl">
@@ -658,6 +689,9 @@ console.log(data.output);`;
                   {portal === "api" && (
                     <Code2 className="h-4 w-4 text-sky-600 dark:text-sky-400" />
                   )}
+                  {portal === "runs" && (
+                    <Activity className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+                  )}
                   <h3 className="text-sm font-semibold text-zinc-900 dark:text-white">
                     {portal === "nodes"
                       ? "Add Node onto Canvas"
@@ -667,6 +701,8 @@ console.log(data.output);`;
                       ? selectedNode
                         ? `Inspector · ${selectedNode.id}`
                         : "Node Inspector"
+                      : portal === "runs"
+                      ? `Runs · ${flowName || "Current Flow"}`
                       : "REST & SSE API"}
                   </h3>
                 </div>
@@ -923,6 +959,82 @@ console.log(data.output);`;
                   </>
                 )}
 
+                {portal === "runs" && (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-zinc-500 dark:text-zinc-400">
+                        Showing runs for <strong className="text-zinc-900 dark:text-white">{flowName}</strong>
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => selectedFlowId && fetchSelectedFlowRuns(selectedFlowId)}
+                          disabled={loadingFlowRuns}
+                          className="canvas-subcard inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-zinc-700 hover:border-indigo-400 disabled:opacity-50 dark:text-zinc-200"
+                        >
+                          <RefreshCw className={`h-3 w-3 ${loadingFlowRuns ? "animate-spin" : ""}`} />
+                          Refresh
+                        </button>
+                        {selectedFlowId && (
+                          <Link
+                            href={`/runs?flowId=${selectedFlowId}`}
+                            className="text-[11px] font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+                          >
+                            Full Traces →
+                          </Link>
+                        )}
+                      </div>
+                    </div>
+
+                    {loadingFlowRuns && displayedFlowRuns.length === 0 ? (
+                      <div className="space-y-2">
+                        <Skeleton className="h-14 w-full rounded-xl" />
+                        <Skeleton className="h-14 w-full rounded-xl" />
+                      </div>
+                    ) : displayedFlowRuns.length === 0 ? (
+                      <div className="canvas-subcard rounded-xl p-6 text-center text-xs text-zinc-400">
+                        No runs yet for this workflow. Click <strong>Run</strong> or invoke its API endpoint.
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        {displayedFlowRuns.map((run) => {
+                          const dur =
+                            run.completedAt && run.startedAt
+                              ? new Date(run.completedAt).getTime() - new Date(run.startedAt).getTime()
+                              : (run.nodeLogs ?? []).reduce((a, n) => a + (n.durationMs ?? 0), 0);
+                          return (
+                            <Link
+                              key={run.id}
+                              href={`/runs?flowId=${selectedFlowId ?? ""}`}
+                              className="canvas-subcard flex items-center justify-between rounded-xl p-3 transition hover:border-indigo-400"
+                            >
+                              <div className="flex min-w-0 items-center gap-2.5">
+                                {run.status === "COMPLETED" ? (
+                                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                                ) : (
+                                  <XCircle className="h-4 w-4 shrink-0 text-red-600 dark:text-red-400" />
+                                )}
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-2 text-xs font-semibold text-zinc-900 dark:text-white">
+                                    <span>{run.status}</span>
+                                    <span className="font-mono text-[10px] font-normal text-zinc-500">
+                                      {dur}ms · {run.nodeLogs?.length ?? 0} steps
+                                    </span>
+                                  </div>
+                                  <div className="mt-0.5 flex items-center gap-1 text-[10px] text-zinc-400">
+                                    <Clock className="h-2.5 w-2.5" />
+                                    {new Date(run.startedAt).toLocaleString()}
+                                  </div>
+                                </div>
+                              </div>
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {portal === "api" && (
                   <>
                     <p className="text-xs text-zinc-500 dark:text-zinc-400">
@@ -1079,13 +1191,26 @@ console.log(data.output);`;
             )}
           </button>
 
-          <Link
-            href="/runs"
-            title="Execution Runs & Traces"
-            className="rounded-xl p-2 text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-white/[0.06]"
+          <button
+            type="button"
+            onClick={() => {
+              if (activeDockPortal === "runs") {
+                setActiveDockPortal(null);
+              } else {
+                setActiveDockPortal("runs");
+                if (selectedFlowId) fetchSelectedFlowRuns(selectedFlowId);
+              }
+            }}
+            disabled={!selectedFlowId}
+            title="Flow Runs"
+            className={`rounded-xl p-2 transition disabled:opacity-40 ${
+              activeDockPortal === "runs"
+                ? "bg-indigo-600 text-white"
+                : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-white/[0.06]"
+            }`}
           >
             <Activity className="h-4 w-4" />
-          </Link>
+          </button>
 
           <div className="mx-1 h-5 w-px bg-zinc-200 dark:bg-zinc-700" />
 

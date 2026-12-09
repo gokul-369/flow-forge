@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { animated, useTransition } from "@react-spring/web";
 import {
   Activity,
@@ -16,8 +17,11 @@ import { useAppSelector } from "@/store";
 import { SpringDrawer, SpringFadeIn, SpringTabs } from "@/components/ui/SpringMotion";
 import type { StudioAgentSandboxLog, StudioWorkflowRun } from "@/store/studioSlice";
 
-export default function RunsPage() {
-  const { workflowRuns, sandboxRuns } = useAppSelector((s) => s.studio);
+function RunsContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const filterFlowId = searchParams.get("flowId");
+  const { workflowRuns, sandboxRuns, flows } = useAppSelector((s) => s.studio);
   const [tab, setTab] = useState<"workflows" | "sandbox">("workflows");
   const [liveWorkflowRuns, setLiveWorkflowRuns] = useState<StudioWorkflowRun[] | null>(null);
   const [liveSandboxRuns, setLiveSandboxRuns] = useState<StudioAgentSandboxLog[] | null>(null);
@@ -26,8 +30,14 @@ export default function RunsPage() {
   const [selectedWorkflowRun, setSelectedWorkflowRun] = useState<StudioWorkflowRun | null>(null);
   const [selectedSandboxRun, setSelectedSandboxRun] = useState<StudioAgentSandboxLog | null>(null);
 
-  const wfList = liveWorkflowRuns ?? workflowRuns;
+  const allWfList = liveWorkflowRuns ?? workflowRuns;
+  const wfList = filterFlowId
+    ? allWfList.filter((r) => r.workflowId === filterFlowId)
+    : allWfList;
   const sbList = liveSandboxRuns ?? sandboxRuns;
+  const filteredFlowName = filterFlowId
+    ? flows.find((f) => f.id === filterFlowId)?.name ?? "Selected Flow"
+    : null;
 
   const tabTransition = useTransition(tab, {
     exitBeforeEnter: true,
@@ -58,9 +68,21 @@ export default function RunsPage() {
           <h1 className="font-display text-2xl font-semibold tracking-tight text-zinc-900 dark:text-white">
             Execution Runs &amp; Traces
           </h1>
-          <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-            Inspect node-by-node DAG execution logs, latency, token usage, and outputs.
-          </p>
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-zinc-500 dark:text-zinc-400">
+            <span>
+              Inspect node-by-node DAG execution logs, latency, token usage, and outputs.
+            </span>
+            {filteredFlowName && (
+              <button
+                type="button"
+                onClick={() => router.replace("/runs")}
+                className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700 hover:bg-indigo-100 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300"
+              >
+                Flow: {filteredFlowName}
+                <X className="h-3 w-3" />
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="flex items-center gap-3">
@@ -347,5 +369,13 @@ export default function RunsPage() {
         )}
       </SpringDrawer>
     </SpringFadeIn>
+  );
+}
+
+export default function RunsPage() {
+  return (
+    <Suspense fallback={<div className="h-full w-full" />}>
+      <RunsContent />
+    </Suspense>
   );
 }
