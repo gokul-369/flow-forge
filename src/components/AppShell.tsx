@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { animated, useSpring, useTransition as useSpringTransition } from "@react-spring/web";
+import { animated, useSpring } from "@react-spring/web";
 import {
   Activity,
   Bot,
@@ -25,13 +25,10 @@ import { logoutStudio } from "@/store/studioSlice";
 import { LoginScreen } from "@/components/LoginScreen";
 import { AgentModelIcon } from "@/components/icons/BrandIcons";
 
-const studioTreeItems = [
-  { href: "/", label: "Overview" },
-  { href: "/agents", label: "Agent Studio" },
-  { href: "/flows", label: "Flow Canvas" },
-];
-
-const secondaryItems = [
+const navItems = [
+  { href: "/", label: "Overview", icon: LayoutGrid },
+  { href: "/agents", label: "Agent Studio", icon: Bot },
+  { href: "/flows", label: "Flow Canvas", icon: GitBranch },
   { href: "/runs", label: "Execution Runs", icon: Activity },
   { href: "/integrations", label: "AI & Tools", icon: Plug },
   { href: "/settings", label: "Settings", icon: Settings },
@@ -72,7 +69,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     top: 10,
     visible: false,
   });
-  const [flyoutOpen, setFlyoutOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [loggingOut, setLoggingOut] = useState(false);
   const [darkMode, setDarkMode] = useState(false);
@@ -113,7 +109,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       collapseTimerRef.current = null;
     }
     setExpanded(true);
-    setFlyoutOpen(false);
   }
 
   function handleMouseLeaveSidebar() {
@@ -130,10 +125,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const isStudioTreeActive = studioTreeItems.some((item) =>
-    item.href === "/" ? activePath === "/" : activePath.startsWith(item.href)
-  );
-
   useEffect(() => {
     function updateIndicator() {
       const container = navListRef.current;
@@ -149,8 +140,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       setIndicatorPos({ top, visible: true });
     }
     updateIndicator();
-    const t = setTimeout(updateIndicator, 220);
-    return () => clearTimeout(t);
   }, [activePath, expanded, user]);
 
   // Liquid spring physics
@@ -159,22 +148,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     config: { mass: 1, tension: 210, friction: 20 },
   });
 
-  const treeSpring = useSpring({
-    height: expanded ? 104 : 0,
-    opacity: expanded ? 1 : 0,
-    config: { mass: 0.9, tension: 220, friction: 20 },
-  });
-
-  const flyoutTransition = useSpringTransition(!expanded && flyoutOpen, {
-    from: { opacity: 0, x: -10, scale: 0.94 },
-    enter: { opacity: 1, x: 0, scale: 1 },
-    leave: { opacity: 0, x: -8, scale: 0.96 },
-    config: { mass: 0.85, tension: 260, friction: 22 },
-  });
-
   function closeNavMenus() {
     setMobileOpen(false);
-    setFlyoutOpen(false);
     setSearchQuery("");
   }
 
@@ -330,107 +305,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           <div ref={navListRef} className="relative space-y-1">
             <SlidingNavIndicator top={indicatorPos.top} visible={indicatorPos.visible} />
-            {/* Studio Tree Parent */}
-            <div
-              className="relative"
-              onMouseEnter={() => !isExpanded && setFlyoutOpen(true)}
-              onMouseLeave={() => !isExpanded && setFlyoutOpen(false)}
-            >
-              <Link
-                href="/"
-                onClick={closeNavMenus}
-                data-nav-active={!isExpanded && isStudioTreeActive ? "true" : undefined}
-                className={`relative flex h-9 w-full items-center rounded-xl text-xs font-medium transition-colors duration-200 ${
-                  isExpanded ? "justify-between px-1" : "justify-center px-0"
-                } ${
-                  isStudioTreeActive
-                    ? "font-semibold text-indigo-700 dark:text-indigo-300"
-                    : "text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-white/[0.05] dark:hover:text-white"
-                }`}
-              >
-                <span className="relative z-10 flex items-center gap-2">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center">
-                    <LayoutGrid className="h-4 w-4" />
-                  </span>
-                  {isExpanded && <span className="whitespace-nowrap">Workspace</span>}
-                </span>
-                {isExpanded && (
-                  <span className="relative z-10 pr-2 font-mono text-[10px] text-zinc-400">{flows.length}</span>
-                )}
-              </Link>
-
-              {/* Animated Inline Tree-Branch Submenu */}
-              <animated.div style={treeSpring} className="overflow-hidden">
-                <div className="relative ml-5 mt-1 space-y-0.5 border-l border-zinc-200 pl-3 dark:border-zinc-700">
-                  {studioTreeItems.map((sub) => {
-                    const active =
-                      sub.href === "/" ? activePath === "/" : activePath.startsWith(sub.href);
-                    return (
-                      <Link
-                        key={sub.href}
-                        href={sub.href}
-                        onClick={closeNavMenus}
-                        data-nav-active={isExpanded && active ? "true" : undefined}
-                        className={`relative flex items-center rounded-lg px-2.5 py-1.5 text-xs whitespace-nowrap transition-colors duration-200 ${
-                          active
-                            ? "font-semibold text-indigo-700 dark:text-indigo-300"
-                            : "font-medium text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-white/[0.05] dark:hover:text-white"
-                        }`}
-                      >
-                        <span className="absolute -left-3 top-1/2 h-px w-2.5 bg-zinc-200 dark:bg-zinc-700" />
-                        <span className="relative z-10">{sub.label}</span>
-                      </Link>
-                    );
-                  })}
-                </div>
-              </animated.div>
-
-              {/* Floating Flyout Submenu when collapsed */}
-              {flyoutTransition((style, show) =>
-                show ? (
-                  <animated.div
-                    style={{
-                      opacity: style.opacity,
-                      transform: style.x.to(
-                        (x) => `translateX(${x}px) scale(${style.scale.get()})`
-                      ),
-                    }}
-                    className="canvas-card absolute top-0 left-full z-50 ml-3 w-44 rounded-2xl p-2.5 shadow-xl"
-                  >
-                    <div className="mb-1.5 px-2 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-                      Workspace
-                    </div>
-                    <div className="relative ml-2 space-y-0.5 border-l border-zinc-200 pl-3 dark:border-zinc-700">
-                      {studioTreeItems.map((sub) => {
-                        const active =
-                          sub.href === "/"
-                            ? activePath === "/"
-                            : activePath.startsWith(sub.href);
-                        return (
-                          <Link
-                            key={sub.href}
-                            href={sub.href}
-                            onClick={closeNavMenus}
-                            className={`relative block rounded-lg px-2.5 py-1.5 text-xs transition ${
-                              active
-                                ? "font-semibold text-indigo-700 dark:text-indigo-300"
-                                : "font-medium text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-white/[0.05]"
-                            }`}
-                          >
-                            <span className="absolute -left-3 top-1/2 h-px w-2.5 bg-zinc-200 dark:bg-zinc-700" />
-                            {sub.label}
-                          </Link>
-                        );
-                      })}
-                    </div>
-                  </animated.div>
-                ) : null
-              )}
-            </div>
-
-            {secondaryItems.map((item) => {
+            {navItems.map((item) => {
               const Icon = item.icon;
-              const active = activePath.startsWith(item.href);
+              const active =
+                item.href === "/" ? activePath === "/" : activePath.startsWith(item.href);
               return (
                 <Link
                   key={item.href}
