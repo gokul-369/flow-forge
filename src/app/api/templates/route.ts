@@ -139,28 +139,28 @@ export async function POST(req: Request) {
   }
 
   let postCommentTool = await prisma.tool.findFirst({
-    where: { userId: user.id, name: "post_github_pr_comment" },
+    where: { userId: user.id, name: "submit_github_pr_review" },
   });
   if (!postCommentTool) {
     postCommentTool = await prisma.tool.create({
       data: {
         userId: user.id,
-        name: "post_github_pr_comment",
+        name: "submit_github_pr_review",
         description:
-          "Posts an AI code review comment onto a GitHub Pull Request (add Authorization: Bearer <GITHUB_TOKEN> in Tools & Apps).",
+          "Submits a full GitHub Pull Request Review with inline file/line comments (requires Pull requests: Read and write).",
         type: "HTTP_WEBHOOK",
         parameters: {
           type: "object",
           properties: {
             repo: { type: "string", description: "owner/repo" },
             pr_number: { type: "string", description: "Pull request number" },
-            body: { type: "string", description: "Markdown review comment" },
+            reviewPayload: { type: "string", description: "JSON review object" },
           },
-          required: ["repo", "pr_number", "body"],
+          required: ["repo", "pr_number", "reviewPayload"],
         },
         config: {
           method: "POST",
-          url: "https://api.github.com/repos/{{repo}}/issues/{{pr_number}}/comments",
+          url: "https://api.github.com/repos/{{repo}}/pulls/{{pr_number}}/reviews",
           headers: {
             Accept: "application/vnd.github+json",
           },
@@ -174,12 +174,12 @@ export async function POST(req: Request) {
     data: {
       userId: user.id,
       name: "PR Code Reviewer",
-      description: "Audits GitHub PR diffs for bugs, security risks, and improvements.",
+      description: "Audits GitHub PR diffs and generates structured inline + summary PR reviews.",
       integrationId,
       model,
       systemPrompt:
-        "You are a Staff Engineer reviewing a GitHub Pull Request diff. Provide crisp, actionable markdown review comments covering bugs, security risks, edge cases, and refactoring suggestions.",
-      temperature: 0.3,
+        'You are a Staff Engineer performing a peer code review on a GitHub Pull Request diff. Return ONLY valid JSON (no markdown fences) matching:\n{"event":"COMMENT","body":"Overall markdown review summary","comments":[{"path":"exact/file/path.ts","line":5,"body":"Specific inline review comment on this added/modified line"}]}\nUse "REQUEST_CHANGES" for event if there are bugs or security risks, otherwise "COMMENT". Ensure every comment path and line number comes directly from the + lines in the unified diff.',
+      temperature: 0.2,
       maxTokens: 2048,
     },
     include: { tools: { include: { tool: true } } },
@@ -190,7 +190,7 @@ export async function POST(req: Request) {
       userId: user.id,
       name: "GitHub PR Review Pipeline",
       description:
-        "Triggered by a GitHub PR webhook: fetches the PR diff, runs AI code review, and posts the review comment back to GitHub.",
+        "Triggered by a GitHub PR webhook: fetches the PR diff, runs AI peer review, and submits a native GitHub PR Review with inline line comments.",
       nodes: [
         {
           id: "trigger-1",
@@ -226,18 +226,18 @@ export async function POST(req: Request) {
           type: "tool",
           position: { x: 910, y: 170 },
           data: {
-            label: "Post PR Comment",
+            label: "Submit PR Review",
             toolId: postCommentTool.id,
             toolName: postCommentTool.name,
             toolArgsTemplate:
-              '{\n  "repo": "{{input.repository.full_name}}",\n  "pr_number": "{{input.pull_request.number}}",\n  "body": "{{agent-1.output}}"\n}',
+              '{\n  "repo": "{{input.repository.full_name}}",\n  "pr_number": "{{input.pull_request.number}}",\n  "reviewPayload": "{{agent-1.output}}"\n}',
           },
         },
         {
           id: "output-1",
           type: "output",
           position: { x: 1210, y: 170 },
-          data: { label: "Review Posted", promptTemplate: "{{agent-1.output}}" },
+          data: { label: "Review Submitted", promptTemplate: "{{agent-1.output}}" },
         },
       ],
       edges: [

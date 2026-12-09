@@ -73,8 +73,11 @@ export async function executeTool(
       if (!cfg.url) {
         throw new Error(`HTTP_WEBHOOK tool "${tool.name}" is missing config.url`);
       }
+      const usedUrlKeys = new Set<string>();
       const resolvedUrl = cfg.url.replace(/\{\{([^}]+)\}\}/g, (_, k: string) => {
-        const val = args[k.trim()];
+        const key = k.trim();
+        usedUrlKeys.add(key);
+        const val = args[key];
         return val !== undefined && val !== null ? String(val) : "";
       });
       const method = (cfg.method ?? "POST").toUpperCase();
@@ -82,16 +85,90 @@ export async function executeTool(
       if (normalizedHeaders.Authorization && !normalizedHeaders.Authorization.includes(" ")) {
         normalizedHeaders.Authorization = `Bearer ${normalizedHeaders.Authorization}`;
       }
-      const res = await fetch(resolvedUrl, {
+
+      let bodyPayload: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(args)) {
+        if (!usedUrlKeys.has(k)) bodyPayload[k] = v;
+      }
+
+      // Support structured GitHub PR Review payload from an upstream AI agent
+      if (typeof bodyPayload.reviewPayload === "string") {
+        const raw = bodyPayload.reviewPayload.trim();
+        const fenced = raw.match(/```(?:json)?\s*([\s\S]*?)```/i);
+        const jsonCandidate = fenced ? fenced[1].trim() : raw;
+        let parsedReview: Record<string, unknown> | null = null;
+        try {
+          parsedReview = JSON.parse(jsonCandidate) as Record<string, unknown>;
+        } catch {
+          parsedReview = null;
+        }
+        if (parsedReview && typeof parsedReview.body === "string") {
+          const validComments = Array.isArray(parsedReview.comments)
+            ? parsedReview.comments
+                .filter(
+                  (c): c is { path: string; line: number; body: string } =>
+                    Boolean(c) &&
+                    typeof (c as Record<string, unknown>).path === "string" &&
+                    typeof (c as Record<string, unknown>).line === "number" &&
+                    typeof (c as Record<string, unknown>).body === "string"
+                )
+                .map((c) => ({
+                  path: c.path,
+                  line: c.line,
+                  side: "RIGHT",
+                  body: c.body,
+                }))
+            : [];
+          bodyPayload = {
+            event:
+              parsedReview.event === "APPROVE" ||
+              parsedReview.event === "REQUEST_CHANGES" ||
+              parsedReview.event === "COMMENT"
+                ? parsedReview.event
+                : "COMMENT",
+            body: parsedReview.body,
+            ...(validComments.length > 0 ? { comments: validComments } : {}),
+          };
+        } else {
+          bodyPayload = {
+            event: "COMMENT",
+            body: raw,
+          };
+        }
+      }
+
+      const fetchHeaders = {
+        "Content-Type": "application/json",
+        "User-Agent": "FlowForge-Agent/1.0",
+        ...normalizedHeaders,
+      };
+
+      let res = await fetch(resolvedUrl, {
         method,
-        headers: {
-          "Content-Type": "application/json",
-          "User-Agent": "FlowForge-Agent/1.0",
-          ...normalizedHeaders,
-        },
-        body: method === "GET" ? undefined : JSON.stringify(args),
+        headers: fetchHeaders,
+        body: method === "GET" ? undefined : JSON.stringify(bodyPayload),
         signal: AbortSignal.timeout(10000),
       });
+
+      // If GitHub PR Review rejects inline line numbers with 422, fall back to summary review without inline comments
+      if (
+        res.status === 422 &&
+        method === "POST" &&
+        resolvedUrl.includes("/pulls/") &&
+        resolvedUrl.endsWith("/reviews") &&
+        Array.isArray(bodyPayload.comments)
+      ) {
+        const fallbackBody = {
+          event: bodyPayload.event ?? "COMMENT",
+          body: bodyPayload.body,
+        };
+        res = await fetch(resolvedUrl, {
+          method,
+          headers: fetchHeaders,
+          body: JSON.stringify(fallbackBody),
+          signal: AbortSignal.timeout(10000),
+        });
+      }
       const text = await res.text();
       let parsed: unknown = text;
       try {
