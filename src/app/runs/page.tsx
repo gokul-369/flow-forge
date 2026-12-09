@@ -77,13 +77,15 @@ function PayloadCard({
   badge,
   value,
   error,
-  maxHeight = "max-h-[340px]",
+  maxHeight = "",
+  className = "",
 }: {
   title: React.ReactNode;
   badge?: string;
   value: unknown;
   error?: string | null;
   maxHeight?: string;
+  className?: string;
 }) {
   const [copied, setCopied] = useState(false);
   const { formatted, isJson } = error
@@ -97,7 +99,7 @@ function PayloadCard({
   }
 
   return (
-    <div className="flex flex-col">
+    <div className={`flex flex-col ${className}`}>
       <div className="mb-2 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           {title}
@@ -445,13 +447,13 @@ function RunsContent() {
             ) : (
               <>
                 {/* Left Pane: Run History List */}
-                <aside className="canvas-card flex w-full shrink-0 flex-col rounded-2xl p-4 lg:w-[340px]">
+                <aside className="canvas-card flex w-full shrink-0 flex-col rounded-2xl p-4 lg:sticky lg:top-6 lg:w-[340px] lg:self-start">
                   <div className="mb-3 flex items-center justify-between px-1">
                     <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                       Run History ({wfTotal ?? wfList.length})
                     </span>
                   </div>
-                  <div className="max-h-[calc(100vh-230px)] overflow-y-auto pr-0.5">
+                  <div className="max-h-[calc(100vh-180px)] overflow-y-auto pr-0.5">
                     <InfiniteScrollList
                       items={wfList}
                       keyExtractor={(run) => run.id}
@@ -707,6 +709,7 @@ function RunsContent() {
                     {/* Selected Step Output Inspector */}
                     {activeNodeStep && (
                       <PayloadCard
+                        className="flex-1"
                         title={
                           <div className="flex items-center gap-2">
                             <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
@@ -719,7 +722,7 @@ function RunsContent() {
                         }
                         value={activeNodeStep.output}
                         error={activeNodeStep.error}
-                        maxHeight="max-h-[380px]"
+                        maxHeight="flex-1 min-h-[240px]"
                       />
                     )}
                   </section>
@@ -739,11 +742,11 @@ function RunsContent() {
           ) : (
             <>
               {/* Left Pane: Sandbox Runs List */}
-              <aside className="canvas-card flex w-full shrink-0 flex-col rounded-2xl p-4 lg:w-[340px]">
+              <aside className="canvas-card flex w-full shrink-0 flex-col rounded-2xl p-4 lg:sticky lg:top-6 lg:w-[340px] lg:self-start">
                 <div className="mb-3 px-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                   Sandbox History ({sbTotal ?? sbList.length})
                 </div>
-                <div className="max-h-[calc(100vh-230px)] overflow-y-auto pr-0.5">
+                <div className="max-h-[calc(100vh-180px)] overflow-y-auto pr-0.5">
                   <InfiniteScrollList
                     items={sbList}
                     keyExtractor={(run) => run.id}
@@ -833,13 +836,14 @@ function RunsContent() {
                   />
 
                   <PayloadCard
+                    className="flex-1"
                     title={
                       <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                         Agent Output
                       </span>
                     }
                     value={activeSandboxRun.output || "No output"}
-                    maxHeight="max-h-[420px]"
+                    maxHeight="flex-1 min-h-[240px]"
                   />
                 </section>
               )}
