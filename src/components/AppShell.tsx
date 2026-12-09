@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { animated, useSpring, useTransition as useSpringTransition } from "@react-spring/web";
 import {
   Activity,
@@ -54,10 +54,7 @@ function NavActivePill({ active }: { active: boolean }) {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const router = useRouter();
   const dispatch = useAppDispatch();
-  const [isPending, startTransition] = useTransition();
-  const [pendingPath, setPendingPath] = useState<string | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
 
   // Hover-to-expand, 350ms-delay collapse
@@ -70,7 +67,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [darkMode, setDarkMode] = useState(false);
 
   const { user, authChecked, agents, flows, tools } = useAppSelector((s) => s.studio);
-  const activePath = isPending && pendingPath ? pendingPath : pathname;
+  const activePath = pathname;
 
   useEffect(() => {
     const saved = localStorage.getItem("ff_theme");
@@ -145,16 +142,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     config: { mass: 0.85, tension: 260, friction: 22 },
   });
 
-  function handleNav(e: React.MouseEvent, href: string) {
-    e.preventDefault();
+  function closeNavMenus() {
     setMobileOpen(false);
     setFlyoutOpen(false);
     setSearchQuery("");
-    if (href === pathname) return;
-    setPendingPath(href);
-    startTransition(() => {
-      router.push(href);
-    });
   }
 
   async function handleLogout() {
@@ -228,7 +219,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {/* Top Brand Mark */}
         <Link
           href="/"
-          onClick={(e) => handleNav(e, "/")}
+          onClick={closeNavMenus}
           className="flex h-10 items-center gap-2.5 px-0.5"
         >
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-xs font-bold text-white shadow-xs">
@@ -280,7 +271,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Link
                     key={`${res.sub}-${res.id}`}
                     href={res.href}
-                    onClick={(e) => handleNav(e, res.href)}
+                    onClick={closeNavMenus}
                     className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs transition hover:bg-indigo-50 dark:hover:bg-indigo-500/15"
                   >
                     <span className="shrink-0">{res.icon}</span>
@@ -314,9 +305,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               onMouseEnter={() => !isExpanded && setFlyoutOpen(true)}
               onMouseLeave={() => !isExpanded && setFlyoutOpen(false)}
             >
-              <button
-                type="button"
-                onClick={() => router.push("/")}
+              <Link
+                href="/"
+                onClick={closeNavMenus}
                 className={`relative flex h-9 w-full items-center rounded-xl text-xs font-medium transition-colors duration-200 ${
                   isExpanded ? "justify-between px-1" : "justify-center px-0"
                 } ${
@@ -335,7 +326,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {isExpanded && (
                   <span className="relative z-10 pr-2 font-mono text-[10px] text-zinc-400">{flows.length}</span>
                 )}
-              </button>
+              </Link>
 
               {/* Animated Inline Tree-Branch Submenu */}
               <animated.div style={treeSpring} className="overflow-hidden">
@@ -347,8 +338,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       <Link
                         key={sub.href}
                         href={sub.href}
-                        prefetch
-                        onClick={(e) => handleNav(e, sub.href)}
+                        onClick={closeNavMenus}
                         className={`relative flex items-center rounded-lg px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors duration-200 ${
                           active
                             ? "text-indigo-700 dark:text-indigo-300"
@@ -389,8 +379,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                           <Link
                             key={sub.href}
                             href={sub.href}
-                            prefetch
-                            onClick={(e) => handleNav(e, sub.href)}
+                            onClick={closeNavMenus}
                             className={`relative block rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
                               active
                                 ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300"
@@ -415,9 +404,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Link
                   key={item.href}
                   href={item.href}
-                  prefetch
                   title={item.label}
-                  onClick={(e) => handleNav(e, item.href)}
+                  onClick={closeNavMenus}
                   className={`relative flex h-9 items-center rounded-xl text-xs font-medium transition-colors duration-200 ${
                     isExpanded ? "gap-2 px-1" : "justify-center px-0"
                   } ${
@@ -498,12 +486,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-screen flex-col lg:flex-row">
-      {isPending && (
-        <div className="fixed inset-x-0 top-0 z-50 h-[2px] bg-indigo-100 dark:bg-indigo-950">
-          <div className="h-full w-1/2 animate-pulse bg-indigo-600" />
-        </div>
-      )}
-
       {/* Mobile Header */}
       <div className="canvas-card flex h-13 items-center justify-between rounded-none border-x-0 border-t-0 px-4 lg:hidden">
         <Link href="/" className="flex items-center gap-2 font-semibold text-zinc-900 dark:text-white">

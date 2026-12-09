@@ -4,8 +4,7 @@ import { ensureSeeded } from "@/lib/seed";
 import { getCurrentUser } from "@/lib/auth";
 
 export async function GET() {
-  await ensureSeeded();
-  const user = await getCurrentUser();
+  const [, user] = await Promise.all([ensureSeeded(), getCurrentUser()]);
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
