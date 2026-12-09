@@ -23,6 +23,8 @@ import {
 import { useAppSelector } from "@/store";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { SpringFadeIn, SpringTabs } from "@/components/ui/SpringMotion";
+import { AgentModelIcon } from "@/components/icons/BrandIcons";
+import { findConnectorByToolName } from "@/lib/connectors";
 import type { StudioAgentSandboxLog, StudioWorkflowRun } from "@/store/studioSlice";
 
 const NODE_VISUAL_META: Record<
@@ -296,7 +298,7 @@ function RunsContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const filterFlowId = searchParams.get("flowId");
-  const { workflowRuns, sandboxRuns, flows } = useAppSelector((s) => s.studio);
+  const { workflowRuns, sandboxRuns, flows, agents, tools } = useAppSelector((s) => s.studio);
   const [tab, setTab] = useState<"workflows" | "sandbox">("workflows");
   const [liveWorkflowRuns, setLiveWorkflowRuns] = useState<StudioWorkflowRun[] | null>(null);
   const [liveSandboxRuns, setLiveSandboxRuns] = useState<StudioAgentSandboxLog[] | null>(null);
@@ -336,6 +338,16 @@ function RunsContent() {
   }, [sbList, selectedSandboxRunId]);
 
   const activeWorkflowRun = wfList.find((r) => r.id === selectedWorkflowRunId) ?? wfList[0] ?? null;
+  const activeFlowDef = useMemo(
+    () => (activeWorkflowRun ? flows.find((f) => f.id === activeWorkflowRun.workflowId) : undefined),
+    [flows, activeWorkflowRun]
+  );
+  const activeNodeDefMap = useMemo(
+    () => new Map((activeFlowDef?.nodes ?? []).map((n) => [n.id, n])),
+    [activeFlowDef]
+  );
+  const agentMap = useMemo(() => new Map(agents.map((a) => [a.id, a])), [agents]);
+  const toolMap = useMemo(() => new Map(tools.map((t) => [t.id, t])), [tools]);
   const activeNodeLogs = activeWorkflowRun?.nodeLogs ?? [];
   const activeNodeStep =
     activeNodeLogs.find((n) => n.id === selectedNodeStepId) ??
@@ -608,6 +620,15 @@ function RunsContent() {
                             const meta =
                               NODE_VISUAL_META[step.nodeType] ?? NODE_VISUAL_META.agent;
                             const Icon = meta.icon;
+                            const nodeDef = activeNodeDefMap.get(step.nodeId);
+                            const stepLabel = String(nodeDef?.data?.label || step.nodeId);
+                            const assignedAgent = nodeDef?.data?.agentId
+                              ? agentMap.get(String(nodeDef.data.agentId))
+                              : undefined;
+                            const assignedToolName = nodeDef?.data?.toolId
+                              ? toolMap.get(String(nodeDef.data.toolId))?.name
+                              : ((nodeDef?.data as Record<string, unknown> | undefined)?.toolName as string | undefined);
+                            const connector = findConnectorByToolName(assignedToolName);
                             const isSelected = activeNodeStep?.id === step.id;
                             const isError = Boolean(step.error) || step.status === "FAILED";
                             return (
@@ -615,7 +636,7 @@ function RunsContent() {
                                 <button
                                   type="button"
                                   onClick={() => setSelectedNodeStepId(step.id)}
-                                  className={`canvas-card flex w-44 flex-col rounded-xl p-3 text-left transition-all ${
+                                  className={`canvas-card flex w-48 flex-col rounded-xl p-3 text-left transition-all ${
                                     isSelected
                                       ? "border-indigo-600 ring-2 ring-indigo-600/20 dark:border-indigo-500"
                                       : isError
@@ -628,7 +649,20 @@ function RunsContent() {
                                       <span
                                         className={`flex h-6 w-6 items-center justify-center rounded-lg border ${meta.color}`}
                                       >
-                                        <Icon className="h-3.5 w-3.5" />
+                                        {step.nodeType === "agent" && assignedAgent?.model ? (
+                                          <AgentModelIcon model={assignedAgent.model} className="h-3.5 w-3.5" />
+                                        ) : step.nodeType === "tool" && connector ? (
+                                          /* eslint-disable-next-line @next/next/no-img-element */
+                                          <img
+                                            src={connector.iconUrl}
+                                            alt={connector.label}
+                                            className={`h-3.5 w-3.5 object-contain ${
+                                              connector.invertOnDark ? "dark:invert" : ""
+                                            }`}
+                                          />
+                                        ) : (
+                                          <Icon className="h-3.5 w-3.5" />
+                                        )}
                                       </span>
                                       <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
                                         {meta.label}
@@ -642,8 +676,8 @@ function RunsContent() {
                                       <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
                                     )}
                                   </div>
-                                  <div className="mt-2 truncate font-mono text-xs font-semibold text-zinc-900 dark:text-white">
-                                    {step.nodeId}
+                                  <div className="mt-2 truncate text-xs font-semibold text-zinc-900 dark:text-white">
+                                    {stepLabel}
                                   </div>
                                   <div className="mt-1 flex items-center justify-between font-mono text-[10px] text-zinc-500 dark:text-zinc-400">
                                     <span>{step.durationMs ?? 0}ms</span>
@@ -680,7 +714,7 @@ function RunsContent() {
                               Step Output ·
                             </span>
                             <code className="rounded-md bg-indigo-50 px-2 py-0.5 font-mono text-xs font-semibold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
-                              {activeNodeStep.nodeId}
+                              {String(activeNodeDefMap.get(activeNodeStep.nodeId)?.data?.label || activeNodeStep.nodeId)}
                             </code>
                           </div>
                         }
