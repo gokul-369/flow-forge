@@ -700,6 +700,31 @@ function StructuredValue({ value, depth = 0 }: { value: unknown; depth?: number 
   return <CodeBlock code={JSON.stringify(value, null, 2)} language="json" />;
 }
 
+function flattenSimpleEntries(
+  obj: Record<string, unknown>,
+  prefix = ""
+): Array<[string, unknown]> {
+  const result: Array<[string, unknown]> = [];
+  for (const [k, v] of Object.entries(obj)) {
+    const label = prefix ? `${prefix} · ${humanizeKey(k)}` : humanizeKey(k);
+    if (
+      v !== null &&
+      typeof v === "object" &&
+      !Array.isArray(v) &&
+      Object.keys(v).length > 0 &&
+      Object.keys(v).length <= 3 &&
+      Object.values(v).every(
+        (child) => child === null || ["string", "number", "boolean"].includes(typeof child)
+      )
+    ) {
+      result.push(...flattenSimpleEntries(v as Record<string, unknown>, label));
+    } else {
+      result.push([label, v]);
+    }
+  }
+  return result;
+}
+
 function StructuredDataView({ data, depth = 0 }: { data: unknown; depth?: number }) {
   if (Array.isArray(data)) {
     return <StructuredValue value={data} depth={depth} />;
@@ -708,27 +733,30 @@ function StructuredDataView({ data, depth = 0 }: { data: unknown; depth?: number
     return <StructuredValue value={data} depth={depth} />;
   }
 
-  const entries = Object.entries(data as Record<string, unknown>);
+  const entries = flattenSimpleEntries(data as Record<string, unknown>);
   if (entries.length === 0) {
     return <span className="text-xs text-zinc-400">Empty object</span>;
   }
 
   return (
     <div className="divide-y divide-[#EFECE6] dark:divide-[#2C2C38]">
-      {entries.map(([k, v]) => {
+      {entries.map(([label, v]) => {
         const isComplex =
           v !== null &&
           typeof v === "object" &&
           (!Array.isArray(v) || v.some((x) => typeof x === "object" && x !== null));
         return (
           <div
-            key={k}
+            key={label}
             className={`py-2 first:pt-0 last:pb-0 ${
               isComplex ? "space-y-1.5" : "flex flex-col gap-1 sm:flex-row sm:items-start sm:gap-4"
             }`}
           >
-            <div className="w-40 shrink-0 text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
-              {humanizeKey(k)}
+            <div
+              title={label}
+              className="sm:w-52 shrink-0 truncate whitespace-nowrap text-[11px] font-semibold text-zinc-500 dark:text-zinc-400"
+            >
+              {label}
             </div>
             <div className="min-w-0 flex-1">
               <StructuredValue value={v} depth={depth} />
