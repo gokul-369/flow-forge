@@ -26,6 +26,7 @@ import {
   Copy,
   GitFork,
   Loader2,
+  Pencil,
   Play,
   PlayCircle,
   Plus,
@@ -130,6 +131,7 @@ export function FlowCanvas() {
 
   const [selectedFlowId, setSelectedFlowId] = useState<string | null>(null);
   const [flowName, setFlowName] = useState("");
+  const [editingFlowName, setEditingFlowName] = useState(false);
 
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
@@ -587,36 +589,68 @@ console.log(data.output);`;
       <div className="canvas-surface relative flex-1 overflow-hidden rounded-2xl">
         {/* Top-Left Floating Flow Switcher Pill */}
         <div className="canvas-card absolute top-3.5 left-3.5 z-20 flex flex-wrap items-center gap-2 rounded-2xl p-1.5 shadow-md">
-          <div className="w-48">
-            <CustomSelect
-              value={selectedFlowId ?? ""}
-              onChange={(val) => {
-                const found = flows.find((f) => f.id === val);
-                if (found) loadFlowIntoCanvas(found);
-              }}
-              options={flows.map((f) => ({ value: f.id, label: f.name }))}
-              placeholder="Select flow..."
-            />
-          </div>
-          <div className="w-40">
-            <CustomInput
-              value={flowName}
-              onChange={setFlowName}
-              placeholder="Workflow name"
-            />
-          </div>
+          {editingFlowName ? (
+            <div className="flex items-center gap-1.5 pl-1">
+              <div className="w-52">
+                <CustomInput
+                  value={flowName}
+                  onChange={setFlowName}
+                  placeholder="Workflow name"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingFlowName(false)}
+                title="Done renaming"
+                className="inline-flex h-9 items-center gap-1 rounded-xl bg-indigo-600 px-2.5 text-xs font-medium text-white transition hover:bg-indigo-700"
+              >
+                <Check className="h-3.5 w-3.5" />
+                Done
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="w-56">
+                <CustomSelect
+                  value={selectedFlowId ?? ""}
+                  onChange={(val) => {
+                    const found = flows.find((f) => f.id === val);
+                    if (found) loadFlowIntoCanvas(found);
+                  }}
+                  options={flows.map((f) => ({
+                    value: f.id,
+                    label: f.id === selectedFlowId && flowName ? flowName : f.name,
+                    sublabel: `${f.nodes?.length ?? 0} nodes · ${f.edges?.length ?? 0} edges`,
+                  }))}
+                  placeholder="Select flow..."
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingFlowName(true)}
+                disabled={!selectedFlowId}
+                title="Rename current flow"
+                className="canvas-subcard inline-flex h-9 items-center gap-1.5 rounded-xl px-2.5 text-xs font-medium text-zinc-600 transition hover:border-indigo-400 hover:text-indigo-600 disabled:opacity-40 dark:text-zinc-300 dark:hover:text-indigo-400"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Rename</span>
+              </button>
+            </>
+          )}
+          <div className="h-5 w-px bg-zinc-200 dark:bg-zinc-700" />
           <button
             type="button"
             onClick={handleCreateFlow}
             disabled={creatingFlow}
-            title="New Flow"
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#E4E2DA] bg-zinc-50 text-zinc-700 transition hover:bg-zinc-100 hover:text-zinc-900 disabled:opacity-50"
+            title="Create New Flow"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-indigo-600 px-3 text-xs font-medium text-white transition hover:bg-indigo-700 disabled:opacity-50"
           >
             {creatingFlow ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
             ) : (
-              <Plus className="h-4 w-4" />
+              <Plus className="h-3.5 w-3.5" />
             )}
+            <span>New Flow</span>
           </button>
         </div>
 
