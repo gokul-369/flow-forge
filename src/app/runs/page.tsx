@@ -328,7 +328,7 @@ function RunsContent() {
   }
 
   return (
-    <SpringFadeIn className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-6 py-6 lg:h-screen lg:overflow-hidden">
+    <SpringFadeIn className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-6 py-6 lg:h-[100dvh] lg:max-h-[100dvh] lg:flex-none lg:overflow-hidden">
       {/* Header Toolbar */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
@@ -431,7 +431,7 @@ function RunsContent() {
             opacity: style.opacity,
             transform: style.x.to((x) => `translateX(${x}px)`),
           }}
-          className="flex min-h-0 flex-1 flex-col gap-5 lg:flex-row"
+          className="flex min-h-0 flex-1 flex-col gap-5 lg:flex-row lg:overflow-hidden"
         >
           {currentTab === "workflows" ? (
             wfList.length === 0 ? (
@@ -447,7 +447,7 @@ function RunsContent() {
             ) : (
               <>
                 {/* Left Pane: Run History List */}
-                <aside className="canvas-card flex min-h-0 w-full shrink-0 flex-col rounded-2xl p-4 lg:h-full lg:w-[340px]">
+                <aside className="canvas-card flex min-h-0 w-full shrink-0 flex-col rounded-2xl p-4 lg:h-full lg:w-[340px] lg:overflow-hidden">
                   <div className="mb-3 flex items-center justify-between px-1">
                     <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                       Run History ({wfTotal ?? wfList.length})
@@ -543,7 +543,7 @@ function RunsContent() {
 
                 {/* Right Pane: Visual Flow Execution Detail */}
                 {activeWorkflowRun && (
-                  <section className="canvas-card flex min-h-0 min-w-0 flex-1 flex-col gap-4 rounded-2xl p-6 lg:h-full">
+                  <section className="canvas-card flex min-h-0 min-w-0 flex-1 flex-col gap-4 rounded-2xl p-6 lg:h-full lg:overflow-hidden">
                     {/* Summary Header */}
                     <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#EFECE6] pb-4 dark:border-[#2C2C38]">
                       <div>
@@ -743,7 +743,7 @@ function RunsContent() {
           ) : (
             <>
               {/* Left Pane: Sandbox Runs List */}
-              <aside className="canvas-card flex min-h-0 w-full shrink-0 flex-col rounded-2xl p-4 lg:h-full lg:w-[340px]">
+              <aside className="canvas-card flex min-h-0 w-full shrink-0 flex-col rounded-2xl p-4 lg:h-full lg:w-[340px] lg:overflow-hidden">
                 <div className="mb-3 px-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                   Sandbox History ({sbTotal ?? sbList.length})
                 </div>
@@ -813,7 +813,7 @@ function RunsContent() {
 
               {/* Right Pane: Sandbox Detail */}
               {activeSandboxRun && (
-                <section className="canvas-card flex min-h-0 min-w-0 flex-1 flex-col gap-4 rounded-2xl p-6 lg:h-full">
+                <section className="canvas-card flex min-h-0 min-w-0 flex-1 flex-col gap-4 rounded-2xl p-6 lg:h-full lg:overflow-hidden">
                   <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#EFECE6] pb-4 dark:border-[#2C2C38]">
                     <div>
                       <h2 className="font-display text-lg font-semibold text-zinc-900 dark:text-white">
