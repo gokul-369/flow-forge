@@ -22,7 +22,7 @@ import {
 import { useAppDispatch, useAppSelector } from "@/store";
 import { logoutStudio } from "@/store/studioSlice";
 import { LoginScreen } from "@/components/LoginScreen";
-import { AgentModelIcon } from "@/components/icons/BrandIcons";
+import { AgentModelIcon, FlowForgeLogo } from "@/components/icons/BrandIcons";
 
 const navItems = [
   { href: "/", label: "Overview", icon: LayoutGrid },
@@ -226,9 +226,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           onClick={closeNavMenus}
           className="flex h-10 items-center gap-2.5 px-0.5"
         >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-xs font-bold text-white shadow-xs">
-            FF
-          </span>
+          <FlowForgeLogo className="h-9 w-9 shrink-0 shadow-xs" />
           {isExpanded && (
             <div className="overflow-hidden whitespace-nowrap">
               <div className="font-display text-sm font-bold tracking-tight text-zinc-900 dark:text-white">
@@ -406,9 +404,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Mobile Header */}
       <div className="canvas-card flex h-13 items-center justify-between rounded-none border-x-0 border-t-0 px-4 lg:hidden">
         <Link href="/" className="flex items-center gap-2 font-semibold text-zinc-900 dark:text-white">
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-600 text-[11px] font-bold text-white">
-            FF
-          </span>
+          <FlowForgeLogo className="h-7 w-7 shrink-0" />
           <span className="font-display text-sm">FlowForge</span>
         </Link>
         <div className="flex items-center gap-2">

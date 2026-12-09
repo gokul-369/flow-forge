@@ -4,6 +4,7 @@ import { useState } from "react";
 import { KeyRound, Loader2, Lock, Mail } from "lucide-react";
 import { CustomInput } from "@/components/ui/CustomInput";
 import { SpringFadeIn } from "@/components/ui/SpringMotion";
+import { FlowForgeLogo } from "@/components/icons/BrandIcons";
 import { useAppDispatch } from "@/store";
 import { fetchStudioData, setUser } from "@/store/studioSlice";
 
@@ -43,9 +44,7 @@ export function LoginScreen() {
       <SpringFadeIn className="w-full max-w-md">
         <div className="canvas-card rounded-2xl p-8">
           <div className="mb-6 flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-sm font-bold text-white">
-              FF
-            </span>
+            <FlowForgeLogo className="h-10 w-10 shrink-0 shadow-xs" />
             <div>
               <h1 className="font-display text-lg font-semibold text-zinc-900 dark:text-white">
                 Sign in to FlowForge
