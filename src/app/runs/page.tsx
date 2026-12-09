@@ -125,7 +125,7 @@ function PayloadCard({
         </button>
       </div>
       <div
-        className={`canvas-subcard ${maxHeight} min-h-0 overflow-y-auto rounded-2xl p-4 ${
+        className={`canvas-subcard ${maxHeight} min-h-0 overflow-y-auto rounded-2xl p-4 [scrollbar-width:thin] ${
           error ? "border-red-300 dark:border-red-500/40" : ""
         }`}
       >
@@ -328,7 +328,7 @@ function RunsContent() {
   }
 
   return (
-    <SpringFadeIn className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-6 py-6 lg:h-[100dvh] lg:max-h-[100dvh] lg:flex-none lg:overflow-hidden">
+    <SpringFadeIn className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-6 py-5 lg:h-[calc(100vh-16px)] lg:max-h-[calc(100vh-16px)] lg:flex-none lg:overflow-hidden">
       {/* Header Toolbar */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
@@ -545,7 +545,7 @@ function RunsContent() {
                 {activeWorkflowRun && (
                   <section className="canvas-card flex min-h-0 min-w-0 flex-1 flex-col gap-4 rounded-2xl p-6 lg:h-full lg:overflow-hidden">
                     {/* Summary Header */}
-                    <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#EFECE6] pb-4 dark:border-[#2C2C38]">
+                    <div className="flex shrink-0 flex-wrap items-start justify-between gap-4 border-b border-[#EFECE6] pb-4 dark:border-[#2C2C38]">
                       <div>
                         <div className="flex items-center gap-2.5">
                           <h2 className="font-display text-lg font-semibold text-zinc-900 dark:text-white">
@@ -609,7 +609,7 @@ function RunsContent() {
                     </div>
 
                     {/* Visual Flow Pipeline */}
-                    <div>
+                    <div className="shrink-0">
                       <div className="mb-2.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                         Execution Flow (Click a node to inspect)
                       </div>
@@ -704,7 +704,7 @@ function RunsContent() {
                         </span>
                       }
                       value={activeWorkflowRun.input}
-                      maxHeight="max-h-[140px]"
+                      maxHeight="max-h-[240px]"
                     />
 
                     {/* Selected Step Output Inspector */}
@@ -814,7 +814,7 @@ function RunsContent() {
               {/* Right Pane: Sandbox Detail */}
               {activeSandboxRun && (
                 <section className="canvas-card flex min-h-0 min-w-0 flex-1 flex-col gap-4 rounded-2xl p-6 lg:h-full lg:overflow-hidden">
-                  <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#EFECE6] pb-4 dark:border-[#2C2C38]">
+                  <div className="flex shrink-0 flex-wrap items-start justify-between gap-4 border-b border-[#EFECE6] pb-4 dark:border-[#2C2C38]">
                     <div>
                       <h2 className="font-display text-lg font-semibold text-zinc-900 dark:text-white">
                         {activeSandboxRun.agent?.name ?? "Sandbox Run"}
@@ -834,7 +834,7 @@ function RunsContent() {
                       </span>
                     }
                     value={activeSandboxRun.input}
-                    maxHeight="max-h-[160px]"
+                    maxHeight="max-h-[240px]"
                   />
 
                   <PayloadCard
