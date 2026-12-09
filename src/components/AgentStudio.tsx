@@ -28,6 +28,7 @@ import { CustomTextarea } from "@/components/ui/CustomTextarea";
 import { CustomSelect, type SelectOption } from "@/components/ui/CustomSelect";
 import { CustomSlider } from "@/components/ui/CustomSlider";
 import { InfoTip } from "@/components/ui/InfoTip";
+import { InfiniteScrollList } from "@/components/ui/InfiniteScrollList";
 import { ContextMenu } from "@/components/ui/ContextMenu";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -403,88 +404,88 @@ export function AgentStudio() {
           />
         </div>
 
-        <div className="space-y-2">
-          {!initialized ? (
-            <>
-              <Skeleton className="h-20 w-full rounded-xl" />
-              <Skeleton className="h-20 w-full rounded-xl" />
-            </>
-          ) : filteredAgents.length === 0 ? (
+        <InfiniteScrollList
+          items={filteredAgents}
+          keyExtractor={(a) => a.id}
+          pageSize={15}
+          loading={!initialized}
+          skeletonCount={3}
+          className="space-y-2"
+          renderSkeleton={() => <Skeleton className="h-20 w-full rounded-xl" />}
+          emptyState={
             <div className="rounded-xl border border-dashed border-[#E4E2DA] p-6 text-center text-xs text-zinc-400 dark:border-[#2C2C38]">
               No agents match &ldquo;{searchQuery}&rdquo;.
             </div>
-          ) : (
-            filteredAgents.map((a) => {
-              const isSelected = selectedId === a.id;
-              const isDeleting = deletingId === a.id;
+          }
+          renderItem={(a) => {
+            const isSelected = selectedId === a.id;
+            const isDeleting = deletingId === a.id;
 
-              return (
-                <div
-                  key={a.id}
-                  onContextMenu={(e) => {
-                    e.preventDefault();
-                    setMenuState({ x: e.clientX, y: e.clientY, agent: a });
-                  }}
-                  className={`group relative rounded-xl border p-3 transition-all duration-200 ${
-                    isSelected
-                      ? "border-indigo-500/60 bg-white shadow-xs dark:border-indigo-500/60 dark:bg-[#191A22]"
-                      : "border-[#EFECE6] bg-white hover:border-indigo-400 dark:border-[#2C2C38] dark:bg-[#14141A] dark:hover:border-indigo-500/60"
-                  } ${isDeleting ? "opacity-50" : ""}`}
-                >
-                  {isSelected && (
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute left-0 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-r-full bg-indigo-600 dark:bg-indigo-400"
-                    />
-                  )}
-                  <div className="flex items-start gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => selectAgent(a.id)}
-                      className="flex min-w-0 flex-1 items-start gap-2.5 text-left"
-                    >
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#E4E2DA] bg-white dark:border-[#2C2C38] dark:bg-[#191920]">
-                        <AgentModelIcon model={a.model} className="h-4.5 w-4.5" />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-semibold text-zinc-900 dark:text-white">
-                          {a.name}
-                        </div>
-                        <div className="mt-1.5 flex flex-nowrap items-center gap-1.5">
-                          <span className="inline-flex min-w-0 flex-1 items-center gap-1 rounded-md border border-[#E4E2DA] bg-white px-1.5 py-0.5 font-mono text-[10px] text-zinc-600 dark:border-[#2C2C38] dark:bg-[#191920] dark:text-zinc-300">
-                            <Cpu className="h-2.5 w-2.5 shrink-0 text-indigo-600 dark:text-indigo-400" />
-                            <span className="truncate">{a.model}</span>
-                          </span>
-                          <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#E4E2DA] bg-white px-1.5 py-0.5 text-[10px] text-zinc-500 dark:border-[#2C2C38] dark:bg-[#191920] dark:text-zinc-400">
-                            <Wrench className="h-2.5 w-2.5 text-sky-600 dark:text-sky-400" />
-                            {a.tools.length}
-                          </span>
-                        </div>
+            return (
+              <div
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  setMenuState({ x: e.clientX, y: e.clientY, agent: a });
+                }}
+                className={`group relative rounded-xl border p-3 transition-all duration-200 ${
+                  isSelected
+                    ? "border-indigo-500/60 bg-white shadow-xs dark:border-indigo-500/60 dark:bg-[#191A22]"
+                    : "border-[#EFECE6] bg-white hover:border-indigo-400 dark:border-[#2C2C38] dark:bg-[#14141A] dark:hover:border-indigo-500/60"
+                } ${isDeleting ? "opacity-50" : ""}`}
+              >
+                {isSelected && (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-0 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-r-full bg-indigo-600 dark:bg-indigo-400"
+                  />
+                )}
+                <div className="flex items-start gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => selectAgent(a.id)}
+                    className="flex min-w-0 flex-1 items-start gap-2.5 text-left"
+                  >
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#E4E2DA] bg-white dark:border-[#2C2C38] dark:bg-[#191920]">
+                      <AgentModelIcon model={a.model} className="h-4.5 w-4.5" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm font-semibold text-zinc-900 dark:text-white">
+                        {a.name}
                       </div>
-                    </button>
+                      <div className="mt-1.5 flex flex-nowrap items-center gap-1.5">
+                        <span className="inline-flex min-w-0 flex-1 items-center gap-1 rounded-md border border-[#E4E2DA] bg-white px-1.5 py-0.5 font-mono text-[10px] text-zinc-600 dark:border-[#2C2C38] dark:bg-[#191920] dark:text-zinc-300">
+                          <Cpu className="h-2.5 w-2.5 shrink-0 text-indigo-600 dark:text-indigo-400" />
+                          <span className="truncate">{a.model}</span>
+                        </span>
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#E4E2DA] bg-white px-1.5 py-0.5 text-[10px] text-zinc-500 dark:border-[#2C2C38] dark:bg-[#191920] dark:text-zinc-400">
+                          <Wrench className="h-2.5 w-2.5 text-sky-600 dark:text-sky-400" />
+                          {a.tools.length}
+                        </span>
+                      </div>
+                    </div>
+                  </button>
 
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        const rect = e.currentTarget.getBoundingClientRect();
-                        setMenuState({ x: rect.right - 160, y: rect.bottom + 4, agent: a });
-                      }}
-                      className="rounded-md p-1 text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-white/[0.08] dark:hover:text-white"
-                      title="Agent actions"
-                    >
-                      {isDeleting ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <MoreVertical className="h-3.5 w-3.5" />
-                      )}
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      setMenuState({ x: rect.right - 160, y: rect.bottom + 4, agent: a });
+                    }}
+                    className="rounded-md p-1 text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-white/[0.08] dark:hover:text-white"
+                    title="Agent actions"
+                  >
+                    {isDeleting ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <MoreVertical className="h-3.5 w-3.5" />
+                    )}
+                  </button>
                 </div>
-              );
-            })
-          )}
-        </div>
+              </div>
+            );
+          }}
+        />
       </aside>
 
       {/* Center: Liquid-Expanding Agent Crafter */}

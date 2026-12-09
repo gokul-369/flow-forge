@@ -20,6 +20,7 @@ import { CustomTextarea } from "@/components/ui/CustomTextarea";
 import { CustomCheckbox } from "@/components/ui/CustomCheckbox";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { InfiniteScrollList } from "@/components/ui/InfiniteScrollList";
 import { SpringFadeIn, SpringTabs } from "@/components/ui/SpringMotion";
 import { ProviderBrandIcon } from "@/components/icons/BrandIcons";
 import { APP_CONNECTOR_TILES, findConnectorByToolName } from "@/lib/connectors";
@@ -389,15 +390,21 @@ export default function IntegrationsPage() {
             <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
               Connected Providers
             </h2>
-            {!initialized ? (
-              <>
-                <Skeleton className="h-20 w-full rounded-2xl" />
-                <Skeleton className="h-20 w-full rounded-2xl" />
-              </>
-            ) : (
-              integrations.map((item) => (
+            <InfiniteScrollList
+              items={integrations}
+              keyExtractor={(item) => item.id}
+              pageSize={12}
+              loading={!initialized}
+              skeletonCount={2}
+              className="space-y-3"
+              renderSkeleton={() => <Skeleton className="h-20 w-full rounded-2xl" />}
+              emptyState={
+                <div className="rounded-2xl border border-dashed border-[#E4E2DA] p-6 text-center text-xs text-zinc-400 dark:border-[#2C2C38]">
+                  No providers connected yet.
+                </div>
+              }
+              renderItem={(item) => (
                 <div
-                  key={item.id}
                   className="canvas-card flex items-center justify-between rounded-2xl p-4 transition hover:border-indigo-400 dark:hover:border-indigo-500/60"
                 >
                   <div className="flex items-center gap-3.5">
@@ -459,8 +466,8 @@ export default function IntegrationsPage() {
                     </button>
                   </div>
                 </div>
-              ))
-            )}
+              )}
+            />
           </div>
 
           <form
@@ -620,104 +627,108 @@ export default function IntegrationsPage() {
               placeholder="Filter tools by name..."
               icon={<Search className="h-3.5 w-3.5" />}
             />
-            {!initialized ? (
-              <>
-                <Skeleton className="h-20 w-full rounded-2xl" />
-                <Skeleton className="h-20 w-full rounded-2xl" />
-              </>
-            ) : (
-              tools
-                .filter(
-                  (t) =>
-                    t.name.toLowerCase().includes(toolSearch.trim().toLowerCase()) ||
-                    t.description.toLowerCase().includes(toolSearch.trim().toLowerCase())
-                )
-                .map((t) => {
-                  const connector = findConnectorByToolName(t.name);
-                  const isEditing = editingToolId === t.id;
-                  const cfg = (t.config ?? {}) as { headers?: Record<string, string> };
-                  const hasToken = Boolean(cfg.headers?.Authorization || cfg.headers?.authorization);
-                  return (
-                    <div
-                      key={t.id}
-                      onClick={() => startEditTool(t)}
-                      className={`canvas-card flex items-center justify-between rounded-2xl p-4 transition ${
-                        t.type !== "BUILTIN" ? "cursor-pointer hover:border-indigo-400" : ""
-                      } ${
-                        isEditing
-                          ? "border-indigo-600 ring-2 ring-indigo-600/15 dark:border-indigo-500"
-                          : ""
-                      }`}
-                    >
-                      <div className="flex min-w-0 items-center gap-3">
-                        <span className="canvas-subcard flex h-10 w-10 shrink-0 items-center justify-center rounded-xl p-2 text-sky-700 dark:text-sky-400">
-                          {connector ? (
-                            /* eslint-disable-next-line @next/next/no-img-element */
-                            <img
-                              src={connector.iconUrl}
-                              alt={connector.label}
-                              className={`h-full w-full object-contain ${
-                                connector.invertOnDark ? "dark:invert" : ""
-                              }`}
-                            />
-                          ) : (
-                            <Wrench className="h-4 w-4" />
-                          )}
-                        </span>
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <code className="truncate text-sm font-semibold text-zinc-900 dark:text-white">
-                              {t.name}
-                            </code>
-                            <span className="canvas-subcard rounded-full px-2 py-0.5 text-[10px] text-zinc-600 dark:text-zinc-300">
-                              {t.type === "BUILTIN" ? "Built-in" : "HTTP"}
-                            </span>
-                            {t.type !== "BUILTIN" && (
-                              <span
-                                className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                                  hasToken
-                                    ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400"
-                                    : "bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300"
-                                }`}
-                              >
-                                {hasToken ? "Auth Set" : "No Auth"}
-                              </span>
-                            )}
-                          </div>
-                          <p className="mt-0.5 line-clamp-1 text-xs text-zinc-500 dark:text-zinc-400">
-                            {t.description}
-                          </p>
-                        </div>
-                      </div>
-                      {t.type !== "BUILTIN" && (
-                        <div className="ml-2 flex shrink-0 items-center gap-1">
-                          <span
-                            title="Click to edit"
-                            className="rounded-lg p-1.5 text-zinc-400 hover:text-indigo-600"
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
+            <InfiniteScrollList
+              items={tools.filter(
+                (t) =>
+                  t.name.toLowerCase().includes(toolSearch.trim().toLowerCase()) ||
+                  t.description.toLowerCase().includes(toolSearch.trim().toLowerCase())
+              )}
+              keyExtractor={(t) => t.id}
+              pageSize={12}
+              loading={!initialized}
+              skeletonCount={2}
+              className="space-y-3"
+              renderSkeleton={() => <Skeleton className="h-20 w-full rounded-2xl" />}
+              emptyState={
+                <div className="rounded-2xl border border-dashed border-[#E4E2DA] p-6 text-center text-xs text-zinc-400 dark:border-[#2C2C38]">
+                  No tools match your search.
+                </div>
+              }
+              renderItem={(t) => {
+                const connector = findConnectorByToolName(t.name);
+                const isEditing = editingToolId === t.id;
+                const cfg = (t.config ?? {}) as { headers?: Record<string, string> };
+                const hasToken = Boolean(cfg.headers?.Authorization || cfg.headers?.authorization);
+                return (
+                  <div
+                    onClick={() => startEditTool(t)}
+                    className={`canvas-card flex items-center justify-between rounded-2xl p-4 transition ${
+                      t.type !== "BUILTIN" ? "cursor-pointer hover:border-indigo-400" : ""
+                    } ${
+                      isEditing
+                        ? "border-indigo-600 ring-2 ring-indigo-600/15 dark:border-indigo-500"
+                        : ""
+                    }`}
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="canvas-subcard flex h-10 w-10 shrink-0 items-center justify-center rounded-xl p-2 text-sky-700 dark:text-sky-400">
+                        {connector ? (
+                          /* eslint-disable-next-line @next/next/no-img-element */
+                          <img
+                            src={connector.iconUrl}
+                            alt={connector.label}
+                            className={`h-full w-full object-contain ${
+                              connector.invertOnDark ? "dark:invert" : ""
+                            }`}
+                          />
+                        ) : (
+                          <Wrench className="h-4 w-4" />
+                        )}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <code className="truncate text-sm font-semibold text-zinc-900 dark:text-white">
+                            {t.name}
+                          </code>
+                          <span className="canvas-subcard rounded-full px-2 py-0.5 text-[10px] text-zinc-600 dark:text-zinc-300">
+                            {t.type === "BUILTIN" ? "Built-in" : "HTTP"}
                           </span>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setDeleteToolTarget(t);
-                            }}
-                            disabled={deletingToolId === t.id}
-                            className="rounded-lg border border-[#E4E2DA] p-1.5 text-zinc-400 hover:border-red-300 hover:bg-red-50 hover:text-red-600 disabled:opacity-50 dark:border-[#2C2C38] dark:hover:bg-red-950/30 dark:hover:text-red-400"
-                          >
-                            {deletingToolId === t.id ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            ) : (
-                              <Trash2 className="h-3.5 w-3.5" />
-                            )}
-                          </button>
+                          {t.type !== "BUILTIN" && (
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                                hasToken
+                                  ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400"
+                                  : "bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300"
+                              }`}
+                            >
+                              {hasToken ? "Auth Set" : "No Auth"}
+                            </span>
+                          )}
                         </div>
-                      )}
+                        <p className="mt-0.5 line-clamp-1 text-xs text-zinc-500 dark:text-zinc-400">
+                          {t.description}
+                        </p>
+                      </div>
                     </div>
-                  );
-                })
-            )}
+                    {t.type !== "BUILTIN" && (
+                      <div className="ml-2 flex shrink-0 items-center gap-1">
+                        <span
+                          title="Click to edit"
+                          className="rounded-lg p-1.5 text-zinc-400 hover:text-indigo-600"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDeleteToolTarget(t);
+                          }}
+                          disabled={deletingToolId === t.id}
+                          className="rounded-lg border border-[#E4E2DA] p-1.5 text-zinc-400 hover:border-red-300 hover:bg-red-50 hover:text-red-600 disabled:opacity-50 dark:border-[#2C2C38] dark:hover:bg-red-950/30 dark:hover:text-red-400"
+                        >
+                          {deletingToolId === t.id ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Trash2 className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              }}
+            />
           </div>
 
           <form

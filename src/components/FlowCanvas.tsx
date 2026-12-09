@@ -49,6 +49,7 @@ import { CustomTextarea } from "@/components/ui/CustomTextarea";
 import { ContextMenu } from "@/components/ui/ContextMenu";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { InfiniteScrollList } from "@/components/ui/InfiniteScrollList";
 import { CodeBlock, FormattedOutput } from "@/components/ui/CodeBlock";
 import { useAppDispatch, useAppSelector } from "@/store";
 import {
@@ -565,16 +566,46 @@ console.log(data.output);`;
     setTimeout(() => setCopiedKey(null), 1500);
   }
 
+  const [flowRunsHasMore, setFlowRunsHasMore] = useState(false);
+  const [flowRunsLoadingMore, setFlowRunsLoadingMore] = useState(false);
+
   async function fetchSelectedFlowRuns(flowId: string) {
     setLoadingFlowRuns(true);
     try {
-      const res = await fetch(`/api/runs?workflowId=${encodeURIComponent(flowId)}`);
+      const res = await fetch(
+        `/api/runs?type=workflows&limit=15&wfOffset=0&workflowId=${encodeURIComponent(flowId)}`,
+        { cache: "no-store" }
+      );
       if (res.ok) {
         const data = await res.json();
         setFlowRunsList(data.workflowRuns ?? []);
+        setFlowRunsHasMore(Boolean(data.pagination?.wfHasMore));
       }
     } finally {
       setLoadingFlowRuns(false);
+    }
+  }
+
+  async function loadMoreSelectedFlowRuns() {
+    if (!selectedFlowId || flowRunsLoadingMore || !flowRunsHasMore) return;
+    setFlowRunsLoadingMore(true);
+    try {
+      const res = await fetch(
+        `/api/runs?type=workflows&limit=15&wfOffset=${displayedFlowRuns.length}&workflowId=${encodeURIComponent(selectedFlowId)}`,
+        { cache: "no-store" }
+      );
+      if (res.ok) {
+        const data = await res.json();
+        const nextItems: StudioWorkflowRun[] = data.workflowRuns ?? [];
+        setFlowRunsList((prev) => {
+          const base = prev ?? [];
+          const seen = new Set(base.map((r) => r.id));
+          return [...base, ...nextItems.filter((r) => !seen.has(r.id))];
+        });
+        setFlowRunsHasMore(Boolean(data.pagination?.wfHasMore) && nextItems.length > 0);
+      }
+    } finally {
+      setFlowRunsLoadingMore(false);
     }
   }
 
@@ -1021,52 +1052,56 @@ console.log(data.output);`;
                       </div>
                     </div>
 
-                    {loadingFlowRuns && displayedFlowRuns.length === 0 ? (
-                      <div className="space-y-2">
-                        <Skeleton className="h-14 w-full rounded-xl" />
-                        <Skeleton className="h-14 w-full rounded-xl" />
-                      </div>
-                    ) : displayedFlowRuns.length === 0 ? (
-                      <div className="canvas-subcard rounded-xl p-6 text-center text-xs text-zinc-400">
-                        No runs yet for this workflow. Click <strong>Run</strong> or invoke its API endpoint.
-                      </div>
-                    ) : (
-                      <div className="space-y-2">
-                        {displayedFlowRuns.map((run) => {
-                          const dur =
-                            run.completedAt && run.startedAt
-                              ? new Date(run.completedAt).getTime() - new Date(run.startedAt).getTime()
-                              : (run.nodeLogs ?? []).reduce((a, n) => a + (n.durationMs ?? 0), 0);
-                          return (
-                            <Link
-                              key={run.id}
-                              href={`/runs?flowId=${selectedFlowId ?? ""}`}
-                              className="canvas-subcard flex items-center justify-between rounded-xl p-3 transition hover:border-indigo-400"
-                            >
-                              <div className="flex min-w-0 items-center gap-2.5">
-                                {run.status === "COMPLETED" ? (
-                                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                                ) : (
-                                  <XCircle className="h-4 w-4 shrink-0 text-red-600 dark:text-red-400" />
-                                )}
-                                <div className="min-w-0">
-                                  <div className="flex items-center gap-2 text-xs font-semibold text-zinc-900 dark:text-white">
-                                    <span>{run.status}</span>
-                                    <span className="font-mono text-[10px] font-normal text-zinc-500">
-                                      {dur}ms · {run.nodeLogs?.length ?? 0} steps
-                                    </span>
-                                  </div>
-                                  <div className="mt-0.5 flex items-center gap-1 text-[10px] text-zinc-400">
-                                    <Clock className="h-2.5 w-2.5" />
-                                    {new Date(run.startedAt).toLocaleString()}
-                                  </div>
+                    <InfiniteScrollList
+                      items={displayedFlowRuns}
+                      keyExtractor={(run) => run.id}
+                      hasMore={flowRunsHasMore}
+                      loadingMore={flowRunsLoadingMore}
+                      onLoadMore={loadMoreSelectedFlowRuns}
+                      loading={loadingFlowRuns}
+                      skeletonCount={2}
+                      className="space-y-2"
+                      renderSkeleton={() => <Skeleton className="h-14 w-full rounded-xl" />}
+                      emptyState={
+                        <div className="canvas-subcard rounded-xl p-6 text-center text-xs text-zinc-400">
+                          No runs yet for this workflow. Click <strong>Run</strong> or invoke its API endpoint.
+                        </div>
+                      }
+                      renderItem={(run) => {
+                        const dur =
+                          run.completedAt && run.startedAt
+                            ? new Date(run.completedAt).getTime() - new Date(run.startedAt).getTime()
+                            : (run.nodeLogs ?? []).reduce((a, n) => a + (n.durationMs ?? 0), 0);
+                        return (
+                          <Link
+                            href={`/runs?flowId=${selectedFlowId ?? ""}`}
+                            className="canvas-subcard flex items-center justify-between rounded-xl p-3 transition hover:border-indigo-400"
+                          >
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              {run.status === "COMPLETED" ? (
+                                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                              ) : run.status === "RUNNING" ? (
+                                <Loader2 className="h-4 w-4 shrink-0 animate-spin text-indigo-600 dark:text-indigo-400" />
+                              ) : (
+                                <XCircle className="h-4 w-4 shrink-0 text-red-600 dark:text-red-400" />
+                              )}
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-2 text-xs font-semibold text-zinc-900 dark:text-white">
+                                  <span>{run.status}</span>
+                                  <span className="font-mono text-[10px] font-normal text-zinc-500">
+                                    {dur}ms · {run.nodeLogs?.length ?? 0} steps
+                                  </span>
+                                </div>
+                                <div className="mt-0.5 flex items-center gap-1 text-[10px] text-zinc-400">
+                                  <Clock className="h-2.5 w-2.5" />
+                                  {new Date(run.startedAt).toLocaleString()}
                                 </div>
                               </div>
-                            </Link>
-                          );
-                        })}
-                      </div>
-                    )}
+                            </div>
+                          </Link>
+                        );
+                      }}
+                    />
                   </div>
                 )}
 

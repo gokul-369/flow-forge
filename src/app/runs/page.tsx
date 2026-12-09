@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { animated, useTransition } from "@react-spring/web";
 import {
@@ -26,6 +26,8 @@ import { CustomSelect } from "@/components/ui/CustomSelect";
 import { SpringFadeIn, SpringTabs } from "@/components/ui/SpringMotion";
 import { AgentModelIcon } from "@/components/icons/BrandIcons";
 import { FormattedOutput, parsePayload } from "@/components/ui/CodeBlock";
+import { InfiniteScrollList } from "@/components/ui/InfiniteScrollList";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { findConnectorByToolName } from "@/lib/connectors";
 import type { StudioAgentSandboxLog, StudioWorkflowRun } from "@/store/studioSlice";
 
@@ -139,6 +141,12 @@ function RunsContent() {
   const [tab, setTab] = useState<"workflows" | "sandbox">("workflows");
   const [liveWorkflowRuns, setLiveWorkflowRuns] = useState<StudioWorkflowRun[] | null>(null);
   const [liveSandboxRuns, setLiveSandboxRuns] = useState<StudioAgentSandboxLog[] | null>(null);
+  const [wfHasMore, setWfHasMore] = useState(true);
+  const [sbHasMore, setSbHasMore] = useState(true);
+  const [wfLoadingMore, setWfLoadingMore] = useState(false);
+  const [sbLoadingMore, setSbLoadingMore] = useState(false);
+  const [wfTotal, setWfTotal] = useState<number | null>(null);
+  const [sbTotal, setSbTotal] = useState<number | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [liveWatch, setLiveWatch] = useState(true);
 
@@ -149,29 +157,115 @@ function RunsContent() {
   const allWfList = liveWorkflowRuns ?? workflowRuns;
   const hasRunning = allWfList.some((r) => r.status === "RUNNING");
 
+  const fetchFirstPage = useCallback(async () => {
+    try {
+      const qs = new URLSearchParams({ limit: "15", wfOffset: "0", sbOffset: "0" });
+      if (filterFlowId) qs.set("workflowId", filterFlowId);
+      const res = await fetch(`/api/runs?${qs.toString()}`, { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      const firstWf: StudioWorkflowRun[] = data.workflowRuns ?? [];
+      const firstSb: StudioAgentSandboxLog[] = data.sandboxRuns ?? [];
+      setLiveWorkflowRuns((prev) => {
+        if (!prev || prev.length <= 15) return firstWf;
+        const firstIds = new Set(firstWf.map((r) => r.id));
+        return [...firstWf, ...prev.filter((r) => !firstIds.has(r.id))];
+      });
+      setLiveSandboxRuns((prev) => {
+        if (!prev || prev.length <= 15) return firstSb;
+        const firstIds = new Set(firstSb.map((r) => r.id));
+        return [...firstSb, ...prev.filter((r) => !firstIds.has(r.id))];
+      });
+      if (data.pagination) {
+        setWfHasMore((prev) => (prev ? Boolean(data.pagination.wfHasMore) : false));
+        setSbHasMore((prev) => (prev ? Boolean(data.pagination.sbHasMore) : false));
+        setWfTotal(typeof data.pagination.wfTotal === "number" ? data.pagination.wfTotal : null);
+        setSbTotal(typeof data.pagination.sbTotal === "number" ? data.pagination.sbTotal : null);
+      }
+    } catch {
+      // ignore transient poll error
+    }
+  }, [filterFlowId]);
+
+  useEffect(() => {
+    setWfHasMore(true);
+    setSbHasMore(true);
+    setLiveWorkflowRuns(null);
+    void fetchFirstPage();
+  }, [filterFlowId, fetchFirstPage]);
+
   // Real-time auto-polling for in-progress runs (every 1.5s while RUNNING, 4s while Live Watch is on)
   useEffect(() => {
     if (!liveWatch && !hasRunning) return;
     const intervalMs = hasRunning ? 1500 : 4000;
-    const timer = setInterval(async () => {
-      try {
-        const res = await fetch("/api/runs", { cache: "no-store" });
-        if (res.ok) {
-          const data = await res.json();
-          setLiveWorkflowRuns(data.workflowRuns ?? []);
-          setLiveSandboxRuns(data.sandboxRuns ?? []);
-        }
-      } catch {
-        // ignore transient poll error
-      }
+    const timer = setInterval(() => {
+      void fetchFirstPage();
     }, intervalMs);
     return () => clearInterval(timer);
-  }, [liveWatch, hasRunning]);
+  }, [liveWatch, hasRunning, fetchFirstPage]);
+
   const wfList = useMemo(
     () => (filterFlowId ? allWfList.filter((r) => r.workflowId === filterFlowId) : allWfList),
     [allWfList, filterFlowId]
   );
   const sbList = liveSandboxRuns ?? sandboxRuns;
+
+  const loadMoreWorkflows = useCallback(async () => {
+    if (wfLoadingMore || !wfHasMore) return;
+    setWfLoadingMore(true);
+    try {
+      const qs = new URLSearchParams({
+        type: "workflows",
+        limit: "15",
+        wfOffset: String(wfList.length),
+      });
+      if (filterFlowId) qs.set("workflowId", filterFlowId);
+      const res = await fetch(`/api/runs?${qs.toString()}`, { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        const nextItems: StudioWorkflowRun[] = data.workflowRuns ?? [];
+        setLiveWorkflowRuns((prev) => {
+          const base = prev ?? workflowRuns;
+          const seen = new Set(base.map((r) => r.id));
+          return [...base, ...nextItems.filter((r) => !seen.has(r.id))];
+        });
+        setWfHasMore(Boolean(data.pagination?.wfHasMore) && nextItems.length > 0);
+        if (typeof data.pagination?.wfTotal === "number") {
+          setWfTotal(data.pagination.wfTotal);
+        }
+      }
+    } finally {
+      setWfLoadingMore(false);
+    }
+  }, [wfLoadingMore, wfHasMore, wfList.length, filterFlowId, workflowRuns]);
+
+  const loadMoreSandbox = useCallback(async () => {
+    if (sbLoadingMore || !sbHasMore) return;
+    setSbLoadingMore(true);
+    try {
+      const qs = new URLSearchParams({
+        type: "sandbox",
+        limit: "15",
+        sbOffset: String(sbList.length),
+      });
+      const res = await fetch(`/api/runs?${qs.toString()}`, { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        const nextItems: StudioAgentSandboxLog[] = data.sandboxRuns ?? [];
+        setLiveSandboxRuns((prev) => {
+          const base = prev ?? sandboxRuns;
+          const seen = new Set(base.map((r) => r.id));
+          return [...base, ...nextItems.filter((r) => !seen.has(r.id))];
+        });
+        setSbHasMore(Boolean(data.pagination?.sbHasMore) && nextItems.length > 0);
+        if (typeof data.pagination?.sbTotal === "number") {
+          setSbTotal(data.pagination.sbTotal);
+        }
+      }
+    } finally {
+      setSbLoadingMore(false);
+    }
+  }, [sbLoadingMore, sbHasMore, sbList.length, sandboxRuns]);
   const filteredFlowName = filterFlowId
     ? flows.find((f) => f.id === filterFlowId)?.name ?? "Selected Flow"
     : null;
@@ -225,12 +319,7 @@ function RunsContent() {
   async function handleRefresh() {
     setRefreshing(true);
     try {
-      const res = await fetch("/api/runs");
-      if (res.ok) {
-        const data = await res.json();
-        setLiveWorkflowRuns(data.workflowRuns ?? []);
-        setLiveSandboxRuns(data.sandboxRuns ?? []);
-      }
+      await fetchFirstPage();
     } finally {
       setRefreshing(false);
     }
@@ -359,75 +448,94 @@ function RunsContent() {
                 <aside className="canvas-card flex w-full shrink-0 flex-col rounded-2xl p-4 lg:w-[340px]">
                   <div className="mb-3 flex items-center justify-between px-1">
                     <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                      Run History ({wfList.length})
+                      Run History ({wfTotal ?? wfList.length})
                     </span>
                   </div>
-                  <div className="max-h-[calc(100vh-230px)] space-y-2 overflow-y-auto pr-0.5">
-                    {wfList.map((run) => {
-                      const active = activeWorkflowRun?.id === run.id;
-                      const dur =
-                        run.completedAt && run.startedAt
-                          ? new Date(run.completedAt).getTime() - new Date(run.startedAt).getTime()
-                          : (run.nodeLogs ?? []).reduce((a, n) => a + (n.durationMs ?? 0), 0);
-                      const tokens = (run.nodeLogs ?? []).reduce(
-                        (a, n) => a + (n.tokensUsed ?? 0),
-                        0
-                      );
-                      return (
-                        <button
-                          type="button"
-                          key={run.id}
-                          onClick={() => {
-                            setSelectedWorkflowRunId(run.id);
-                            setSelectedNodeStepId(run.nodeLogs?.[0]?.id ?? null);
-                          }}
-                          className={`relative w-full rounded-xl border p-3.5 text-left transition-all ${
-                            active
-                              ? "border-indigo-500/60 bg-white shadow-xs dark:border-indigo-500/60 dark:bg-[#191A22]"
-                              : "border-[#E4E2DA] bg-white hover:border-indigo-400 dark:border-[#2C2C38] dark:bg-[#14141A] dark:hover:border-indigo-500/60"
-                          }`}
-                        >
-                          {active && (
-                            <span
-                              aria-hidden="true"
-                              className="pointer-events-none absolute left-0 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-r-full bg-indigo-600 dark:bg-indigo-400"
-                            />
-                          )}
+                  <div className="max-h-[calc(100vh-230px)] overflow-y-auto pr-0.5">
+                    <InfiniteScrollList
+                      items={wfList}
+                      keyExtractor={(run) => run.id}
+                      hasMore={wfHasMore}
+                      loadingMore={wfLoadingMore}
+                      onLoadMore={loadMoreWorkflows}
+                      skeletonCount={3}
+                      className="space-y-2"
+                      endMessage={wfList.length > 5 ? "All runs loaded" : undefined}
+                      renderSkeleton={() => (
+                        <div className="rounded-xl border border-[#E4E2DA] bg-white p-3.5 dark:border-[#2C2C38] dark:bg-[#14141A] space-y-2.5">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="truncate text-sm font-semibold text-zinc-900 dark:text-white">
-                              {run.workflow?.name ?? "Workflow"}
-                            </span>
-                            <span
-                              className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                                run.status === "COMPLETED"
-                                  ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400"
-                                  : run.status === "RUNNING"
-                                  ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300"
-                                  : "bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-400"
-                              }`}
-                            >
-                              {run.status === "COMPLETED" ? (
-                                <CheckCircle2 className="h-3 w-3" />
-                              ) : run.status === "RUNNING" ? (
-                                <Loader2 className="h-3 w-3 animate-spin" />
-                              ) : (
-                                <XCircle className="h-3 w-3" />
-                              )}
-                              {run.status}
-                            </span>
+                            <Skeleton className="h-4 w-36" />
+                            <Skeleton className="h-4 w-20 rounded-full" />
                           </div>
-                          <div className="mt-2 flex items-center justify-between text-[11px] text-zinc-500 dark:text-zinc-400">
-                            <span className="font-mono">
-                              {run.nodeLogs?.length ?? 0} steps · {dur}ms · {tokens} tok
-                            </span>
-                          </div>
-                          <div className="mt-1.5 flex items-center gap-1 text-[10px] text-zinc-400">
-                            <Clock className="h-3 w-3" />
-                            {new Date(run.startedAt).toLocaleString()}
-                          </div>
-                        </button>
-                      );
-                    })}
+                          <Skeleton className="h-3 w-40" />
+                          <Skeleton className="h-2.5 w-28" />
+                        </div>
+                      )}
+                      renderItem={(run) => {
+                        const active = activeWorkflowRun?.id === run.id;
+                        const dur =
+                          run.completedAt && run.startedAt
+                            ? new Date(run.completedAt).getTime() - new Date(run.startedAt).getTime()
+                            : (run.nodeLogs ?? []).reduce((a, n) => a + (n.durationMs ?? 0), 0);
+                        const tokens = (run.nodeLogs ?? []).reduce(
+                          (a, n) => a + (n.tokensUsed ?? 0),
+                          0
+                        );
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedWorkflowRunId(run.id);
+                              setSelectedNodeStepId(run.nodeLogs?.[0]?.id ?? null);
+                            }}
+                            className={`relative w-full rounded-xl border p-3.5 text-left transition-all ${
+                              active
+                                ? "border-indigo-500/60 bg-white shadow-xs dark:border-indigo-500/60 dark:bg-[#191A22]"
+                                : "border-[#E4E2DA] bg-white hover:border-indigo-400 dark:border-[#2C2C38] dark:bg-[#14141A] dark:hover:border-indigo-500/60"
+                            }`}
+                          >
+                            {active && (
+                              <span
+                                aria-hidden="true"
+                                className="pointer-events-none absolute left-0 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-r-full bg-indigo-600 dark:bg-indigo-400"
+                              />
+                            )}
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="truncate text-sm font-semibold text-zinc-900 dark:text-white">
+                                {run.workflow?.name ?? "Workflow"}
+                              </span>
+                              <span
+                                className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                  run.status === "COMPLETED"
+                                    ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400"
+                                    : run.status === "RUNNING"
+                                    ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300"
+                                    : "bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-400"
+                                }`}
+                              >
+                                {run.status === "COMPLETED" ? (
+                                  <CheckCircle2 className="h-3 w-3" />
+                                ) : run.status === "RUNNING" ? (
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                ) : (
+                                  <XCircle className="h-3 w-3" />
+                                )}
+                                {run.status}
+                              </span>
+                            </div>
+                            <div className="mt-2 flex items-center justify-between text-[11px] text-zinc-500 dark:text-zinc-400">
+                              <span className="font-mono">
+                                {run.nodeLogs?.length ?? 0} steps · {dur}ms · {tokens} tok
+                              </span>
+                            </div>
+                            <div className="mt-1.5 flex items-center gap-1 text-[10px] text-zinc-400">
+                              <Clock className="h-3 w-3" />
+                              {new Date(run.startedAt).toLocaleString()}
+                            </div>
+                          </button>
+                        );
+                      }}
+                    />
                   </div>
                 </aside>
 
@@ -633,50 +741,69 @@ function RunsContent() {
               {/* Left Pane: Sandbox Runs List */}
               <aside className="canvas-card flex w-full shrink-0 flex-col rounded-2xl p-4 lg:w-[340px]">
                 <div className="mb-3 px-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                  Sandbox History ({sbList.length})
+                  Sandbox History ({sbTotal ?? sbList.length})
                 </div>
-                <div className="max-h-[calc(100vh-230px)] space-y-2 overflow-y-auto pr-0.5">
-                  {sbList.map((run) => {
-                    const active = activeSandboxRun?.id === run.id;
-                    return (
-                      <button
-                        type="button"
-                        key={run.id}
-                        onClick={() => setSelectedSandboxRunId(run.id)}
-                        className={`relative w-full rounded-xl border p-3.5 text-left transition-all ${
-                          active
-                            ? "border-indigo-500/60 bg-white shadow-xs dark:border-indigo-500/60 dark:bg-[#191A22]"
-                            : "border-[#E4E2DA] bg-white hover:border-indigo-400 dark:border-[#2C2C38] dark:bg-[#14141A] dark:hover:border-indigo-500/60"
-                        }`}
-                      >
-                        {active && (
-                          <span
-                            aria-hidden="true"
-                            className="pointer-events-none absolute left-0 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-r-full bg-indigo-600 dark:bg-indigo-400"
-                          />
-                        )}
+                <div className="max-h-[calc(100vh-230px)] overflow-y-auto pr-0.5">
+                  <InfiniteScrollList
+                    items={sbList}
+                    keyExtractor={(run) => run.id}
+                    hasMore={sbHasMore}
+                    loadingMore={sbLoadingMore}
+                    onLoadMore={loadMoreSandbox}
+                    skeletonCount={3}
+                    className="space-y-2"
+                    endMessage={sbList.length > 5 ? "All sandbox runs loaded" : undefined}
+                    renderSkeleton={() => (
+                      <div className="rounded-xl border border-[#E4E2DA] bg-white p-3.5 dark:border-[#2C2C38] dark:bg-[#14141A] space-y-2">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="truncate text-sm font-semibold text-zinc-900 dark:text-white">
-                            {run.agent?.name ?? "Agent"}
-                          </span>
-                          {run.status === "COMPLETED" ? (
-                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
-                          ) : (
-                            <XCircle className="h-3.5 w-3.5 shrink-0 text-red-500" />
+                          <Skeleton className="h-4 w-32" />
+                          <Skeleton className="h-3.5 w-3.5 rounded-full" />
+                        </div>
+                        <Skeleton className="h-3 w-48" />
+                        <Skeleton className="h-2.5 w-28" />
+                      </div>
+                    )}
+                    renderItem={(run) => {
+                      const active = activeSandboxRun?.id === run.id;
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedSandboxRunId(run.id)}
+                          className={`relative w-full rounded-xl border p-3.5 text-left transition-all ${
+                            active
+                              ? "border-indigo-500/60 bg-white shadow-xs dark:border-indigo-500/60 dark:bg-[#191A22]"
+                              : "border-[#E4E2DA] bg-white hover:border-indigo-400 dark:border-[#2C2C38] dark:bg-[#14141A] dark:hover:border-indigo-500/60"
+                          }`}
+                        >
+                          {active && (
+                            <span
+                              aria-hidden="true"
+                              className="pointer-events-none absolute left-0 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-r-full bg-indigo-600 dark:bg-indigo-400"
+                            />
                           )}
-                        </div>
-                        <p className="mt-1 line-clamp-1 text-xs text-zinc-500 dark:text-zinc-400">
-                          {run.input}
-                        </p>
-                        <div className="mt-2 flex items-center justify-between font-mono text-[10px] text-zinc-400">
-                          <span>
-                            {run.durationMs ?? 0}ms · {run.tokensUsed ?? 0} tok
-                          </span>
-                          <span>{new Date(run.createdAt).toLocaleDateString()}</span>
-                        </div>
-                      </button>
-                    );
-                  })}
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="truncate text-sm font-semibold text-zinc-900 dark:text-white">
+                              {run.agent?.name ?? "Agent"}
+                            </span>
+                            {run.status === "COMPLETED" ? (
+                              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                            ) : (
+                              <XCircle className="h-3.5 w-3.5 shrink-0 text-red-500" />
+                            )}
+                          </div>
+                          <p className="mt-1 line-clamp-1 text-xs text-zinc-500 dark:text-zinc-400">
+                            {run.input}
+                          </p>
+                          <div className="mt-2 flex items-center justify-between font-mono text-[10px] text-zinc-400">
+                            <span>
+                              {run.durationMs ?? 0}ms · {run.tokensUsed ?? 0} tok
+                            </span>
+                            <span>{new Date(run.createdAt).toLocaleDateString()}</span>
+                          </div>
+                        </button>
+                      );
+                    }}
+                  />
                 </div>
               </aside>
 
