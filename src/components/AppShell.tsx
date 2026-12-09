@@ -5,7 +5,6 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { animated, useSpring } from "@react-spring/web";
 import {
-  Blocks,
   Bot,
   GitBranch,
   LayoutGrid,
@@ -30,7 +29,7 @@ const navItems = [
   { href: "/agents", label: "Agent Studio", icon: Bot },
   { href: "/flows", label: "Flow Canvas", icon: GitBranch },
   { href: "/runs", label: "Execution Runs", icon: PlayCircle },
-  { href: "/integrations", label: "AI & Tools", icon: Blocks },
+  { href: "/integrations", label: "AI & Tools", icon: Wrench },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
