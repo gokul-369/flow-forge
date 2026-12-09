@@ -346,29 +346,52 @@ export function AgentStudio() {
   );
 
   return (
-    <SpringFadeIn className="flex min-h-screen w-full flex-1 flex-col gap-3 p-3 pl-0 lg:flex-row lg:gap-0">
-      {/* Left: Agent Roster Card */}
-      <aside className="canvas-card w-full rounded-2xl p-4 lg:mr-3 lg:w-72 lg:shrink-0">
-        <div className="mb-3 flex items-center justify-between">
-          <div>
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-              Agent Roster
-            </h2>
-            <p className="text-[11px] text-zinc-400">{agents.length} configured</p>
-          </div>
+    <SpringFadeIn className="mx-auto flex min-h-screen w-full max-w-7xl flex-1 flex-col gap-5 px-6 py-7">
+      {/* Unified Studio Header */}
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div>
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-zinc-900 dark:text-white">
+            Agent Studio
+          </h1>
+          <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+            Craft tool-augmented AI personas, tune models, and test responses in real time.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          {!sandboxOpen && (
+            <button
+              type="button"
+              onClick={() => setSandboxOpen(true)}
+              className="canvas-card inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-medium text-zinc-700 hover:border-indigo-400 dark:text-zinc-200"
+            >
+              <Terminal className="h-3.5 w-3.5 text-emerald-600" />
+              Open Sandbox
+            </button>
+          )}
           <button
             type="button"
             onClick={() => handleCreateAgent()}
             disabled={creatingAgent}
-            className="inline-flex items-center gap-1 rounded-xl bg-indigo-600 px-2.5 py-1.5 text-xs font-medium text-white transition hover:bg-indigo-700 disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-medium text-white shadow-xs transition hover:bg-indigo-700 disabled:opacity-60"
           >
             {creatingAgent ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
             ) : (
               <Plus className="h-3.5 w-3.5" />
             )}
-            <span>New</span>
+            <span>New Agent</span>
           </button>
+        </div>
+      </div>
+
+      <div className="flex flex-1 flex-col gap-4 lg:flex-row lg:gap-0">
+      {/* Left: Agent Roster Card */}
+      <aside className="canvas-card w-full rounded-2xl p-4 lg:mr-4 lg:w-72 lg:shrink-0">
+        <div className="mb-3 flex items-center justify-between px-1">
+          <h2 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            Agent Roster ({agents.length})
+          </h2>
         </div>
 
         <div className="mb-3">
@@ -850,6 +873,7 @@ export function AgentStudio() {
         }}
         onCancel={() => setDeleteTarget(null)}
       />
+      </div>
     </SpringFadeIn>
   );
 }
