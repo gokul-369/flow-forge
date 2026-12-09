@@ -48,6 +48,7 @@ import { CustomTextarea } from "@/components/ui/CustomTextarea";
 import { ContextMenu } from "@/components/ui/ContextMenu";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { CodeBlock, FormattedOutput } from "@/components/ui/CodeBlock";
 import { useAppDispatch, useAppSelector } from "@/store";
 import {
   addTool,
@@ -899,14 +900,16 @@ console.log(data.output);`;
                           />
                         )}
                         {runtimeByNode[selectedNode.id] && (
-                          <div className="rounded-xl border border-[#E4E2DA] bg-zinc-50 p-3">
-                            <div className="mb-1 text-[11px] font-semibold uppercase text-zinc-500">
+                          <div className="canvas-subcard rounded-xl p-3">
+                            <div className="mb-1.5 text-[11px] font-semibold uppercase text-zinc-500 dark:text-zinc-400">
                               Output ({runtimeByNode[selectedNode.id].status})
                             </div>
-                            <pre className="max-h-40 overflow-y-auto whitespace-pre-wrap font-mono text-[11px] text-zinc-800">
-                              {runtimeByNode[selectedNode.id].error ||
-                                runtimeByNode[selectedNode.id].output}
-                            </pre>
+                            <div className="max-h-48 overflow-y-auto">
+                              <FormattedOutput
+                                value={runtimeByNode[selectedNode.id].output}
+                                error={runtimeByNode[selectedNode.id].error}
+                              />
+                            </div>
                           </div>
                         )}
                       </>
@@ -947,9 +950,7 @@ console.log(data.output);`;
                         Final Workflow Output
                       </div>
                       {finalRunOutput ? (
-                        <pre className="whitespace-pre-wrap font-mono text-xs leading-relaxed text-zinc-800 dark:text-zinc-200">
-                          {finalRunOutput}
-                        </pre>
+                        <FormattedOutput value={finalRunOutput} />
                       ) : (
                         <p className="text-xs text-zinc-400">
                           Run the workflow to watch each node execute and stream output here.
@@ -1061,46 +1062,13 @@ console.log(data.output);`;
                         <span className="truncate select-all">{invokeEndpoint}</span>
                       </div>
                     </div>
-                    <div>
-                      <div className="mb-1.5 flex items-center justify-between text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                        <span>cURL</span>
-                        <button
-                          type="button"
-                          onClick={() => copySnippet("curl", curlSnippet)}
-                          className="inline-flex items-center gap-1 text-[11px] text-zinc-900 hover:underline dark:text-white"
-                        >
-                          {copiedKey === "curl" ? (
-                            <Check className="h-3 w-3 text-emerald-600" />
-                          ) : (
-                            <Copy className="h-3 w-3" />
-                          )}
-                          {copiedKey === "curl" ? "Copied" : "Copy"}
-                        </button>
-                      </div>
-                      <pre className="canvas-subcard overflow-x-auto rounded-xl p-3 font-mono text-[11px] text-zinc-800 dark:text-zinc-200">
-                        {curlSnippet}
-                      </pre>
-                    </div>
-                    <div>
-                      <div className="mb-1.5 flex items-center justify-between text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                        <span>TypeScript / JavaScript</span>
-                        <button
-                          type="button"
-                          onClick={() => copySnippet("js", jsSnippet)}
-                          className="inline-flex items-center gap-1 text-[11px] text-zinc-900 hover:underline dark:text-white"
-                        >
-                          {copiedKey === "js" ? (
-                            <Check className="h-3 w-3 text-emerald-600" />
-                          ) : (
-                            <Copy className="h-3 w-3" />
-                          )}
-                          {copiedKey === "js" ? "Copied" : "Copy"}
-                        </button>
-                      </div>
-                      <pre className="canvas-subcard overflow-x-auto rounded-xl p-3 font-mono text-[11px] text-zinc-800 dark:text-zinc-200">
-                        {jsSnippet}
-                      </pre>
-                    </div>
+                    <CodeBlock code={curlSnippet} language="bash" title="cURL" copyable />
+                    <CodeBlock
+                      code={jsSnippet}
+                      language="typescript"
+                      title="TypeScript / JavaScript"
+                      copyable
+                    />
                   </>
                 )}
               </div>

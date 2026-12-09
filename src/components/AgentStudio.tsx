@@ -31,6 +31,7 @@ import { InfoTip } from "@/components/ui/InfoTip";
 import { ContextMenu } from "@/components/ui/ContextMenu";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { CodeBlock, FormattedOutput } from "@/components/ui/CodeBlock";
 import { SpringFadeIn } from "@/components/ui/SpringMotion";
 import { AgentModelIcon } from "@/components/icons/BrandIcons";
 import {
@@ -753,13 +754,11 @@ export function AgentStudio() {
                   key={tc.id}
                   className="rounded-xl border border-sky-200 bg-sky-50/70 p-2.5 text-xs dark:border-sky-500/30 dark:bg-sky-500/10"
                 >
-                  <div className="flex items-center justify-between font-mono text-sky-800 dark:text-sky-300">
+                  <div className="mb-1 flex items-center justify-between font-mono text-sky-800 dark:text-sky-300">
                     <span>{tc.name}</span>
                     <span className="text-[10px] text-zinc-500">{tc.durationMs}ms</span>
                   </div>
-                  <pre className="mt-1 overflow-x-auto text-[11px] text-zinc-700 dark:text-zinc-300">
-                    {JSON.stringify(tc.result, null, 2)}
-                  </pre>
+                  <CodeBlock code={JSON.stringify(tc.result, null, 2)} language="json" />
                 </div>
               ))}
             </div>
@@ -767,9 +766,7 @@ export function AgentStudio() {
 
           <div className="mt-4 flex-1 overflow-y-auto rounded-xl border border-[#E4E2DA] bg-zinc-50 p-3.5 dark:border-[#2C2C38] dark:bg-[#14141A]">
             {streamOutput ? (
-              <pre className="whitespace-pre-wrap font-mono text-xs leading-relaxed text-zinc-800 dark:text-zinc-100">
-                {streamOutput}
-              </pre>
+              <FormattedOutput value={streamOutput} />
             ) : (
               <p className="text-xs leading-relaxed text-zinc-400">
                 Run output streams here in real time. Unsaved prompt edits are tested
