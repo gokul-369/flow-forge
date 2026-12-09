@@ -14,6 +14,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { useAppSelector } from "@/store";
+import { CustomSelect } from "@/components/ui/CustomSelect";
 import { SpringDrawer, SpringFadeIn, SpringTabs } from "@/components/ui/SpringMotion";
 import type { StudioAgentSandboxLog, StudioWorkflowRun } from "@/store/studioSlice";
 
@@ -76,16 +77,32 @@ function RunsContent() {
               <button
                 type="button"
                 onClick={() => router.replace("/runs")}
-                className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700 hover:bg-indigo-100 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300"
+                className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700 hover:bg-indigo-100 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300"
               >
-                Flow: {filteredFlowName}
+                <span>Flow: {filteredFlowName}</span>
+                <span className="font-semibold underline">Reset</span>
                 <X className="h-3 w-3" />
               </button>
             )}
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {tab === "workflows" && flows.length > 0 && (
+            <div className="w-48">
+              <CustomSelect
+                value={filterFlowId ?? ""}
+                onChange={(val) =>
+                  router.replace(val ? `/runs?flowId=${encodeURIComponent(val)}` : "/runs")
+                }
+                options={[
+                  { value: "", label: "All Workflows" },
+                  ...flows.map((f) => ({ value: f.id, label: f.name })),
+                ]}
+                placeholder="All Workflows"
+              />
+            </div>
+          )}
           <SpringTabs
             activeId={tab}
             onChange={(id) => setTab(id as "workflows" | "sandbox")}
@@ -104,6 +121,16 @@ function RunsContent() {
               },
             ]}
           />
+          {filterFlowId && (
+            <button
+              type="button"
+              onClick={() => router.replace("/runs")}
+              className="canvas-card inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium text-indigo-600 hover:border-indigo-400 dark:text-indigo-400"
+            >
+              <X className="h-3.5 w-3.5" />
+              Reset Filter
+            </button>
+          )}
           <button
             type="button"
             onClick={handleRefresh}
