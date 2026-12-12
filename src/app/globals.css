@@ -7,7 +7,8 @@
   color-scheme: light;
   --canvas-bg: #eef0f4;
   --canvas-surface: #f7f8fa;
-  --canvas-dot: #cbd5e1;
+  --canvas-dot: #9ca3af;
+  --canvas-grid: rgba(148, 163, 184, 0.14);
   --card-bg: #ffffff;
   --card-subtle: #f9fafb;
   --card-border: #e5e7eb;
@@ -27,7 +28,8 @@
   color-scheme: dark;
   --canvas-bg: #0f1014;
   --canvas-surface: #15161e;
-  --canvas-dot: #272836;
+  --canvas-dot: #383b4e;
+  --canvas-grid: rgba(99, 102, 241, 0.08);
   --card-bg: #181920;
   --card-subtle: #20212b;
   --card-border: #2c2d3a;

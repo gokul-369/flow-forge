@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import {
   ReactFlow,
   Background,
+  BackgroundVariant,
   Controls,
   MiniMap,
   addEdge,
@@ -716,10 +717,19 @@ console.log(data.output);`;
               fitView
             >
               <Background
+                id="major-grid"
+                variant={BackgroundVariant.Lines}
                 bgColor="var(--canvas-surface)"
+                color="var(--canvas-grid)"
+                gap={100}
+                lineWidth={1}
+              />
+              <Background
+                id="studio-dots"
+                variant={BackgroundVariant.Dots}
                 color="var(--canvas-dot)"
-                gap={22}
-                size={1.25}
+                gap={20}
+                size={1.6}
               />
               <Controls position="bottom-left" />
               <MiniMap position="bottom-right" nodeColor="#4f46e5" maskColor="rgba(120, 120, 130, 0.14)" />
