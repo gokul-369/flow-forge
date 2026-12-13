@@ -101,50 +101,90 @@ function StudioCanvasBackdrop() {
             transform: translateY(0px);
           }
           50% {
-            transform: translateY(-8px);
+            transform: translateY(-7px);
+          }
+        }
+        @keyframes ffPulseSoft {
+          0%, 100% {
+            opacity: 0.45;
+            transform: scale(1);
+          }
+          50% {
+            opacity: 0.75;
+            transform: scale(1.06);
           }
         }
         .ff-flow-line {
-          animation: ffDashFlow 2.4s linear infinite;
+          animation: ffDashFlow 2.2s linear infinite;
         }
         .ff-float-a {
-          animation: ffFloatSlow 6s ease-in-out infinite;
+          animation: ffFloatSlow 5.8s ease-in-out infinite;
         }
         .ff-float-b {
-          animation: ffFloatSlow 7.5s ease-in-out 1.2s infinite;
+          animation: ffFloatSlow 7.2s ease-in-out 1.1s infinite;
+        }
+        .ff-orb-pulse {
+          animation: ffPulseSoft 8s ease-in-out infinite;
         }
       `}</style>
 
-      {/* Rich studio canvas base + visible drafting grid & dots */}
+      {/* Rich studio canvas base + crisp drafting grid & dots */}
       <div
         className="absolute inset-0"
         style={{
           backgroundColor: "var(--canvas-surface)",
           backgroundImage: `
+            radial-gradient(ellipse 80% 60% at 15% 15%, rgba(79, 70, 229, 0.22) 0%, transparent 55%),
+            radial-gradient(ellipse 70% 55% at 88% 20%, rgba(14, 165, 233, 0.20) 0%, transparent 55%),
+            radial-gradient(ellipse 75% 55% at 80% 88%, rgba(16, 185, 129, 0.16) 0%, transparent 55%),
+            radial-gradient(ellipse 65% 55% at 12% 85%, rgba(245, 158, 11, 0.14) 0%, transparent 55%),
             linear-gradient(to right, var(--canvas-grid) 1px, transparent 1px),
             linear-gradient(to bottom, var(--canvas-grid) 1px, transparent 1px),
-            radial-gradient(var(--canvas-dot) 1.5px, transparent 1.5px)
+            radial-gradient(var(--canvas-dot) 1.6px, transparent 1.6px)
           `,
-          backgroundSize: "96px 96px, 96px 96px, 24px 24px",
+          backgroundSize:
+            "100% 100%, 100% 100%, 100% 100%, 100% 100%, 80px 80px, 80px 80px, 20px 20px",
         }}
       />
 
-      {/* Vibrant multi-point studio aura orbs */}
-      <div className="absolute -left-28 -top-28 h-[460px] w-[460px] rounded-full bg-indigo-500/20 blur-3xl dark:bg-indigo-500/25" />
-      <div className="absolute -right-24 top-[10%] h-[420px] w-[420px] rounded-full bg-sky-400/20 blur-3xl dark:bg-sky-500/20" />
-      <div className="absolute bottom-[-120px] left-[20%] h-[380px] w-[380px] rounded-full bg-violet-500/15 blur-3xl dark:bg-violet-500/20" />
-      <div className="absolute -bottom-24 right-[12%] h-[360px] w-[360px] rounded-full bg-amber-400/15 blur-3xl dark:bg-amber-500/15" />
+      {/* Perspective studio floor grid at the bottom for real spatial depth */}
+      <div
+        className="absolute inset-x-0 bottom-0 h-[42vh] overflow-hidden opacity-55 dark:opacity-45"
+        style={{
+          maskImage: "linear-gradient(to top, rgba(0,0,0,0.85) 0%, transparent 100%)",
+          WebkitMaskImage: "linear-gradient(to top, rgba(0,0,0,0.85) 0%, transparent 100%)",
+          perspective: "700px",
+        }}
+      >
+        <div
+          className="h-[200%] w-full origin-bottom"
+          style={{
+            transform: "rotateX(66deg)",
+            backgroundImage: `
+              linear-gradient(to right, rgba(99, 102, 241, 0.24) 1px, transparent 1px),
+              linear-gradient(to bottom, rgba(99, 102, 241, 0.24) 1px, transparent 1px)
+            `,
+            backgroundSize: "56px 56px",
+          }}
+        />
+      </div>
+
+      {/* Vibrant pulsing aura orbs */}
+      <div className="ff-orb-pulse absolute -left-24 -top-24 h-[520px] w-[520px] rounded-full bg-indigo-500/25 blur-3xl dark:bg-indigo-500/30" />
+      <div className="ff-orb-pulse absolute -right-20 top-[8%] h-[460px] w-[460px] rounded-full bg-sky-400/25 blur-3xl dark:bg-sky-500/25" />
+      <div className="absolute -bottom-24 left-[14%] h-[420px] w-[420px] rounded-full bg-violet-500/20 blur-3xl dark:bg-violet-500/25" />
+      <div className="absolute -bottom-20 right-[10%] h-[400px] w-[400px] rounded-full bg-emerald-400/18 blur-3xl dark:bg-emerald-500/20" />
 
       {/* Center studio spotlight halo behind the modal */}
       <div
-        className="absolute left-1/2 top-1/2 h-[540px] w-[620px] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-70 blur-3xl"
+        className="absolute left-1/2 top-1/2 h-[580px] w-[660px] -translate-x-1/2 -translate-y-1/2 rounded-full blur-3xl"
         style={{
           background:
-            "radial-gradient(circle, rgba(99,102,241,0.16) 0%, rgba(14,165,233,0.08) 45%, transparent 72%)",
+            "radial-gradient(circle, rgba(99,102,241,0.22) 0%, rgba(14,165,233,0.12) 45%, transparent 72%)",
         }}
       />
 
-      {/* Architectural blueprint rings + animated pipeline curves */}
+      {/* Architectural blueprint rings + multi-branch animated workflow topology */}
       <svg
         className="absolute inset-0 h-full w-full"
         viewBox="0 0 1440 900"
@@ -153,131 +193,216 @@ function StudioCanvasBackdrop() {
       >
         <defs>
           <linearGradient id="ff-flow-a" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#10b981" stopOpacity="0.25" />
-            <stop offset="50%" stopColor="#6366f1" stopOpacity="0.7" />
-            <stop offset="100%" stopColor="#0ea5e9" stopOpacity="0.25" />
+            <stop offset="0%" stopColor="#10b981" stopOpacity="0.35" />
+            <stop offset="50%" stopColor="#6366f1" stopOpacity="0.85" />
+            <stop offset="100%" stopColor="#0ea5e9" stopOpacity="0.35" />
           </linearGradient>
           <linearGradient id="ff-flow-b" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#f59e0b" stopOpacity="0.25" />
-            <stop offset="50%" stopColor="#8b5cf6" stopOpacity="0.65" />
-            <stop offset="100%" stopColor="#10b981" stopOpacity="0.25" />
+            <stop offset="0%" stopColor="#f59e0b" stopOpacity="0.35" />
+            <stop offset="50%" stopColor="#8b5cf6" stopOpacity="0.8" />
+            <stop offset="100%" stopColor="#10b981" stopOpacity="0.35" />
           </linearGradient>
         </defs>
 
-        {/* Subtle geometric blueprint circles */}
+        {/* Concentric studio blueprint rings */}
         <circle
           cx="720"
           cy="450"
-          r="310"
+          r="295"
           stroke="currentColor"
-          className="text-indigo-500/10 dark:text-indigo-400/15"
-          strokeWidth="1"
-          strokeDasharray="4 6"
+          className="text-indigo-500/15 dark:text-indigo-400/20"
+          strokeWidth="1.25"
+          strokeDasharray="5 7"
         />
         <circle
           cx="720"
           cy="450"
-          r="460"
+          r="430"
           stroke="currentColor"
-          className="text-sky-500/10 dark:text-sky-400/12"
+          className="text-sky-500/12 dark:text-sky-400/15"
           strokeWidth="1"
+        />
+        <circle
+          cx="720"
+          cy="450"
+          r="580"
+          stroke="currentColor"
+          className="text-violet-500/10 dark:text-violet-400/12"
+          strokeWidth="1"
+          strokeDasharray="2 10"
         />
 
-        {/* Animated flow paths */}
+        {/* Left & right interconnected pipeline curves */}
         <path
-          id="ff-path-1"
-          d="M -40 205 C 210 205, 250 365, 510 365"
+          d="M 180 185 C 290 185, 310 340, 495 340"
           stroke="url(#ff-flow-a)"
-          strokeWidth="2"
+          strokeWidth="2.2"
           strokeDasharray="6 6"
           className="ff-flow-line hidden md:block"
         />
         <path
-          id="ff-path-2"
-          d="M 930 365 C 1170 365, 1210 225, 1480 225"
-          stroke="url(#ff-flow-a)"
-          strokeWidth="2"
-          strokeDasharray="6 6"
-          className="ff-flow-line hidden md:block"
-        />
-        <path
-          id="ff-path-3"
-          d="M -40 695 C 220 695, 270 545, 510 545"
+          d="M 145 450 C 260 450, 320 450, 495 450"
           stroke="url(#ff-flow-b)"
           strokeWidth="2"
           strokeDasharray="6 6"
           className="ff-flow-line hidden md:block"
         />
         <path
-          id="ff-path-4"
-          d="M 930 545 C 1180 545, 1230 685, 1480 685"
+          d="M 190 715 C 310 715, 330 565, 495 565"
           stroke="url(#ff-flow-b)"
+          strokeWidth="2.2"
+          strokeDasharray="6 6"
+          className="ff-flow-line hidden md:block"
+        />
+        <path
+          d="M 945 340 C 1120 340, 1140 195, 1265 195"
+          stroke="url(#ff-flow-a)"
+          strokeWidth="2.2"
+          strokeDasharray="6 6"
+          className="ff-flow-line hidden md:block"
+        />
+        <path
+          d="M 945 450 C 1110 450, 1170 450, 1295 450"
+          stroke="url(#ff-flow-a)"
           strokeWidth="2"
           strokeDasharray="6 6"
           className="ff-flow-line hidden md:block"
         />
+        <path
+          d="M 945 565 C 1130 565, 1150 705, 1265 705"
+          stroke="url(#ff-flow-b)"
+          strokeWidth="2.2"
+          strokeDasharray="6 6"
+          className="ff-flow-line hidden md:block"
+        />
 
-        {/* Glowing data-pulse packets traveling along the pipeline curves */}
+        {/* Glowing data-pulse packets traveling along all 6 curves */}
+        <circle r="4" fill="#10b981" className="hidden md:block">
+          <animateMotion dur="3.6s" repeatCount="indefinite" path="M 180 185 C 290 185, 310 340, 495 340" />
+        </circle>
+        <circle r="3.5" fill="#8b5cf6" className="hidden md:block">
+          <animateMotion dur="3.2s" begin="0.8s" repeatCount="indefinite" path="M 145 450 C 260 450, 320 450, 495 450" />
+        </circle>
+        <circle r="4" fill="#0ea5e9" className="hidden md:block">
+          <animateMotion dur="4.1s" begin="0.4s" repeatCount="indefinite" path="M 190 715 C 310 715, 330 565, 495 565" />
+        </circle>
+        <circle r="4" fill="#6366f1" className="hidden md:block">
+          <animateMotion dur="3.8s" begin="1.0s" repeatCount="indefinite" path="M 945 340 C 1120 340, 1140 195, 1265 195" />
+        </circle>
         <circle r="3.5" fill="#10b981" className="hidden md:block">
-          <animateMotion dur="4.2s" repeatCount="indefinite" path="M -40 205 C 210 205, 250 365, 510 365" />
+          <animateMotion dur="3.4s" begin="0.3s" repeatCount="indefinite" path="M 945 450 C 1110 450, 1170 450, 1295 450" />
         </circle>
-        <circle r="3.5" fill="#6366f1" className="hidden md:block">
-          <animateMotion dur="4.6s" begin="1.1s" repeatCount="indefinite" path="M 930 365 C 1170 365, 1210 225, 1480 225" />
-        </circle>
-        <circle r="3.5" fill="#0ea5e9" className="hidden md:block">
-          <animateMotion dur="4.8s" begin="0.5s" repeatCount="indefinite" path="M -40 695 C 220 695, 270 545, 510 545" />
-        </circle>
-        <circle r="3.5" fill="#f59e0b" className="hidden md:block">
-          <animateMotion dur="4.4s" begin="1.7s" repeatCount="indefinite" path="M 930 545 C 1180 545, 1230 685, 1480 685" />
+        <circle r="4" fill="#f59e0b" className="hidden md:block">
+          <animateMotion dur="4.0s" begin="1.4s" repeatCount="indefinite" path="M 945 565 C 1130 565, 1150 705, 1265 705" />
         </circle>
       </svg>
 
-      {/* Floating studio node cards around the perimeter (desktop) */}
-      <div className="ff-float-a hidden lg:flex absolute left-[6%] top-[18%] items-center gap-2.5 rounded-2xl border border-emerald-500/30 bg-white/85 px-3.5 py-2.5 shadow-lg shadow-emerald-500/10 backdrop-blur-md dark:border-emerald-500/25 dark:bg-zinc-900/85">
-        <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+      {/* Rich 6-node workflow constellation framing the studio window */}
+      {/* Left Top: Trigger */}
+      <div className="ff-float-a hidden lg:flex absolute left-[5%] top-[15%] items-center gap-3 rounded-2xl border border-emerald-500/35 bg-white/85 px-4 py-3 shadow-xl shadow-emerald-500/10 backdrop-blur-md dark:border-emerald-500/30 dark:bg-zinc-900/85">
+        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
           <Webhook className="h-4 w-4" />
         </span>
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-            Trigger
-          </p>
-          <p className="text-xs font-semibold text-zinc-800 dark:text-zinc-100">Webhook Event</p>
+          <div className="flex items-center gap-2">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+              Trigger
+            </p>
+            <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-emerald-700 dark:text-emerald-300">
+              200 OK
+            </span>
+          </div>
+          <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">GitHub PR Webhook</p>
         </div>
       </div>
 
-      <div className="ff-float-b hidden lg:flex absolute right-[6%] top-[20%] items-center gap-2.5 rounded-2xl border border-indigo-500/30 bg-white/85 px-3.5 py-2.5 shadow-lg shadow-indigo-500/10 backdrop-blur-md dark:border-indigo-500/25 dark:bg-zinc-900/85">
-        <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">
-          <Bot className="h-4 w-4" />
+      {/* Left Middle: Router */}
+      <div className="ff-float-b hidden xl:flex absolute left-[4%] top-[46%] items-center gap-3 rounded-2xl border border-violet-500/35 bg-white/85 px-4 py-3 shadow-xl shadow-violet-500/10 backdrop-blur-md dark:border-violet-500/30 dark:bg-zinc-900/85">
+        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-500/15 text-violet-600 dark:text-violet-400">
+          <Sparkles className="h-4 w-4" />
         </span>
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-            Agent
-          </p>
-          <p className="text-xs font-semibold text-zinc-800 dark:text-zinc-100">Reasoning Core</p>
+          <div className="flex items-center gap-2">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-violet-600 dark:text-violet-400">
+              Router
+            </p>
+            <span className="rounded bg-violet-500/15 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-violet-700 dark:text-violet-300">
+              DAG
+            </span>
+          </div>
+          <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">Intent Classifier</p>
         </div>
       </div>
 
-      <div className="ff-float-b hidden lg:flex absolute left-[8%] bottom-[17%] items-center gap-2.5 rounded-2xl border border-sky-500/30 bg-white/85 px-3.5 py-2.5 shadow-lg shadow-sky-500/10 backdrop-blur-md dark:border-sky-500/25 dark:bg-zinc-900/85">
-        <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-400">
+      {/* Left Bottom: Tool */}
+      <div className="ff-float-b hidden lg:flex absolute left-[6%] bottom-[14%] items-center gap-3 rounded-2xl border border-sky-500/35 bg-white/85 px-4 py-3 shadow-xl shadow-sky-500/10 backdrop-blur-md dark:border-sky-500/30 dark:bg-zinc-900/85">
+        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-400">
           <Wrench className="h-4 w-4" />
         </span>
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-sky-600 dark:text-sky-400">
-            Tool
-          </p>
-          <p className="text-xs font-semibold text-zinc-800 dark:text-zinc-100">Sandbox & API</p>
+          <div className="flex items-center gap-2">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">
+              Tool
+            </p>
+            <span className="rounded bg-sky-500/15 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-sky-700 dark:text-sky-300">
+              142ms
+            </span>
+          </div>
+          <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">Sandbox &amp; REST API</p>
         </div>
       </div>
 
-      <div className="ff-float-a hidden lg:flex absolute right-[8%] bottom-[18%] items-center gap-2.5 rounded-2xl border border-amber-500/30 bg-white/85 px-3.5 py-2.5 shadow-lg shadow-amber-500/10 backdrop-blur-md dark:border-amber-500/25 dark:bg-zinc-900/85">
-        <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400">
+      {/* Right Top: Agent */}
+      <div className="ff-float-b hidden lg:flex absolute right-[5%] top-[16%] items-center gap-3 rounded-2xl border border-indigo-500/35 bg-white/85 px-4 py-3 shadow-xl shadow-indigo-500/10 backdrop-blur-md dark:border-indigo-500/30 dark:bg-zinc-900/85">
+        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">
+          <Bot className="h-4 w-4" />
+        </span>
+        <div>
+          <div className="flex items-center gap-2">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+              Agent
+            </p>
+            <span className="rounded bg-indigo-500/15 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-indigo-700 dark:text-indigo-300">
+              Gemini
+            </span>
+          </div>
+          <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">PR Code Reviewer</p>
+        </div>
+      </div>
+
+      {/* Right Middle: Guardrail */}
+      <div className="ff-float-a hidden xl:flex absolute right-[4%] top-[46%] items-center gap-3 rounded-2xl border border-emerald-500/35 bg-white/85 px-4 py-3 shadow-xl shadow-emerald-500/10 backdrop-blur-md dark:border-emerald-500/30 dark:bg-zinc-900/85">
+        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+          <ShieldCheck className="h-4 w-4" />
+        </span>
+        <div>
+          <div className="flex items-center gap-2">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+              Guard
+            </p>
+            <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-emerald-700 dark:text-emerald-300">
+              Verified
+            </span>
+          </div>
+          <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">Schema &amp; Policy</p>
+        </div>
+      </div>
+
+      {/* Right Bottom: Trace */}
+      <div className="ff-float-a hidden lg:flex absolute right-[6%] bottom-[15%] items-center gap-3 rounded-2xl border border-amber-500/35 bg-white/85 px-4 py-3 shadow-xl shadow-amber-500/10 backdrop-blur-md dark:border-amber-500/30 dark:bg-zinc-900/85">
+        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400">
           <GitBranch className="h-4 w-4" />
         </span>
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">
-            Trace
-          </p>
-          <p className="text-xs font-semibold text-zinc-800 dark:text-zinc-100">Live Telemetry</p>
+          <div className="flex items-center gap-2">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+              Trace
+            </p>
+            <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-amber-700 dark:text-amber-300">
+              Live
+            </span>
+          </div>
+          <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">Execution Telemetry</p>
         </div>
       </div>
     </div>
