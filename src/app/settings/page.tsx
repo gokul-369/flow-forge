@@ -4,11 +4,16 @@ import { useEffect, useRef, useState } from "react";
 import {
   Camera,
   Check,
+  Download,
+  KeyRound,
   Loader2,
+  Lock,
   LogOut,
   Moon,
   Palette,
   Save,
+  ShieldCheck,
+  SlidersHorizontal,
   Sun,
   Trash2,
   User,
@@ -16,11 +21,12 @@ import {
 import { useAppDispatch, useAppSelector } from "@/store";
 import { logoutStudio, setUser } from "@/store/studioSlice";
 import { CustomInput } from "@/components/ui/CustomInput";
+import { CustomCheckbox } from "@/components/ui/CustomCheckbox";
 import { SpringFadeIn } from "@/components/ui/SpringMotion";
 
 export default function SettingsPage() {
   const dispatch = useAppDispatch();
-  const { user, agents, flows, integrations } = useAppSelector((s) => s.studio);
+  const { user, agents, flows, integrations, tools } = useAppSelector((s) => s.studio);
 
   const [name, setName] = useState(user?.name ?? "");
   const [avatarUrl, setAvatarUrl] = useState<string | null>(user?.avatarUrl ?? null);
@@ -29,6 +35,19 @@ export default function SettingsPage() {
   const [error, setError] = useState<string | null>(null);
   const [darkMode, setDarkMode] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+
+  // Change password state
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [passwordSaved, setPasswordSaved] = useState(false);
+
+  // Studio preferences
+  const [autoLiveRuns, setAutoLiveRuns] = useState(true);
+  const [snapToGrid, setSnapToGrid] = useState(true);
+  const [autoSaveFlows, setAutoSaveFlows] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -41,7 +60,69 @@ export default function SettingsPage() {
 
   useEffect(() => {
     setDarkMode(document.documentElement.classList.contains("dark"));
+    setAutoLiveRuns(localStorage.getItem("ff_pref_live_runs") !== "0");
+    setSnapToGrid(localStorage.getItem("ff_pref_snap_grid") !== "0");
+    setAutoSaveFlows(localStorage.getItem("ff_pref_auto_save") === "1");
   }, []);
+
+  function updatePref(key: string, val: boolean, setter: (v: boolean) => void) {
+    setter(val);
+    localStorage.setItem(key, val ? "1" : "0");
+  }
+
+  async function handleChangePassword(e: React.FormEvent) {
+    e.preventDefault();
+    setPasswordError(null);
+    setPasswordSaved(false);
+
+    if (newPassword.length < 8) {
+      setPasswordError("New password must be at least 8 characters long.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordError("New passwords do not match.");
+      return;
+    }
+
+    setChangingPassword(true);
+    try {
+      const res = await fetch("/api/auth/change-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setPasswordError(data.error || "Failed to update password.");
+        return;
+      }
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setPasswordSaved(true);
+      setTimeout(() => setPasswordSaved(false), 2500);
+    } catch {
+      setPasswordError("Network error while updating password.");
+    } finally {
+      setChangingPassword(false);
+    }
+  }
+
+  function handleExportWorkspace() {
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      agents,
+      flows,
+      tools: tools.filter((t) => t.type !== "BUILTIN"),
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `flowforge-workspace-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
 
   function applyTheme(nextDark: boolean) {
     setDarkMode(nextDark);
@@ -294,7 +375,7 @@ export default function SettingsPage() {
           </button>
         </div>
 
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="canvas-subcard rounded-xl p-3.5 text-center">
             <div className="text-[11px] uppercase tracking-wider text-zinc-400">Agents</div>
             <div className="mt-1 font-display text-lg font-semibold text-zinc-900 dark:text-white">
@@ -313,6 +394,12 @@ export default function SettingsPage() {
               {integrations.length}
             </div>
           </div>
+          <div className="canvas-subcard rounded-xl p-3.5 text-center">
+            <div className="text-[11px] uppercase tracking-wider text-zinc-400">Tools</div>
+            <div className="mt-1 font-display text-lg font-semibold text-zinc-900 dark:text-white">
+              {tools.length}
+            </div>
+          </div>
         </div>
 
         <div className="flex items-center justify-between border-t border-[#EFECE6] pt-4 dark:border-[#2C2C38]">
@@ -323,7 +410,7 @@ export default function SettingsPage() {
             type="button"
             onClick={handleLogout}
             disabled={loggingOut}
-            className="canvas-subcard inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-medium text-red-600 hover:border-red-300 dark:text-red-400"
+            className="canvas-subcard inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-medium text-red-600 hover:border-red-300 dark:text-red-400 cursor-pointer"
           >
             {loggingOut ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -332,6 +419,141 @@ export default function SettingsPage() {
             )}
             Sign Out
           </button>
+        </div>
+      </section>
+
+      {/* Security & Change Password */}
+      <form onSubmit={handleChangePassword} className="canvas-card space-y-5 rounded-2xl p-6">
+        <div className="flex items-center justify-between border-b border-[#EFECE6] pb-4 dark:border-[#2C2C38]">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-400">
+              <ShieldCheck className="h-4 w-4" />
+            </span>
+            <div>
+              <h2 className="text-sm font-semibold text-zinc-900 dark:text-white">
+                Security &amp; Password
+              </h2>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                Update your account password or set one for SSO-linked accounts
+              </p>
+            </div>
+          </div>
+          <button
+            type="submit"
+            disabled={changingPassword}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
+          >
+            {changingPassword ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : passwordSaved ? (
+              <Check className="h-3.5 w-3.5" />
+            ) : (
+              <KeyRound className="h-3.5 w-3.5" />
+            )}
+            {passwordSaved ? "Updated" : "Update Password"}
+          </button>
+        </div>
+
+        {passwordError && (
+          <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+            {passwordError}
+          </div>
+        )}
+
+        {passwordSaved && (
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+            Your password has been updated successfully.
+          </div>
+        )}
+
+        <div className="grid gap-4 sm:grid-cols-3">
+          <CustomInput
+            label="Current Password"
+            type="password"
+            value={currentPassword}
+            onChange={setCurrentPassword}
+            placeholder="Optional for SSO accounts"
+            icon={<Lock className="h-4 w-4" />}
+          />
+          <CustomInput
+            label="New Password"
+            type="password"
+            required
+            value={newPassword}
+            onChange={setNewPassword}
+            placeholder="At least 8 characters"
+            icon={<KeyRound className="h-4 w-4" />}
+          />
+          <CustomInput
+            label="Confirm New Password"
+            type="password"
+            required
+            value={confirmPassword}
+            onChange={setConfirmPassword}
+            placeholder="Repeat new password"
+            icon={<ShieldCheck className="h-4 w-4" />}
+          />
+        </div>
+      </form>
+
+      {/* Studio Execution & Export */}
+      <section className="canvas-card space-y-5 rounded-2xl p-6">
+        <div className="flex items-center justify-between border-b border-[#EFECE6] pb-4 dark:border-[#2C2C38]">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/15 dark:text-sky-400">
+              <SlidersHorizontal className="h-4 w-4" />
+            </span>
+            <div>
+              <h2 className="text-sm font-semibold text-zinc-900 dark:text-white">
+                Studio Preferences &amp; Backup
+              </h2>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                Configure default canvas behavior or export your agents and workflows
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleExportWorkspace}
+            className="canvas-subcard inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-medium text-zinc-700 hover:border-indigo-400 dark:text-zinc-200 cursor-pointer"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Export JSON
+          </button>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div className="canvas-subcard rounded-xl p-3.5">
+            <CustomCheckbox
+              checked={autoLiveRuns}
+              onChange={(v) => updatePref("ff_pref_live_runs", v, setAutoLiveRuns)}
+              label="Live Run Polling"
+            />
+            <p className="mt-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+              Auto-watch in-progress workflow runs in real time.
+            </p>
+          </div>
+          <div className="canvas-subcard rounded-xl p-3.5">
+            <CustomCheckbox
+              checked={snapToGrid}
+              onChange={(v) => updatePref("ff_pref_snap_grid", v, setSnapToGrid)}
+              label="Canvas Grid Snap"
+            />
+            <p className="mt-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+              Align workflow nodes to the studio grid.
+            </p>
+          </div>
+          <div className="canvas-subcard rounded-xl p-3.5">
+            <CustomCheckbox
+              checked={autoSaveFlows}
+              onChange={(v) => updatePref("ff_pref_auto_save", v, setAutoSaveFlows)}
+              label="Auto-Save Drafts"
+            />
+            <p className="mt-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+              Save node edits automatically while designing.
+            </p>
+          </div>
         </div>
       </section>
     </SpringFadeIn>
