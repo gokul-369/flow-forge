@@ -11,8 +11,10 @@ import {
   Loader2,
   Lock,
   Mail,
+  Moon,
   ShieldCheck,
   Sparkles,
+  Sun,
   User,
   UserPlus,
   Webhook,
@@ -393,6 +395,18 @@ export function LoginScreen() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [darkMode, setDarkMode] = useState(false);
+
+  useEffect(() => {
+    setDarkMode(document.documentElement.classList.contains("dark"));
+  }, []);
+
+  function toggleTheme() {
+    const next = !darkMode;
+    setDarkMode(next);
+    document.documentElement.classList.toggle("dark", next);
+    localStorage.setItem("ff_theme", next ? "dark" : "light");
+  }
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -566,9 +580,20 @@ export function LoginScreen() {
             <Sparkles className="h-3 w-3" />
             Artist Canvas for AI
           </div>
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200/80 bg-white/80 px-2.5 py-1 text-[11px] font-medium text-zinc-600 shadow-xs backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-900/80 dark:text-zinc-400">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-            Studio Online
+          <div className="flex items-center gap-2">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200/80 bg-white/80 px-2.5 py-1 text-[11px] font-medium text-zinc-600 shadow-xs backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-900/80 dark:text-zinc-400">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              Studio Online
+            </div>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={darkMode ? "Switch to light mode" : "Switch to dark mode"}
+              title={darkMode ? "Switch to light mode" : "Switch to dark mode"}
+              className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-zinc-200/80 bg-white/80 text-zinc-600 shadow-xs backdrop-blur-sm transition hover:border-indigo-400 hover:text-indigo-600 dark:border-zinc-800 dark:bg-zinc-900/80 dark:text-zinc-300 dark:hover:border-indigo-500 dark:hover:text-indigo-400"
+            >
+              {darkMode ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+            </button>
           </div>
         </div>
 
@@ -672,7 +697,10 @@ export function LoginScreen() {
                           <div className="w-full border-t border-zinc-200 dark:border-zinc-800" />
                         </div>
                         <div className="relative flex justify-center">
-                          <span className="bg-white px-2.5 text-[11px] font-medium uppercase tracking-wider text-zinc-400 dark:bg-zinc-900 dark:text-zinc-500">
+                          <span
+                            className="px-2.5 text-[11px] font-medium uppercase tracking-wider text-zinc-400 dark:text-zinc-500"
+                            style={{ backgroundColor: "var(--card-bg)" }}
+                          >
                             or continue with
                           </span>
                         </div>
@@ -756,7 +784,10 @@ export function LoginScreen() {
                           <div className="w-full border-t border-zinc-200 dark:border-zinc-800" />
                         </div>
                         <div className="relative flex justify-center">
-                          <span className="bg-white px-2.5 text-[11px] font-medium uppercase tracking-wider text-zinc-400 dark:bg-zinc-900 dark:text-zinc-500">
+                          <span
+                            className="px-2.5 text-[11px] font-medium uppercase tracking-wider text-zinc-400 dark:text-zinc-500"
+                            style={{ backgroundColor: "var(--card-bg)" }}
+                          >
                             or sign up with
                           </span>
                         </div>
