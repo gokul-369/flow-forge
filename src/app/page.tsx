@@ -23,6 +23,7 @@ import {
 import { useAppDispatch, useAppSelector } from "@/store";
 import { addTool, upsertAgent, upsertFlow } from "@/store/studioSlice";
 import { SpringFadeIn } from "@/components/ui/SpringMotion";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { ProviderBrandIcon, AgentModelIcon } from "@/components/icons/BrandIcons";
 
 const BLUEPRINTS = [
@@ -152,7 +153,11 @@ export default function HomePage() {
           {
             href: "/agents",
             label: "Agents",
-            value: initialized ? agents.length : "—",
+            value: initialized ? (
+              agents.length
+            ) : (
+              <Skeleton className="mt-1 h-6 w-10 rounded-md" />
+            ),
             icon: Bot,
             iconClass:
               "border-indigo-200 bg-indigo-50 text-indigo-600 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-400",
@@ -164,7 +169,11 @@ export default function HomePage() {
           {
             href: "/flows",
             label: "Workflows",
-            value: initialized ? flows.length : "—",
+            value: initialized ? (
+              flows.length
+            ) : (
+              <Skeleton className="mt-1 h-6 w-10 rounded-md" />
+            ),
             icon: GitBranch,
             iconClass:
               "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-400",
@@ -176,7 +185,11 @@ export default function HomePage() {
           {
             href: "/runs",
             label: "Executions",
-            value: initialized ? metrics.totalRuns : "—",
+            value: initialized ? (
+              metrics.totalRuns
+            ) : (
+              <Skeleton className="mt-1 h-6 w-12 rounded-md" />
+            ),
             icon: Activity,
             iconClass:
               "border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/15 dark:text-sky-400",
@@ -188,7 +201,11 @@ export default function HomePage() {
           {
             href: "/integrations",
             label: "Providers & Tools",
-            value: initialized ? `${integrations.length} / ${tools.length}` : "—",
+            value: initialized ? (
+              `${integrations.length} / ${tools.length}`
+            ) : (
+              <Skeleton className="mt-1 h-6 w-16 rounded-md" />
+            ),
             icon: Wrench,
             iconClass:
               "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-400",
@@ -252,7 +269,13 @@ export default function HomePage() {
             </Link>
           </div>
 
-          {flows.length === 0 ? (
+          {!initialized ? (
+            <div className="space-y-2.5">
+              {[0, 1, 2].map((i) => (
+                <Skeleton key={i} className="h-[62px] w-full rounded-xl" />
+              ))}
+            </div>
+          ) : flows.length === 0 ? (
             <div className="rounded-xl border border-dashed border-[#E4E2DA] p-6 text-center text-xs text-zinc-400 dark:border-[#2C2C38]">
               No workflows yet. Deploy a blueprint below or create one in Flow Canvas.
             </div>
@@ -293,7 +316,13 @@ export default function HomePage() {
             </Link>
           </div>
 
-          {agents.length === 0 ? (
+          {!initialized ? (
+            <div className="space-y-2.5">
+              {[0, 1, 2].map((i) => (
+                <Skeleton key={i} className="h-[62px] w-full rounded-xl" />
+              ))}
+            </div>
+          ) : agents.length === 0 ? (
             <div className="rounded-xl border border-dashed border-[#E4E2DA] p-6 text-center text-xs text-zinc-400 dark:border-[#2C2C38]">
               No agents yet. Create your first agent in Agent Studio.
             </div>
@@ -406,19 +435,27 @@ export default function HomePage() {
               </Link>
             </div>
             <div className="flex flex-wrap gap-2">
-              {integrations.map((intg) => (
-                <div
-                  key={intg.id}
-                  className="canvas-subcard inline-flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-medium text-zinc-800 dark:text-zinc-200"
-                >
-                  <ProviderBrandIcon
-                    provider={intg.provider}
-                    name={intg.name}
-                    className="h-4 w-4"
-                  />
-                  <span>{intg.name}</span>
-                </div>
-              ))}
+              {!initialized ? (
+                <>
+                  <Skeleton className="h-8 w-24 rounded-xl" />
+                  <Skeleton className="h-8 w-28 rounded-xl" />
+                  <Skeleton className="h-8 w-20 rounded-xl" />
+                </>
+              ) : (
+                integrations.map((intg) => (
+                  <div
+                    key={intg.id}
+                    className="canvas-subcard inline-flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-medium text-zinc-800 dark:text-zinc-200"
+                  >
+                    <ProviderBrandIcon
+                      provider={intg.provider}
+                      name={intg.name}
+                      className="h-4 w-4"
+                    />
+                    <span>{intg.name}</span>
+                  </div>
+                ))
+              )}
             </div>
           </div>
 
@@ -431,7 +468,13 @@ export default function HomePage() {
                 View all
               </Link>
             </div>
-            {recentActivity.length === 0 ? (
+            {!initialized ? (
+              <div className="space-y-1.5">
+                {[0, 1, 2].map((i) => (
+                  <Skeleton key={i} className="h-9 w-full rounded-lg" />
+                ))}
+              </div>
+            ) : recentActivity.length === 0 ? (
               <p className="text-xs text-zinc-400">No executions yet.</p>
             ) : (
               <div className="space-y-1.5">
