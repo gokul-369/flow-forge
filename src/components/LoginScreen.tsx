@@ -90,50 +90,28 @@ function GitHubIcon() {
 function StudioCanvasBackdrop() {
   return (
     <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
-      {/* Rich studio canvas base + smooth ambient mesh (no noisy dots) */}
+      <style>{`
+        @keyframes ffDashFlow {
+          to {
+            stroke-dashoffset: -24;
+          }
+        }
+        .ff-flow-line {
+          animation: ffDashFlow 1.4s linear infinite;
+        }
+      `}</style>
+
+      {/* Transparent overlay so body's native FlowForge canvas dots show through cleanly */}
       <div
         className="absolute inset-0"
         style={{
-          backgroundColor: "var(--canvas-surface)",
           backgroundImage: `
-            radial-gradient(ellipse 80% 60% at 15% 15%, rgba(79, 70, 229, 0.18) 0%, transparent 55%),
-            radial-gradient(ellipse 70% 55% at 88% 20%, rgba(14, 165, 233, 0.16) 0%, transparent 55%),
-            radial-gradient(ellipse 75% 55% at 80% 88%, rgba(16, 185, 129, 0.14) 0%, transparent 55%),
-            radial-gradient(ellipse 65% 55% at 12% 85%, rgba(245, 158, 11, 0.12) 0%, transparent 55%),
-            linear-gradient(to right, var(--canvas-grid) 1px, transparent 1px),
-            linear-gradient(to bottom, var(--canvas-grid) 1px, transparent 1px)
+            radial-gradient(ellipse 75% 55% at 15% 18%, rgba(79, 70, 229, 0.14) 0%, transparent 55%),
+            radial-gradient(ellipse 65% 50% at 88% 22%, rgba(14, 165, 233, 0.12) 0%, transparent 55%),
+            radial-gradient(ellipse 70% 50% at 78% 86%, rgba(16, 185, 129, 0.10) 0%, transparent 55%)
           `,
-          backgroundSize:
-            "100% 100%, 100% 100%, 100% 100%, 100% 100%, 96px 96px, 96px 96px",
         }}
       />
-
-      {/* Perspective studio floor grid at the bottom */}
-      <div
-        className="absolute inset-x-0 bottom-0 h-[38vh] overflow-hidden opacity-45 dark:opacity-35"
-        style={{
-          maskImage: "linear-gradient(to top, rgba(0,0,0,0.85) 0%, transparent 100%)",
-          WebkitMaskImage: "linear-gradient(to top, rgba(0,0,0,0.85) 0%, transparent 100%)",
-          perspective: "700px",
-        }}
-      >
-        <div
-          className="h-[200%] w-full origin-bottom"
-          style={{
-            transform: "rotateX(66deg)",
-            backgroundImage: `
-              linear-gradient(to right, rgba(99, 102, 241, 0.22) 1px, transparent 1px),
-              linear-gradient(to bottom, rgba(99, 102, 241, 0.22) 1px, transparent 1px)
-            `,
-            backgroundSize: "56px 56px",
-          }}
-        />
-      </div>
-
-      {/* Soft aura orbs */}
-      <div className="absolute -left-24 -top-24 h-[480px] w-[480px] rounded-full bg-indigo-500/20 blur-3xl dark:bg-indigo-500/25" />
-      <div className="absolute -right-20 top-[10%] h-[420px] w-[420px] rounded-full bg-sky-400/20 blur-3xl dark:bg-sky-500/20" />
-      <div className="absolute -bottom-24 right-[14%] h-[380px] w-[380px] rounded-full bg-emerald-400/15 blur-3xl dark:bg-emerald-500/20" />
     </div>
   );
 }
@@ -354,8 +332,8 @@ export function LoginScreen() {
                 </span>
               </div>
 
-              <div className="grid grid-cols-4 items-center gap-2">
-                <div className="canvas-subcard rounded-xl p-2.5">
+              <div className="flex items-center gap-1.5">
+                <div className="canvas-subcard flex-1 rounded-xl p-2.5">
                   <div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
                     <Webhook className="h-3.5 w-3.5" />
                     <span className="text-[10px] font-bold uppercase tracking-wider">Trigger</span>
@@ -366,7 +344,21 @@ export function LoginScreen() {
                   <p className="truncate text-[10px] text-zinc-500 dark:text-zinc-400">JSON payload</p>
                 </div>
 
-                <div className="canvas-subcard rounded-xl p-2.5">
+                <svg className="h-4 w-7 shrink-0" viewBox="0 0 28 16" fill="none" aria-hidden="true">
+                  <path
+                    d="M 2 8 H 26"
+                    stroke="#10b981"
+                    strokeOpacity="0.45"
+                    strokeWidth="2"
+                    strokeDasharray="4 4"
+                    className="ff-flow-line"
+                  />
+                  <circle r="2.5" cy="8" fill="#10b981">
+                    <animateMotion dur="1.4s" repeatCount="indefinite" path="M 2 8 H 26" />
+                  </circle>
+                </svg>
+
+                <div className="canvas-subcard flex-1 rounded-xl p-2.5">
                   <div className="flex items-center gap-1.5 text-indigo-600 dark:text-indigo-400">
                     <Bot className="h-3.5 w-3.5" />
                     <span className="text-[10px] font-bold uppercase tracking-wider">Agent</span>
@@ -377,7 +369,21 @@ export function LoginScreen() {
                   <p className="truncate text-[10px] text-zinc-500 dark:text-zinc-400">System prompt</p>
                 </div>
 
-                <div className="canvas-subcard rounded-xl p-2.5">
+                <svg className="h-4 w-7 shrink-0" viewBox="0 0 28 16" fill="none" aria-hidden="true">
+                  <path
+                    d="M 2 8 H 26"
+                    stroke="#6366f1"
+                    strokeOpacity="0.45"
+                    strokeWidth="2"
+                    strokeDasharray="4 4"
+                    className="ff-flow-line"
+                  />
+                  <circle r="2.5" cy="8" fill="#6366f1">
+                    <animateMotion dur="1.4s" begin="0.45s" repeatCount="indefinite" path="M 2 8 H 26" />
+                  </circle>
+                </svg>
+
+                <div className="canvas-subcard flex-1 rounded-xl p-2.5">
                   <div className="flex items-center gap-1.5 text-sky-600 dark:text-sky-400">
                     <Wrench className="h-3.5 w-3.5" />
                     <span className="text-[10px] font-bold uppercase tracking-wider">Tool</span>
@@ -388,7 +394,21 @@ export function LoginScreen() {
                   <p className="truncate text-[10px] text-zinc-500 dark:text-zinc-400">External action</p>
                 </div>
 
-                <div className="canvas-subcard rounded-xl p-2.5">
+                <svg className="h-4 w-7 shrink-0" viewBox="0 0 28 16" fill="none" aria-hidden="true">
+                  <path
+                    d="M 2 8 H 26"
+                    stroke="#0ea5e9"
+                    strokeOpacity="0.45"
+                    strokeWidth="2"
+                    strokeDasharray="4 4"
+                    className="ff-flow-line"
+                  />
+                  <circle r="2.5" cy="8" fill="#f59e0b">
+                    <animateMotion dur="1.4s" begin="0.9s" repeatCount="indefinite" path="M 2 8 H 26" />
+                  </circle>
+                </svg>
+
+                <div className="canvas-subcard flex-1 rounded-xl p-2.5">
                   <div className="flex items-center gap-1.5 text-amber-600 dark:text-amber-400">
                     <GitBranch className="h-3.5 w-3.5" />
                     <span className="text-[10px] font-bold uppercase tracking-wider">Output</span>
