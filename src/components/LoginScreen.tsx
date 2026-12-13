@@ -87,21 +87,153 @@ function GitHubIcon() {
   );
 }
 
-function StudioCanvasBackdrop() {
+function Antigravity3DBackdrop() {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    let animId = 0;
+    let width = (canvas.width = window.innerWidth);
+    let height = (canvas.height = window.innerHeight);
+
+    const onResize = () => {
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight;
+    };
+    window.addEventListener("resize", onResize);
+
+    const mouse = { x: 0, y: 0, tx: 0, ty: 0 };
+    const onMove = (e: MouseEvent) => {
+      mouse.tx = (e.clientX / width - 0.5) * 2;
+      mouse.ty = (e.clientY / height - 0.5) * 2;
+    };
+    window.addEventListener("mousemove", onMove, { passive: true });
+
+    const palette = [
+      [99, 102, 241],  // indigo
+      [14, 165, 233],  // sky
+      [16, 185, 129],  // emerald
+      [139, 92, 246],  // violet
+    ];
+
+    const COUNT = 88;
+    const FOV = 520;
+    const DEPTH = 900;
+
+    const particles = Array.from({ length: COUNT }, (_, i) => ({
+      x: (Math.random() - 0.5) * 1600,
+      y: (Math.random() - 0.5) * 1000,
+      z: Math.random() * DEPTH,
+      vx: (Math.random() - 0.5) * 0.35,
+      vy: (Math.random() - 0.5) * 0.35,
+      vz: -(0.55 + Math.random() * 0.85),
+      size: 1.4 + Math.random() * 2.2,
+      color: palette[i % palette.length],
+    }));
+
+    const render = () => {
+      ctx.clearRect(0, 0, width, height);
+      mouse.x += (mouse.tx - mouse.x) * 0.04;
+      mouse.y += (mouse.ty - mouse.y) * 0.04;
+
+      const isDark = document.documentElement.classList.contains("dark");
+      const cx = width / 2 + mouse.x * 45;
+      const cy = height / 2 + mouse.y * 30;
+
+      const projected: Array<{ sx: number; sy: number; alpha: number; color: number[] }> = [];
+
+      for (const p of particles) {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.z += p.vz;
+
+        if (p.z <= 20) {
+          p.z = DEPTH;
+          p.x = (Math.random() - 0.5) * 1600;
+          p.y = (Math.random() - 0.5) * 1000;
+        }
+
+        const scale = FOV / (FOV + p.z);
+        const sx = cx + p.x * scale;
+        const sy = cy + p.y * scale;
+        const depthAlpha = Math.max(0, Math.min(1, 1 - p.z / DEPTH));
+        const alpha = depthAlpha * (isDark ? 0.78 : 0.62);
+
+        if (sx >= -40 && sx <= width + 40 && sy >= -40 && sy <= height + 40) {
+          projected.push({ sx, sy, alpha, color: p.color });
+
+          const r = p.size * scale * 1.45;
+          const [cr, cg, cb] = p.color;
+
+          // Soft outer glow
+          ctx.beginPath();
+          ctx.arc(sx, sy, r * 2.6, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(${cr}, ${cg}, ${cb}, ${alpha * 0.16})`;
+          ctx.fill();
+
+          // Crisp core particle
+          ctx.beginPath();
+          ctx.arc(sx, sy, Math.max(0.8, r), 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(${cr}, ${cg}, ${cb}, ${alpha})`;
+          ctx.fill();
+        }
+      }
+
+      // Connect nearby 3D projected nodes with subtle flow filaments
+      for (let i = 0; i < projected.length; i++) {
+        const a = projected[i];
+        for (let j = i + 1; j < projected.length; j++) {
+          const b = projected[j];
+          const dx = a.sx - b.sx;
+          const dy = a.sy - b.sy;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 135) {
+            const lineAlpha = (1 - dist / 135) * Math.min(a.alpha, b.alpha) * (isDark ? 0.34 : 0.24);
+            ctx.beginPath();
+            ctx.moveTo(a.sx, a.sy);
+            ctx.lineTo(b.sx, b.sy);
+            ctx.strokeStyle = `rgba(99, 102, 241, ${lineAlpha})`;
+            ctx.lineWidth = 1;
+            ctx.stroke();
+          }
+        }
+      }
+
+      animId = requestAnimationFrame(render);
+    };
+
+    animId = requestAnimationFrame(render);
+    return () => {
+      cancelAnimationFrame(animId);
+      window.removeEventListener("resize", onResize);
+      window.removeEventListener("mousemove", onMove);
+    };
+  }, []);
+
   return (
     <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
       <style>{`
-        @keyframes ffDashFlow {
-          to {
-            stroke-dashoffset: -48;
+        @keyframes ffFloatSlow {
+          0%, 100% {
+            transform: translateY(0px);
+          }
+          50% {
+            transform: translateY(-8px);
           }
         }
-        .ff-flow-line {
-          animation: ffDashFlow 2.4s linear infinite;
+        .ff-float-a {
+          animation: ffFloatSlow 6.4s ease-in-out infinite;
+        }
+        .ff-float-b {
+          animation: ffFloatSlow 7.8s ease-in-out 1.4s infinite;
         }
       `}</style>
 
-      {/* Subtle ambient washes letting body's native FlowForge canvas dots show through */}
+      {/* Soft ambient studio washes letting body's native FlowForge canvas dots show through */}
       <div
         className="absolute inset-0"
         style={{
@@ -113,93 +245,60 @@ function StudioCanvasBackdrop() {
         }}
       />
 
-      {/* Flowing workflow streams sweeping across the canvas */}
-      <svg
-        className="absolute inset-0 h-full w-full opacity-75 dark:opacity-65"
-        viewBox="0 0 1440 900"
-        preserveAspectRatio="xMidYMid slice"
-        fill="none"
-      >
-        <defs>
-          <linearGradient id="ff-stream-1" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#10b981" stopOpacity="0.08" />
-            <stop offset="50%" stopColor="#6366f1" stopOpacity="0.55" />
-            <stop offset="100%" stopColor="#0ea5e9" stopOpacity="0.08" />
-          </linearGradient>
-          <linearGradient id="ff-stream-2" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#0ea5e9" stopOpacity="0.08" />
-            <stop offset="50%" stopColor="#8b5cf6" stopOpacity="0.50" />
-            <stop offset="100%" stopColor="#f59e0b" stopOpacity="0.08" />
-          </linearGradient>
-          <linearGradient id="ff-stream-3" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#f59e0b" stopOpacity="0.08" />
-            <stop offset="50%" stopColor="#10b981" stopOpacity="0.45" />
-            <stop offset="100%" stopColor="#6366f1" stopOpacity="0.08" />
-          </linearGradient>
-        </defs>
+      {/* Interactive 3D depth particle & filament field */}
+      <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />
 
-        <path
-          d="M -60 190 C 260 110, 480 280, 760 200 C 1040 120, 1220 260, 1500 175"
-          stroke="url(#ff-stream-1)"
-          strokeWidth="2"
-          strokeDasharray="6 6"
-          className="ff-flow-line"
-        />
-        <path
-          d="M -60 410 C 240 490, 460 320, 740 410 C 1020 500, 1240 340, 1500 420"
-          stroke="url(#ff-stream-2)"
-          strokeWidth="2"
-          strokeDasharray="6 6"
-          className="ff-flow-line"
-        />
-        <path
-          d="M -60 660 C 280 580, 500 740, 780 650 C 1060 560, 1240 700, 1500 620"
-          stroke="url(#ff-stream-3)"
-          strokeWidth="2"
-          strokeDasharray="6 6"
-          className="ff-flow-line"
-        />
-        <path
-          d="M -60 790 C 310 730, 540 840, 840 780 C 1120 720, 1290 820, 1500 760"
-          stroke="url(#ff-stream-1)"
-          strokeWidth="1.75"
-          strokeDasharray="5 7"
-          className="ff-flow-line"
-        />
+      {/* Floating Explainable Feature Tiles around the centered Auth Card (desktop) */}
+      <div className="ff-float-a hidden lg:block absolute left-[4%] top-[16%] w-[265px] rounded-2xl border border-indigo-500/25 bg-white/82 p-4 shadow-xl shadow-indigo-500/10 backdrop-blur-md dark:border-indigo-400/25 dark:bg-zinc-900/82">
+        <div className="mb-2 flex items-center justify-between">
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-500/12 text-indigo-600 dark:text-indigo-400">
+            <Bot className="h-4 w-4" />
+          </span>
+          <span className="rounded-md bg-indigo-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-indigo-700 dark:text-indigo-300">
+            Gemini · OpenAI · Claude
+          </span>
+        </div>
+        <h3 className="text-xs font-semibold text-zinc-900 dark:text-white">
+          Agent Studio &amp; Live Sandbox
+        </h3>
+        <p className="mt-1 text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">
+          Craft prompted AI personas, attach custom tools, and test responses live before wiring into flows.
+        </p>
+      </div>
 
-        {/* Animated data packets flowing along the streams */}
-        <circle r="4" fill="#6366f1">
-          <animateMotion
-            dur="7.5s"
-            repeatCount="indefinite"
-            path="M -60 190 C 260 110, 480 280, 760 200 C 1040 120, 1220 260, 1500 175"
-          />
-        </circle>
-        <circle r="3.5" fill="#0ea5e9">
-          <animateMotion
-            dur="8.5s"
-            begin="1.6s"
-            repeatCount="indefinite"
-            path="M -60 410 C 240 490, 460 320, 740 410 C 1020 500, 1240 340, 1500 420"
-          />
-        </circle>
-        <circle r="4" fill="#10b981">
-          <animateMotion
-            dur="8s"
-            begin="0.8s"
-            repeatCount="indefinite"
-            path="M -60 660 C 280 580, 500 740, 780 650 C 1060 560, 1240 700, 1500 620"
-          />
-        </circle>
-        <circle r="3.5" fill="#f59e0b">
-          <animateMotion
-            dur="9s"
-            begin="2.4s"
-            repeatCount="indefinite"
-            path="M -60 790 C 310 730, 540 840, 840 780 C 1120 720, 1290 820, 1500 760"
-          />
-        </circle>
-      </svg>
+      <div className="ff-float-b hidden lg:block absolute left-[5%] bottom-[14%] w-[265px] rounded-2xl border border-emerald-500/25 bg-white/82 p-4 shadow-xl shadow-emerald-500/10 backdrop-blur-md dark:border-emerald-400/25 dark:bg-zinc-900/82">
+        <div className="mb-2 flex items-center justify-between">
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
+            <GitBranch className="h-4 w-4" />
+          </span>
+          <span className="rounded-md bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+            Trigger → Agent → Tool
+          </span>
+        </div>
+        <h3 className="text-xs font-semibold text-zinc-900 dark:text-white">
+          Visual DAG &amp; Webhook API
+        </h3>
+        <p className="mt-1 text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">
+          Connect triggers, branches, and REST/GitHub actions on a canvas, then invoke via a single endpoint.
+        </p>
+      </div>
+
+      <div className="ff-float-a hidden lg:block absolute right-[4%] top-[34%] w-[265px] rounded-2xl border border-sky-500/25 bg-white/82 p-4 shadow-xl shadow-sky-500/10 backdrop-blur-md dark:border-sky-400/25 dark:bg-zinc-900/82">
+        <div className="mb-2 flex items-center justify-between">
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-sky-500/12 text-sky-600 dark:text-sky-400">
+            <Wrench className="h-4 w-4" />
+          </span>
+          <span className="rounded-md bg-sky-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-sky-700 dark:text-sky-300">
+            Live Telemetry
+          </span>
+        </div>
+        <h3 className="text-xs font-semibold text-zinc-900 dark:text-white">
+          Step-by-Step Execution Traces
+        </h3>
+        <p className="mt-1 text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">
+          Watch in-progress runs live and inspect formatted JSON inputs, PR/Markdown outputs, and token usage.
+        </p>
+      </div>
     </div>
   );
 }
@@ -386,33 +485,21 @@ export function LoginScreen() {
 
   return (
     <div className="relative flex min-h-screen items-center justify-center px-4 py-10 sm:px-6">
-      <StudioCanvasBackdrop />
+      <Antigravity3DBackdrop />
 
-      <SpringFadeIn className="relative z-10 w-full max-w-5xl space-y-8">
-        {/* Top Centered Brand Stage Header */}
-        <div className="mx-auto max-w-2xl text-center space-y-2.5">
-          <div className="inline-flex items-center gap-2 rounded-full border border-indigo-200/80 bg-white/85 px-3 py-1 text-[11px] font-semibold text-indigo-700 shadow-xs backdrop-blur-sm dark:border-indigo-500/30 dark:bg-zinc-900/85 dark:text-indigo-300">
-            <Sparkles className="h-3.5 w-3.5" />
-            Artist Canvas for AI Orchestration
+      <SpringFadeIn className="relative z-10 w-full max-w-[440px]">
+        <div className="mb-3 flex items-center justify-between px-1">
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200/80 bg-white/85 px-2.5 py-1 text-[11px] font-semibold text-indigo-700 shadow-xs backdrop-blur-sm dark:border-indigo-500/30 dark:bg-zinc-900/85 dark:text-indigo-300">
+            <Sparkles className="h-3 w-3" />
+            Artist Canvas for AI
           </div>
-          <h2 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-zinc-900 dark:text-white">
-            Build AI agents, wire visual workflows, and trace every run
-          </h2>
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200/80 bg-white/85 px-2.5 py-1 text-[11px] font-medium text-zinc-600 shadow-xs backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-900/85 dark:text-zinc-400">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+            Studio Online
+          </div>
         </div>
 
-        {/* Centerpiece Auth Studio Card */}
-        <div className="mx-auto w-full max-w-[440px]">
-          <div className="mb-2.5 flex items-center justify-between px-1">
-            <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-              FlowForge Workspace
-            </span>
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200/80 bg-white/85 px-2.5 py-0.5 text-[11px] font-medium text-zinc-600 shadow-xs backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-900/85 dark:text-zinc-400">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-              Studio Online
-            </div>
-          </div>
-
-          <div className="canvas-card overflow-hidden rounded-3xl shadow-xl shadow-indigo-500/5">
+        <div className="canvas-card overflow-hidden rounded-3xl shadow-xl shadow-indigo-500/5">
           <div className="p-6 sm:p-7">
             <div className="mb-5 flex items-center gap-3.5">
               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-indigo-500/10 ring-1 ring-indigo-500/20">
@@ -728,64 +815,6 @@ export function LoginScreen() {
                 </animated.div>
               ))}
             </SmoothHeight>
-          </div>
-        </div>
-        </div>
-
-        {/* Bottom 3-Column Explainable Feature Strip */}
-        <div className="grid gap-3.5 md:grid-cols-3">
-          <div className="canvas-card rounded-2xl p-4 backdrop-blur-md">
-            <div className="mb-2.5 flex items-center justify-between">
-              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-500/12 text-indigo-600 dark:text-indigo-400">
-                <Bot className="h-4 w-4" />
-              </span>
-              <span className="rounded-md bg-indigo-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-indigo-700 dark:text-indigo-300">
-                Gemini · OpenAI · Claude
-              </span>
-            </div>
-            <h3 className="text-sm font-semibold text-zinc-900 dark:text-white">
-              Agent Studio &amp; Live Sandbox
-            </h3>
-            <p className="mt-1 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
-              Craft prompted AI personas, attach custom tools, and test responses in an isolated
-              sandbox before wiring them into flows.
-            </p>
-          </div>
-
-          <div className="canvas-card rounded-2xl p-4 backdrop-blur-md">
-            <div className="mb-2.5 flex items-center justify-between">
-              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
-                <GitBranch className="h-4 w-4" />
-              </span>
-              <span className="rounded-md bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
-                Trigger → Agent → Tool
-              </span>
-            </div>
-            <h3 className="text-sm font-semibold text-zinc-900 dark:text-white">
-              Visual DAG &amp; Webhook API
-            </h3>
-            <p className="mt-1 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
-              Connect triggers, conditional branches, and REST/GitHub actions on a node canvas,
-              then invoke any flow via a single REST endpoint.
-            </p>
-          </div>
-
-          <div className="canvas-card rounded-2xl p-4 backdrop-blur-md">
-            <div className="mb-2.5 flex items-center justify-between">
-              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-sky-500/12 text-sky-600 dark:text-sky-400">
-                <Wrench className="h-4 w-4" />
-              </span>
-              <span className="rounded-md bg-sky-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-sky-700 dark:text-sky-300">
-                Live Telemetry
-              </span>
-            </div>
-            <h3 className="text-sm font-semibold text-zinc-900 dark:text-white">
-              Step-by-Step Execution Traces
-            </h3>
-            <p className="mt-1 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
-              Watch in-progress runs live and inspect formatted JSON inputs, Markdown/PR outputs,
-              step latency, and token usage.
-            </p>
           </div>
         </div>
       </SpringFadeIn>
