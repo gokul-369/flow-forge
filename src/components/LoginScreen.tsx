@@ -321,7 +321,7 @@ export function LoginScreen() {
   }
 
   return (
-    <div className="min-h-screen w-full bg-white dark:bg-[#0f1016]">
+    <div className="min-h-screen w-full overflow-x-hidden bg-white dark:bg-[#0f1016]">
       <style>{`
         @keyframes ffBeamFlow {
           to {
@@ -333,17 +333,18 @@ export function LoginScreen() {
         }
       `}</style>
 
-      {/* Tight 2-Column Split: Rich Studio Showcase (1fr) + Fixed-Width Auth Panel (480-520px) */}
-      <SpringFadeIn className="grid min-h-screen w-full lg:grid-cols-[1fr_480px] xl:grid-cols-[1fr_520px]">
+      {/* Tight 2-Column Split: Rich Studio Showcase (1fr) + Fixed-Width Auth Panel (460px) */}
+      <SpringFadeIn className="grid min-h-screen w-full lg:grid-cols-[minmax(0,1fr)_460px] xl:grid-cols-[minmax(0,1fr)_500px]">
         {/* Left Showcase Panel */}
         <div
-          className="relative hidden overflow-hidden bg-gradient-to-br from-[#0A0E1C] via-[#0E1429] to-[#08131F] p-10 text-white lg:flex lg:flex-col lg:justify-between xl:p-14"
+          className="relative hidden overflow-hidden p-10 text-white lg:flex lg:flex-col lg:justify-between xl:p-14"
           style={{
+            backgroundColor: "#0A0E1C",
             backgroundImage: `
-              radial-gradient(circle at 20% 20%, rgba(99, 102, 241, 0.24) 0%, transparent 48%),
-              radial-gradient(circle at 82% 78%, rgba(14, 165, 233, 0.18) 0%, transparent 48%),
-              linear-gradient(to right, rgba(255,255,255,0.03) 1px, transparent 1px),
-              linear-gradient(to bottom, rgba(255,255,255,0.03) 1px, transparent 1px)
+              radial-gradient(circle at 20% 20%, rgba(99, 102, 241, 0.28) 0%, transparent 48%),
+              radial-gradient(circle at 82% 78%, rgba(14, 165, 233, 0.22) 0%, transparent 48%),
+              linear-gradient(to right, rgba(255,255,255,0.035) 1px, transparent 1px),
+              linear-gradient(to bottom, rgba(255,255,255,0.035) 1px, transparent 1px)
             `,
             backgroundSize: "100% 100%, 100% 100%, 48px 48px, 48px 48px",
           }}
