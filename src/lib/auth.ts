@@ -88,3 +88,48 @@ export async function clearSessionCookie() {
   const store = await cookies();
   store.delete(SESSION_COOKIE);
 }
+
+export function hashOtpCode(code: string): string {
+  return crypto.createHash("sha256").update(code.trim()).digest("hex");
+}
+
+export async function signPasswordResetToken(user: {
+  id: string;
+  email: string;
+  code: string;
+}): Promise<string> {
+  return new SignJWT({
+    email: user.email,
+    otpHash: hashOtpCode(user.code),
+    purpose: "password-reset",
+  })
+    .setProtectedHeader({ alg: "HS256" })
+    .setSubject(user.id)
+    .setIssuedAt()
+    .setExpirationTime("15m")
+    .sign(JWT_SECRET);
+}
+
+export async function verifyPasswordResetToken(
+  token: string,
+  code: string
+): Promise<{ userId: string; email: string } | null> {
+  try {
+    const { payload } = await jwtVerify(token, JWT_SECRET);
+    if (
+      payload.purpose !== "password-reset" ||
+      typeof payload.sub !== "string" ||
+      typeof payload.email !== "string" ||
+      typeof payload.otpHash !== "string"
+    ) {
+      return null;
+    }
+    const providedBuf = Buffer.from(hashOtpCode(code), "hex");
+    const expectedBuf = Buffer.from(payload.otpHash, "hex");
+    if (providedBuf.length !== expectedBuf.length) return null;
+    if (!crypto.timingSafeEqual(providedBuf, expectedBuf)) return null;
+    return { userId: payload.sub, email: payload.email };
+  } catch {
+    return null;
+  }
+}
