@@ -90,22 +90,21 @@ function GitHubIcon() {
 function StudioCanvasBackdrop() {
   return (
     <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
-      {/* Rich studio canvas base + crisp drafting grid & dots */}
+      {/* Rich studio canvas base + smooth ambient mesh (no noisy dots) */}
       <div
         className="absolute inset-0"
         style={{
           backgroundColor: "var(--canvas-surface)",
           backgroundImage: `
-            radial-gradient(ellipse 80% 60% at 15% 15%, rgba(79, 70, 229, 0.20) 0%, transparent 55%),
-            radial-gradient(ellipse 70% 55% at 88% 20%, rgba(14, 165, 233, 0.18) 0%, transparent 55%),
+            radial-gradient(ellipse 80% 60% at 15% 15%, rgba(79, 70, 229, 0.18) 0%, transparent 55%),
+            radial-gradient(ellipse 70% 55% at 88% 20%, rgba(14, 165, 233, 0.16) 0%, transparent 55%),
             radial-gradient(ellipse 75% 55% at 80% 88%, rgba(16, 185, 129, 0.14) 0%, transparent 55%),
             radial-gradient(ellipse 65% 55% at 12% 85%, rgba(245, 158, 11, 0.12) 0%, transparent 55%),
             linear-gradient(to right, var(--canvas-grid) 1px, transparent 1px),
-            linear-gradient(to bottom, var(--canvas-grid) 1px, transparent 1px),
-            radial-gradient(var(--canvas-dot) 1.5px, transparent 1.5px)
+            linear-gradient(to bottom, var(--canvas-grid) 1px, transparent 1px)
           `,
           backgroundSize:
-            "100% 100%, 100% 100%, 100% 100%, 100% 100%, 80px 80px, 80px 80px, 20px 20px",
+            "100% 100%, 100% 100%, 100% 100%, 100% 100%, 96px 96px, 96px 96px",
         }}
       />
 
