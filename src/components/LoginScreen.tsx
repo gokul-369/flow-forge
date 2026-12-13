@@ -147,23 +147,6 @@ function ObsidianMeshCanvas() {
   return <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true" />;
 }
 
-function StudioBackdrop() {
-  return (
-    <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
-      {/* Subtle ambient washes over body's native FlowForge canvas dots */}
-      <div
-        className="absolute inset-0"
-        style={{
-          backgroundImage: `
-            radial-gradient(ellipse 65% 50% at 22% 24%, rgba(79, 70, 229, 0.14) 0%, transparent 60%),
-            radial-gradient(ellipse 60% 50% at 80% 76%, rgba(14, 165, 233, 0.12) 0%, transparent 60%)
-          `,
-        }}
-      />
-    </div>
-  );
-}
-
 export function LoginScreen() {
   const dispatch = useAppDispatch();
   const [mode, setMode] = useState<AuthMode>("login");
@@ -346,8 +329,6 @@ export function LoginScreen() {
 
   return (
     <div className="relative flex min-h-screen items-center justify-center p-4 sm:p-6 lg:p-10">
-      <StudioBackdrop />
-
       <style>{`
         @keyframes ffBeamFlow {
           to {
