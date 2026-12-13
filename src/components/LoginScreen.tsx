@@ -98,34 +98,27 @@ function ObsidianMeshCanvas() {
 
     let animId = 0;
     const render = (now: number) => {
-      const w = (canvas.width = canvas.offsetWidth || 520);
-      const h = (canvas.height = canvas.offsetHeight || 640);
-      const t = now * 0.00055;
+      const w = (canvas.width = canvas.offsetWidth || 640);
+      const h = (canvas.height = canvas.offsetHeight || 720);
+      const t = now * 0.00035;
 
       ctx.clearRect(0, 0, w, h);
 
-      // Layered smooth aurora blobs inside the obsidian showcase panel
+      // Subtle, smooth dual-tone studio glow (clean & calm, not noisy)
       const blobs = [
         {
-          x: w * (0.25 + Math.sin(t) * 0.14),
-          y: h * (0.22 + Math.cos(t * 0.8) * 0.12),
-          r: w * 0.58,
-          c1: "rgba(99, 102, 241, 0.42)",
+          x: w * (0.28 + Math.sin(t) * 0.08),
+          y: h * (0.24 + Math.cos(t * 0.8) * 0.06),
+          r: w * 0.62,
+          c1: "rgba(99, 102, 241, 0.24)",
           c2: "rgba(99, 102, 241, 0)",
         },
         {
-          x: w * (0.78 + Math.cos(t * 0.9) * 0.14),
-          y: h * (0.55 + Math.sin(t * 1.1) * 0.14),
-          r: w * 0.54,
-          c1: "rgba(14, 165, 233, 0.34)",
+          x: w * (0.76 + Math.cos(t * 0.9) * 0.08),
+          y: h * (0.76 + Math.sin(t * 0.7) * 0.06),
+          r: w * 0.56,
+          c1: "rgba(14, 165, 233, 0.18)",
           c2: "rgba(14, 165, 233, 0)",
-        },
-        {
-          x: w * (0.35 + Math.sin(t * 1.2) * 0.12),
-          y: h * (0.85 + Math.cos(t * 0.7) * 0.1),
-          r: w * 0.48,
-          c1: "rgba(16, 185, 129, 0.28)",
-          c2: "rgba(16, 185, 129, 0)",
         },
       ];
 
@@ -328,7 +321,7 @@ export function LoginScreen() {
   }
 
   return (
-    <div className="min-h-screen w-full bg-white dark:bg-[#111218]">
+    <div className="min-h-screen w-full bg-[#f7f8fa] dark:bg-[#0e1016]">
       <style>{`
         @keyframes ffBeamFlow {
           to {
@@ -336,151 +329,150 @@ export function LoginScreen() {
           }
         }
         .ff-beam-flow {
-          animation: ffBeamFlow 1.3s linear infinite;
+          animation: ffBeamFlow 1.4s linear infinite;
         }
       `}</style>
 
-      {/* Full-Screen 50/50 Obsidian Bento Showcase + Auth Portal */}
+      {/* Full-Screen 60/40 Showcase + Framed Auth Portal */}
       <SpringFadeIn className="grid min-h-screen w-full lg:grid-cols-12">
-        {/* Left Showcase Panel: Full-Height Deep Obsidian + Animated Aurora Mesh + 3-Card Bento */}
-        <div className="relative hidden overflow-hidden bg-[#0B0D14] p-10 text-white lg:col-span-6 lg:flex lg:flex-col lg:justify-between xl:p-16">
+        {/* Left Showcase Panel (7 cols): Clean Obsidian Stage */}
+        <div className="relative hidden overflow-hidden bg-[#090B11] p-10 text-white lg:col-span-7 lg:flex lg:flex-col lg:justify-between xl:p-16">
           <ObsidianMeshCanvas />
 
-          {/* Subtle inner dot texture inside obsidian showcase */}
-          <div
-            className="pointer-events-none absolute inset-0 opacity-25"
-            style={{
-              backgroundImage: "radial-gradient(rgba(255,255,255,0.22) 1px, transparent 1px)",
-              backgroundSize: "20px 20px",
-            }}
-            aria-hidden="true"
-          />
-
-          {/* Top Brand & Headline */}
-          <div className="relative z-10 max-w-xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-semibold text-indigo-200 backdrop-blur-md">
-              <Sparkles className="h-3 w-3 text-sky-300" />
+          {/* Top Brand */}
+          <div className="relative z-10 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/15">
+                <FlowForgeLogo className="h-5 w-5" />
+              </div>
+              <span className="font-display text-base font-semibold tracking-tight text-white">
+                FlowForge
+              </span>
+            </div>
+            <div className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.06] px-3 py-1 text-[11px] font-medium text-zinc-300">
+              <Sparkles className="h-3 w-3 text-indigo-300" />
               Artist Canvas for AI
             </div>
-            <h2 className="mt-5 font-display text-3xl font-semibold tracking-tight text-white leading-[1.18] xl:text-4xl">
-              Orchestrate agents, visual DAGs, and live traces in one studio.
-            </h2>
           </div>
 
-          {/* 3-Card Asymmetrical Dark Glass Bento */}
-          <div className="relative z-10 my-8 max-w-xl space-y-3.5">
-            {/* Bento Card 1 (Full Width): Live Autonomous Pipeline */}
-            <div className="rounded-2xl border border-white/15 bg-white/[0.06] p-5 backdrop-blur-xl">
-              <div className="mb-3.5 flex items-center justify-between">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-300">
-                  Autonomous Pipeline
+          {/* Centerpiece: Clean Headline + Single Spacious Pipeline Preview */}
+          <div className="relative z-10 my-auto max-w-2xl space-y-8 py-8">
+            <div className="space-y-3">
+              <h2 className="font-display text-3xl font-semibold tracking-tight text-white leading-[1.18] xl:text-4xl">
+                Build AI agents and visual workflows that run in production.
+              </h2>
+              <p className="max-w-lg text-sm leading-relaxed text-zinc-400">
+                Design multi-step LLM pipelines on an interactive canvas, test prompts in an
+                isolated sandbox, and inspect every execution trace in real time.
+              </p>
+            </div>
+
+            {/* Clean Visual Pipeline Card */}
+            <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5 backdrop-blur-xl">
+              <div className="mb-4 flex items-center justify-between">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                  Live Workflow Execution
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-300">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-300">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  Streaming Live
+                  200 OK · 142ms
                 </span>
               </div>
 
               <div className="flex items-center gap-2">
-                <div className="flex-1 rounded-xl border border-white/10 bg-black/30 px-3.5 py-2.5">
+                <div className="flex-1 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-3">
                   <div className="flex items-center gap-1.5 text-emerald-300">
                     <Webhook className="h-3.5 w-3.5" />
                     <span className="text-[10px] font-bold uppercase tracking-wider">Trigger</span>
                   </div>
-                  <p className="mt-1 truncate text-xs font-medium text-white">PR Webhook</p>
+                  <p className="mt-1.5 truncate text-xs font-semibold text-white">PR Webhook</p>
+                  <p className="truncate text-[10px] text-zinc-400">JSON payload</p>
                 </div>
 
-                <svg className="h-4 w-7 shrink-0" viewBox="0 0 28 16" fill="none" aria-hidden="true">
+                <svg className="h-4 w-8 shrink-0" viewBox="0 0 32 16" fill="none" aria-hidden="true">
                   <path
-                    d="M 2 8 H 26"
+                    d="M 2 8 H 30"
                     stroke="#34d399"
-                    strokeOpacity="0.55"
+                    strokeOpacity="0.45"
                     strokeWidth="2"
                     strokeDasharray="4 4"
                     className="ff-beam-flow"
                   />
                   <circle r="2.5" cy="8" fill="#34d399">
-                    <animateMotion dur="1.3s" repeatCount="indefinite" path="M 2 8 H 26" />
+                    <animateMotion dur="1.4s" repeatCount="indefinite" path="M 2 8 H 30" />
                   </circle>
                 </svg>
 
-                <div className="flex-1 rounded-xl border border-white/10 bg-black/30 px-3.5 py-2.5">
+                <div className="flex-1 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-3">
                   <div className="flex items-center gap-1.5 text-indigo-300">
                     <Bot className="h-3.5 w-3.5" />
                     <span className="text-[10px] font-bold uppercase tracking-wider">Agent</span>
                   </div>
-                  <p className="mt-1 truncate text-xs font-medium text-white">Code Review</p>
+                  <p className="mt-1.5 truncate text-xs font-semibold text-white">Code Reviewer</p>
+                  <p className="truncate text-[10px] text-zinc-400">Gemini / Claude</p>
                 </div>
 
-                <svg className="h-4 w-7 shrink-0" viewBox="0 0 28 16" fill="none" aria-hidden="true">
+                <svg className="h-4 w-8 shrink-0" viewBox="0 0 32 16" fill="none" aria-hidden="true">
                   <path
-                    d="M 2 8 H 26"
+                    d="M 2 8 H 30"
                     stroke="#818cf8"
-                    strokeOpacity="0.55"
+                    strokeOpacity="0.45"
                     strokeWidth="2"
                     strokeDasharray="4 4"
                     className="ff-beam-flow"
                   />
                   <circle r="2.5" cy="8" fill="#38bdf8">
-                    <animateMotion dur="1.3s" begin="0.45s" repeatCount="indefinite" path="M 2 8 H 26" />
+                    <animateMotion dur="1.4s" begin="0.5s" repeatCount="indefinite" path="M 2 8 H 30" />
                   </circle>
                 </svg>
 
-                <div className="flex-1 rounded-xl border border-white/10 bg-black/30 px-3.5 py-2.5">
+                <div className="flex-1 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-3">
                   <div className="flex items-center gap-1.5 text-sky-300">
                     <GitBranch className="h-3.5 w-3.5" />
                     <span className="text-[10px] font-bold uppercase tracking-wider">Trace</span>
                   </div>
-                  <p className="mt-1 truncate text-xs font-medium text-white">JSON &amp; Diff</p>
+                  <p className="mt-1.5 truncate text-xs font-semibold text-white">Review Diff</p>
+                  <p className="truncate text-[10px] text-zinc-400">Tokens &amp; latency</p>
                 </div>
               </div>
             </div>
 
-            {/* Bento Row 2: 2 Equal Glass Cards */}
-            <div className="grid grid-cols-2 gap-3.5">
-              <div className="rounded-2xl border border-white/15 bg-white/[0.06] p-4 backdrop-blur-xl">
-                <div className="mb-2.5 flex items-center justify-between">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-500/25 text-indigo-300">
-                    <Bot className="h-4 w-4" />
-                  </span>
-                  <span className="font-mono text-[10px] text-indigo-200/80">Multi-Model</span>
-                </div>
-                <h3 className="text-xs font-semibold text-white">Agent Sandbox</h3>
-                <p className="mt-1 text-[11px] leading-relaxed text-zinc-300/85">
-                  Test Gemini, OpenAI &amp; Claude personas live with attached tools.
+            {/* 3 Clean Scannable Capability Highlights */}
+            <div className="grid grid-cols-3 gap-5 pt-1">
+              <div>
+                <p className="text-xs font-semibold text-white">Multi-Model Agents</p>
+                <p className="mt-1 text-[11px] leading-relaxed text-zinc-400">
+                  Gemini, OpenAI &amp; Claude with live sandbox testing.
                 </p>
               </div>
-
-              <div className="rounded-2xl border border-white/15 bg-white/[0.06] p-4 backdrop-blur-xl">
-                <div className="mb-2.5 flex items-center justify-between">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-500/25 text-sky-300">
-                    <Wrench className="h-4 w-4" />
-                  </span>
-                  <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 font-mono text-[10px] text-emerald-300">
-                    200 OK
-                  </span>
-                </div>
-                <h3 className="text-xs font-semibold text-white">Instant REST API</h3>
-                <p className="mt-1 text-[11px] leading-relaxed text-zinc-300/85">
-                  Invoke any workflow via HTTP with copyable cURL &amp; live telemetry.
+              <div>
+                <p className="text-xs font-semibold text-white">Instant REST API</p>
+                <p className="mt-1 text-[11px] leading-relaxed text-zinc-400">
+                  Invoke any published flow via one HTTP webhook.
+                </p>
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-white">Step Telemetry</p>
+                <p className="mt-1 text-[11px] leading-relaxed text-zinc-400">
+                  Formatted JSON payloads, PR diffs &amp; live run logs.
                 </p>
               </div>
             </div>
           </div>
 
           {/* Bottom Studio Footer */}
-          <div className="relative z-10 flex max-w-xl items-center justify-between border-t border-white/10 pt-4 text-[11px] text-zinc-400">
-            <span className="inline-flex items-center gap-1.5 text-zinc-300">
+          <div className="relative z-10 flex items-center justify-between border-t border-white/10 pt-4 text-[11px] text-zinc-500">
+            <span className="inline-flex items-center gap-1.5 text-zinc-400">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
               All Execution Engines Online
             </span>
-            <span className="font-mono text-zinc-400">flowforge.studio</span>
+            <span className="font-mono">flowforge.studio</span>
           </div>
         </div>
 
-        {/* Right Pane: Full-Height Crisp Auth Portal */}
-        <div className="flex min-h-screen items-center justify-center bg-white p-6 sm:p-10 dark:bg-[#111218] lg:col-span-6">
-          <div className="w-full max-w-[400px]">
+        {/* Right Pane (5 cols): Framed Auth Card */}
+        <div className="flex min-h-screen flex-col items-center justify-center border-l border-zinc-200/80 bg-[#f7f8fa] p-6 sm:p-10 dark:border-zinc-800/80 dark:bg-[#0e1016] lg:col-span-5">
+          <div className="canvas-card w-full max-w-[410px] rounded-3xl p-6 shadow-xl shadow-indigo-500/5 sm:p-7">
           <div className="p-6 sm:p-7">
             <div className="mb-5 flex items-center gap-3.5">
               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-indigo-500/10 ring-1 ring-indigo-500/20">
