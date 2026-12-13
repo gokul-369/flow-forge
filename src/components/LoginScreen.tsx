@@ -328,7 +328,10 @@ export function LoginScreen() {
   }
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center p-4 sm:p-6 lg:p-10">
+    <div
+      className="relative flex min-h-screen items-center justify-center p-4 sm:p-6 lg:p-10"
+      style={{ backgroundColor: "var(--canvas-bg)" }}
+    >
       <style>{`
         @keyframes ffBeamFlow {
           to {
