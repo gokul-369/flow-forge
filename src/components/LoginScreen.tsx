@@ -90,66 +90,28 @@ function GitHubIcon() {
 function StudioCanvasBackdrop() {
   return (
     <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
-      <style>{`
-        @keyframes ffDashFlow {
-          to {
-            stroke-dashoffset: -48;
-          }
-        }
-        @keyframes ffFloatSlow {
-          0%, 100% {
-            transform: translateY(0px);
-          }
-          50% {
-            transform: translateY(-7px);
-          }
-        }
-        @keyframes ffPulseSoft {
-          0%, 100% {
-            opacity: 0.45;
-            transform: scale(1);
-          }
-          50% {
-            opacity: 0.75;
-            transform: scale(1.06);
-          }
-        }
-        .ff-flow-line {
-          animation: ffDashFlow 2.2s linear infinite;
-        }
-        .ff-float-a {
-          animation: ffFloatSlow 5.8s ease-in-out infinite;
-        }
-        .ff-float-b {
-          animation: ffFloatSlow 7.2s ease-in-out 1.1s infinite;
-        }
-        .ff-orb-pulse {
-          animation: ffPulseSoft 8s ease-in-out infinite;
-        }
-      `}</style>
-
       {/* Rich studio canvas base + crisp drafting grid & dots */}
       <div
         className="absolute inset-0"
         style={{
           backgroundColor: "var(--canvas-surface)",
           backgroundImage: `
-            radial-gradient(ellipse 80% 60% at 15% 15%, rgba(79, 70, 229, 0.22) 0%, transparent 55%),
-            radial-gradient(ellipse 70% 55% at 88% 20%, rgba(14, 165, 233, 0.20) 0%, transparent 55%),
-            radial-gradient(ellipse 75% 55% at 80% 88%, rgba(16, 185, 129, 0.16) 0%, transparent 55%),
-            radial-gradient(ellipse 65% 55% at 12% 85%, rgba(245, 158, 11, 0.14) 0%, transparent 55%),
+            radial-gradient(ellipse 80% 60% at 15% 15%, rgba(79, 70, 229, 0.20) 0%, transparent 55%),
+            radial-gradient(ellipse 70% 55% at 88% 20%, rgba(14, 165, 233, 0.18) 0%, transparent 55%),
+            radial-gradient(ellipse 75% 55% at 80% 88%, rgba(16, 185, 129, 0.14) 0%, transparent 55%),
+            radial-gradient(ellipse 65% 55% at 12% 85%, rgba(245, 158, 11, 0.12) 0%, transparent 55%),
             linear-gradient(to right, var(--canvas-grid) 1px, transparent 1px),
             linear-gradient(to bottom, var(--canvas-grid) 1px, transparent 1px),
-            radial-gradient(var(--canvas-dot) 1.6px, transparent 1.6px)
+            radial-gradient(var(--canvas-dot) 1.5px, transparent 1.5px)
           `,
           backgroundSize:
             "100% 100%, 100% 100%, 100% 100%, 100% 100%, 80px 80px, 80px 80px, 20px 20px",
         }}
       />
 
-      {/* Perspective studio floor grid at the bottom for real spatial depth */}
+      {/* Perspective studio floor grid at the bottom */}
       <div
-        className="absolute inset-x-0 bottom-0 h-[42vh] overflow-hidden opacity-55 dark:opacity-45"
+        className="absolute inset-x-0 bottom-0 h-[38vh] overflow-hidden opacity-45 dark:opacity-35"
         style={{
           maskImage: "linear-gradient(to top, rgba(0,0,0,0.85) 0%, transparent 100%)",
           WebkitMaskImage: "linear-gradient(to top, rgba(0,0,0,0.85) 0%, transparent 100%)",
@@ -161,250 +123,18 @@ function StudioCanvasBackdrop() {
           style={{
             transform: "rotateX(66deg)",
             backgroundImage: `
-              linear-gradient(to right, rgba(99, 102, 241, 0.24) 1px, transparent 1px),
-              linear-gradient(to bottom, rgba(99, 102, 241, 0.24) 1px, transparent 1px)
+              linear-gradient(to right, rgba(99, 102, 241, 0.22) 1px, transparent 1px),
+              linear-gradient(to bottom, rgba(99, 102, 241, 0.22) 1px, transparent 1px)
             `,
             backgroundSize: "56px 56px",
           }}
         />
       </div>
 
-      {/* Vibrant pulsing aura orbs */}
-      <div className="ff-orb-pulse absolute -left-24 -top-24 h-[520px] w-[520px] rounded-full bg-indigo-500/25 blur-3xl dark:bg-indigo-500/30" />
-      <div className="ff-orb-pulse absolute -right-20 top-[8%] h-[460px] w-[460px] rounded-full bg-sky-400/25 blur-3xl dark:bg-sky-500/25" />
-      <div className="absolute -bottom-24 left-[14%] h-[420px] w-[420px] rounded-full bg-violet-500/20 blur-3xl dark:bg-violet-500/25" />
-      <div className="absolute -bottom-20 right-[10%] h-[400px] w-[400px] rounded-full bg-emerald-400/18 blur-3xl dark:bg-emerald-500/20" />
-
-      {/* Center studio spotlight halo behind the modal */}
-      <div
-        className="absolute left-1/2 top-1/2 h-[580px] w-[660px] -translate-x-1/2 -translate-y-1/2 rounded-full blur-3xl"
-        style={{
-          background:
-            "radial-gradient(circle, rgba(99,102,241,0.22) 0%, rgba(14,165,233,0.12) 45%, transparent 72%)",
-        }}
-      />
-
-      {/* Architectural blueprint rings + multi-branch animated workflow topology */}
-      <svg
-        className="absolute inset-0 h-full w-full"
-        viewBox="0 0 1440 900"
-        preserveAspectRatio="xMidYMid slice"
-        fill="none"
-      >
-        <defs>
-          <linearGradient id="ff-flow-a" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#10b981" stopOpacity="0.35" />
-            <stop offset="50%" stopColor="#6366f1" stopOpacity="0.85" />
-            <stop offset="100%" stopColor="#0ea5e9" stopOpacity="0.35" />
-          </linearGradient>
-          <linearGradient id="ff-flow-b" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#f59e0b" stopOpacity="0.35" />
-            <stop offset="50%" stopColor="#8b5cf6" stopOpacity="0.8" />
-            <stop offset="100%" stopColor="#10b981" stopOpacity="0.35" />
-          </linearGradient>
-        </defs>
-
-        {/* Concentric studio blueprint rings */}
-        <circle
-          cx="720"
-          cy="450"
-          r="295"
-          stroke="currentColor"
-          className="text-indigo-500/15 dark:text-indigo-400/20"
-          strokeWidth="1.25"
-          strokeDasharray="5 7"
-        />
-        <circle
-          cx="720"
-          cy="450"
-          r="430"
-          stroke="currentColor"
-          className="text-sky-500/12 dark:text-sky-400/15"
-          strokeWidth="1"
-        />
-        <circle
-          cx="720"
-          cy="450"
-          r="580"
-          stroke="currentColor"
-          className="text-violet-500/10 dark:text-violet-400/12"
-          strokeWidth="1"
-          strokeDasharray="2 10"
-        />
-
-        {/* Left & right interconnected pipeline curves */}
-        <path
-          d="M 180 185 C 290 185, 310 340, 495 340"
-          stroke="url(#ff-flow-a)"
-          strokeWidth="2.2"
-          strokeDasharray="6 6"
-          className="ff-flow-line hidden md:block"
-        />
-        <path
-          d="M 145 450 C 260 450, 320 450, 495 450"
-          stroke="url(#ff-flow-b)"
-          strokeWidth="2"
-          strokeDasharray="6 6"
-          className="ff-flow-line hidden md:block"
-        />
-        <path
-          d="M 190 715 C 310 715, 330 565, 495 565"
-          stroke="url(#ff-flow-b)"
-          strokeWidth="2.2"
-          strokeDasharray="6 6"
-          className="ff-flow-line hidden md:block"
-        />
-        <path
-          d="M 945 340 C 1120 340, 1140 195, 1265 195"
-          stroke="url(#ff-flow-a)"
-          strokeWidth="2.2"
-          strokeDasharray="6 6"
-          className="ff-flow-line hidden md:block"
-        />
-        <path
-          d="M 945 450 C 1110 450, 1170 450, 1295 450"
-          stroke="url(#ff-flow-a)"
-          strokeWidth="2"
-          strokeDasharray="6 6"
-          className="ff-flow-line hidden md:block"
-        />
-        <path
-          d="M 945 565 C 1130 565, 1150 705, 1265 705"
-          stroke="url(#ff-flow-b)"
-          strokeWidth="2.2"
-          strokeDasharray="6 6"
-          className="ff-flow-line hidden md:block"
-        />
-
-        {/* Glowing data-pulse packets traveling along all 6 curves */}
-        <circle r="4" fill="#10b981" className="hidden md:block">
-          <animateMotion dur="3.6s" repeatCount="indefinite" path="M 180 185 C 290 185, 310 340, 495 340" />
-        </circle>
-        <circle r="3.5" fill="#8b5cf6" className="hidden md:block">
-          <animateMotion dur="3.2s" begin="0.8s" repeatCount="indefinite" path="M 145 450 C 260 450, 320 450, 495 450" />
-        </circle>
-        <circle r="4" fill="#0ea5e9" className="hidden md:block">
-          <animateMotion dur="4.1s" begin="0.4s" repeatCount="indefinite" path="M 190 715 C 310 715, 330 565, 495 565" />
-        </circle>
-        <circle r="4" fill="#6366f1" className="hidden md:block">
-          <animateMotion dur="3.8s" begin="1.0s" repeatCount="indefinite" path="M 945 340 C 1120 340, 1140 195, 1265 195" />
-        </circle>
-        <circle r="3.5" fill="#10b981" className="hidden md:block">
-          <animateMotion dur="3.4s" begin="0.3s" repeatCount="indefinite" path="M 945 450 C 1110 450, 1170 450, 1295 450" />
-        </circle>
-        <circle r="4" fill="#f59e0b" className="hidden md:block">
-          <animateMotion dur="4.0s" begin="1.4s" repeatCount="indefinite" path="M 945 565 C 1130 565, 1150 705, 1265 705" />
-        </circle>
-      </svg>
-
-      {/* Rich 6-node workflow constellation framing the studio window */}
-      {/* Left Top: Trigger */}
-      <div className="ff-float-a hidden lg:flex absolute left-[5%] top-[15%] items-center gap-3 rounded-2xl border border-emerald-500/35 bg-white/85 px-4 py-3 shadow-xl shadow-emerald-500/10 backdrop-blur-md dark:border-emerald-500/30 dark:bg-zinc-900/85">
-        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-          <Webhook className="h-4 w-4" />
-        </span>
-        <div>
-          <div className="flex items-center gap-2">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-              Trigger
-            </p>
-            <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-emerald-700 dark:text-emerald-300">
-              200 OK
-            </span>
-          </div>
-          <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">GitHub PR Webhook</p>
-        </div>
-      </div>
-
-      {/* Left Middle: Router */}
-      <div className="ff-float-b hidden xl:flex absolute left-[4%] top-[46%] items-center gap-3 rounded-2xl border border-violet-500/35 bg-white/85 px-4 py-3 shadow-xl shadow-violet-500/10 backdrop-blur-md dark:border-violet-500/30 dark:bg-zinc-900/85">
-        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-500/15 text-violet-600 dark:text-violet-400">
-          <Sparkles className="h-4 w-4" />
-        </span>
-        <div>
-          <div className="flex items-center gap-2">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-violet-600 dark:text-violet-400">
-              Router
-            </p>
-            <span className="rounded bg-violet-500/15 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-violet-700 dark:text-violet-300">
-              DAG
-            </span>
-          </div>
-          <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">Intent Classifier</p>
-        </div>
-      </div>
-
-      {/* Left Bottom: Tool */}
-      <div className="ff-float-b hidden lg:flex absolute left-[6%] bottom-[14%] items-center gap-3 rounded-2xl border border-sky-500/35 bg-white/85 px-4 py-3 shadow-xl shadow-sky-500/10 backdrop-blur-md dark:border-sky-500/30 dark:bg-zinc-900/85">
-        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-400">
-          <Wrench className="h-4 w-4" />
-        </span>
-        <div>
-          <div className="flex items-center gap-2">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">
-              Tool
-            </p>
-            <span className="rounded bg-sky-500/15 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-sky-700 dark:text-sky-300">
-              142ms
-            </span>
-          </div>
-          <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">Sandbox &amp; REST API</p>
-        </div>
-      </div>
-
-      {/* Right Top: Agent */}
-      <div className="ff-float-b hidden lg:flex absolute right-[5%] top-[16%] items-center gap-3 rounded-2xl border border-indigo-500/35 bg-white/85 px-4 py-3 shadow-xl shadow-indigo-500/10 backdrop-blur-md dark:border-indigo-500/30 dark:bg-zinc-900/85">
-        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">
-          <Bot className="h-4 w-4" />
-        </span>
-        <div>
-          <div className="flex items-center gap-2">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-              Agent
-            </p>
-            <span className="rounded bg-indigo-500/15 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-indigo-700 dark:text-indigo-300">
-              Gemini
-            </span>
-          </div>
-          <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">PR Code Reviewer</p>
-        </div>
-      </div>
-
-      {/* Right Middle: Guardrail */}
-      <div className="ff-float-a hidden xl:flex absolute right-[4%] top-[46%] items-center gap-3 rounded-2xl border border-emerald-500/35 bg-white/85 px-4 py-3 shadow-xl shadow-emerald-500/10 backdrop-blur-md dark:border-emerald-500/30 dark:bg-zinc-900/85">
-        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-          <ShieldCheck className="h-4 w-4" />
-        </span>
-        <div>
-          <div className="flex items-center gap-2">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-              Guard
-            </p>
-            <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-emerald-700 dark:text-emerald-300">
-              Verified
-            </span>
-          </div>
-          <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">Schema &amp; Policy</p>
-        </div>
-      </div>
-
-      {/* Right Bottom: Trace */}
-      <div className="ff-float-a hidden lg:flex absolute right-[6%] bottom-[15%] items-center gap-3 rounded-2xl border border-amber-500/35 bg-white/85 px-4 py-3 shadow-xl shadow-amber-500/10 backdrop-blur-md dark:border-amber-500/30 dark:bg-zinc-900/85">
-        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400">
-          <GitBranch className="h-4 w-4" />
-        </span>
-        <div>
-          <div className="flex items-center gap-2">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
-              Trace
-            </p>
-            <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-amber-700 dark:text-amber-300">
-              Live
-            </span>
-          </div>
-          <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">Execution Telemetry</p>
-        </div>
-      </div>
+      {/* Soft aura orbs */}
+      <div className="absolute -left-24 -top-24 h-[480px] w-[480px] rounded-full bg-indigo-500/20 blur-3xl dark:bg-indigo-500/25" />
+      <div className="absolute -right-20 top-[10%] h-[420px] w-[420px] rounded-full bg-sky-400/20 blur-3xl dark:bg-sky-500/20" />
+      <div className="absolute -bottom-24 right-[14%] h-[380px] w-[380px] rounded-full bg-emerald-400/15 blur-3xl dark:bg-emerald-500/20" />
     </div>
   );
 }
@@ -590,23 +320,142 @@ export function LoginScreen() {
   }
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center p-4 sm:p-6">
+    <div className="relative flex min-h-screen items-center justify-center p-4 sm:p-6 lg:p-10">
       <StudioCanvasBackdrop />
 
-      <SpringFadeIn className="relative z-10 w-full max-w-[440px]">
-        {/* Top studio pill */}
-        <div className="mb-3 flex items-center justify-between px-1">
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200/80 bg-white/80 px-2.5 py-1 text-[11px] font-semibold text-indigo-700 shadow-xs backdrop-blur-sm dark:border-indigo-500/30 dark:bg-zinc-900/80 dark:text-indigo-300">
-            <Sparkles className="h-3 w-3" />
-            Artist Canvas for AI
-          </div>
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200/80 bg-white/80 px-2.5 py-1 text-[11px] font-medium text-zinc-600 shadow-xs backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-900/80 dark:text-zinc-400">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-            Studio Online
-          </div>
-        </div>
+      <SpringFadeIn className="relative z-10 w-full max-w-6xl">
+        <div className="grid items-center gap-8 lg:grid-cols-12 lg:gap-10">
+          {/* Left Column: Explainable FlowForge Studio Bento */}
+          <div className="hidden lg:col-span-7 lg:flex lg:flex-col lg:gap-5">
+            <div className="inline-flex w-fit items-center gap-2 rounded-full border border-indigo-200/80 bg-white/85 px-3 py-1 text-[11px] font-semibold text-indigo-700 shadow-xs backdrop-blur-sm dark:border-indigo-500/30 dark:bg-zinc-900/85 dark:text-indigo-300">
+              <Sparkles className="h-3.5 w-3.5" />
+              Artist Canvas for AI Orchestration
+            </div>
 
-        <div className="canvas-card overflow-hidden rounded-3xl shadow-xl shadow-indigo-500/5">
+            <div className="space-y-2.5">
+              <h2 className="font-display text-3xl xl:text-4xl font-semibold tracking-tight text-zinc-900 dark:text-white leading-[1.15]">
+                Design AI agents, wire visual workflows, and inspect every run.
+              </h2>
+              <p className="max-w-xl text-sm leading-relaxed text-zinc-600 dark:text-zinc-300">
+                FlowForge is a visual studio for building multi-step LLM pipelines—combining
+                custom agents, conditional logic, sandboxed tools, and real-time execution traces
+                in one workspace.
+              </p>
+            </div>
+
+            {/* Interactive-style Visual Pipeline Preview Card */}
+            <div className="canvas-card rounded-2xl p-4 backdrop-blur-md">
+              <div className="mb-3 flex items-center justify-between">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                  Visual DAG Pipeline
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                  Ready to Invoke
+                </span>
+              </div>
+
+              <div className="grid grid-cols-4 items-center gap-2">
+                <div className="canvas-subcard rounded-xl p-2.5">
+                  <div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
+                    <Webhook className="h-3.5 w-3.5" />
+                    <span className="text-[10px] font-bold uppercase tracking-wider">Trigger</span>
+                  </div>
+                  <p className="mt-1 truncate text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                    Webhook / API
+                  </p>
+                  <p className="truncate text-[10px] text-zinc-500 dark:text-zinc-400">JSON payload</p>
+                </div>
+
+                <div className="canvas-subcard rounded-xl p-2.5">
+                  <div className="flex items-center gap-1.5 text-indigo-600 dark:text-indigo-400">
+                    <Bot className="h-3.5 w-3.5" />
+                    <span className="text-[10px] font-bold uppercase tracking-wider">Agent</span>
+                  </div>
+                  <p className="mt-1 truncate text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                    LLM Reasoner
+                  </p>
+                  <p className="truncate text-[10px] text-zinc-500 dark:text-zinc-400">System prompt</p>
+                </div>
+
+                <div className="canvas-subcard rounded-xl p-2.5">
+                  <div className="flex items-center gap-1.5 text-sky-600 dark:text-sky-400">
+                    <Wrench className="h-3.5 w-3.5" />
+                    <span className="text-[10px] font-bold uppercase tracking-wider">Tool</span>
+                  </div>
+                  <p className="mt-1 truncate text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                    REST / GitHub
+                  </p>
+                  <p className="truncate text-[10px] text-zinc-500 dark:text-zinc-400">External action</p>
+                </div>
+
+                <div className="canvas-subcard rounded-xl p-2.5">
+                  <div className="flex items-center gap-1.5 text-amber-600 dark:text-amber-400">
+                    <GitBranch className="h-3.5 w-3.5" />
+                    <span className="text-[10px] font-bold uppercase tracking-wider">Output</span>
+                  </div>
+                  <p className="mt-1 truncate text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                    Live Trace
+                  </p>
+                  <p className="truncate text-[10px] text-zinc-500 dark:text-zinc-400">Tokens &amp; diff</p>
+                </div>
+              </div>
+            </div>
+
+            {/* 3 Explainable Feature Cards */}
+            <div className="grid grid-cols-3 gap-3">
+              <div className="canvas-card rounded-2xl p-4 backdrop-blur-md">
+                <div className="mb-2.5 flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-500/12 text-indigo-600 dark:text-indigo-400">
+                  <Bot className="h-4 w-4" />
+                </div>
+                <h3 className="text-xs font-semibold text-zinc-900 dark:text-white">
+                  Agent Studio &amp; Sandbox
+                </h3>
+                <p className="mt-1 text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">
+                  Configure personas across Gemini, OpenAI, or Claude and test prompts live before deploying.
+                </p>
+              </div>
+
+              <div className="canvas-card rounded-2xl p-4 backdrop-blur-md">
+                <div className="mb-2.5 flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
+                  <GitBranch className="h-4 w-4" />
+                </div>
+                <h3 className="text-xs font-semibold text-zinc-900 dark:text-white">
+                  Step-by-Step Traces
+                </h3>
+                <p className="mt-1 text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">
+                  Inspect every node&apos;s JSON inputs, formatted outputs, latency, and token usage in real time.
+                </p>
+              </div>
+
+              <div className="canvas-card rounded-2xl p-4 backdrop-blur-md">
+                <div className="mb-2.5 flex h-8 w-8 items-center justify-center rounded-xl bg-sky-500/12 text-sky-600 dark:text-sky-400">
+                  <Webhook className="h-4 w-4" />
+                </div>
+                <h3 className="text-xs font-semibold text-zinc-900 dark:text-white">
+                  Instant Webhook API
+                </h3>
+                <p className="mt-1 text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">
+                  Trigger any published flow over HTTP with a ready-to-copy endpoint URL and cURL snippet.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Right Column: Auth Studio Card */}
+          <div className="mx-auto w-full max-w-[440px] lg:col-span-5">
+            <div className="mb-3 flex items-center justify-between px-1">
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200/80 bg-white/80 px-2.5 py-1 text-[11px] font-semibold text-indigo-700 shadow-xs backdrop-blur-sm dark:border-indigo-500/30 dark:bg-zinc-900/80 dark:text-indigo-300 lg:hidden">
+                <Sparkles className="h-3 w-3" />
+                Artist Canvas for AI
+              </div>
+              <div className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-zinc-200/80 bg-white/80 px-2.5 py-1 text-[11px] font-medium text-zinc-600 shadow-xs backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-900/80 dark:text-zinc-400">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                Studio Online
+              </div>
+            </div>
+
+            <div className="canvas-card overflow-hidden rounded-3xl shadow-xl shadow-indigo-500/5">
           <div className="p-6 sm:p-7">
             <div className="mb-5 flex items-center gap-3.5">
               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-indigo-500/10 ring-1 ring-indigo-500/20">
@@ -922,6 +771,8 @@ export function LoginScreen() {
                 </animated.div>
               ))}
             </SmoothHeight>
+          </div>
+        </div>
           </div>
         </div>
       </SpringFadeIn>
