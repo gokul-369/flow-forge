@@ -87,17 +87,76 @@ function GitHubIcon() {
   );
 }
 
+function ObsidianMeshCanvas() {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    let animId = 0;
+    const render = (now: number) => {
+      const w = (canvas.width = canvas.offsetWidth || 520);
+      const h = (canvas.height = canvas.offsetHeight || 640);
+      const t = now * 0.00055;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Layered smooth aurora blobs inside the obsidian showcase panel
+      const blobs = [
+        {
+          x: w * (0.25 + Math.sin(t) * 0.14),
+          y: h * (0.22 + Math.cos(t * 0.8) * 0.12),
+          r: w * 0.58,
+          c1: "rgba(99, 102, 241, 0.42)",
+          c2: "rgba(99, 102, 241, 0)",
+        },
+        {
+          x: w * (0.78 + Math.cos(t * 0.9) * 0.14),
+          y: h * (0.55 + Math.sin(t * 1.1) * 0.14),
+          r: w * 0.54,
+          c1: "rgba(14, 165, 233, 0.34)",
+          c2: "rgba(14, 165, 233, 0)",
+        },
+        {
+          x: w * (0.35 + Math.sin(t * 1.2) * 0.12),
+          y: h * (0.85 + Math.cos(t * 0.7) * 0.1),
+          r: w * 0.48,
+          c1: "rgba(16, 185, 129, 0.28)",
+          c2: "rgba(16, 185, 129, 0)",
+        },
+      ];
+
+      for (const b of blobs) {
+        const g = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r);
+        g.addColorStop(0, b.c1);
+        g.addColorStop(1, b.c2);
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, h);
+      }
+
+      animId = requestAnimationFrame(render);
+    };
+
+    animId = requestAnimationFrame(render);
+    return () => cancelAnimationFrame(animId);
+  }, []);
+
+  return <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true" />;
+}
+
 function StudioBackdrop() {
   return (
     <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
-      {/* Subtle studio ambient washes over body's native FlowForge canvas dots */}
+      {/* Subtle ambient washes over body's native FlowForge canvas dots */}
       <div
         className="absolute inset-0"
         style={{
           backgroundImage: `
-            radial-gradient(ellipse 65% 50% at 20% 20%, rgba(79, 70, 229, 0.16) 0%, transparent 60%),
-            radial-gradient(ellipse 60% 50% at 82% 78%, rgba(14, 165, 233, 0.14) 0%, transparent 60%),
-            radial-gradient(ellipse 50% 45% at 78% 18%, rgba(16, 185, 129, 0.10) 0%, transparent 60%)
+            radial-gradient(ellipse 65% 50% at 22% 24%, rgba(79, 70, 229, 0.14) 0%, transparent 60%),
+            radial-gradient(ellipse 60% 50% at 80% 76%, rgba(14, 165, 233, 0.12) 0%, transparent 60%)
           `,
         }}
       />
@@ -290,146 +349,158 @@ export function LoginScreen() {
       <StudioBackdrop />
 
       <style>{`
-        @keyframes ffEdgeFlow {
+        @keyframes ffBeamFlow {
           to {
-            stroke-dashoffset: -20;
+            stroke-dashoffset: -24;
           }
         }
-        .ff-edge-flow {
-          animation: ffEdgeFlow 1.4s linear infinite;
+        .ff-beam-flow {
+          animation: ffBeamFlow 1.3s linear infinite;
         }
       `}</style>
 
-      {/* Unified Studio Window Frame */}
-      <SpringFadeIn className="relative z-10 w-full max-w-[960px]">
-        <div className="canvas-card overflow-hidden rounded-3xl shadow-2xl shadow-indigo-500/10">
+      {/* Dribbble-style High-Contrast Bento Showcase + Clean Auth Frame */}
+      <SpringFadeIn className="relative z-10 w-full max-w-[1040px]">
+        <div className="canvas-card overflow-hidden rounded-[28px] shadow-2xl shadow-indigo-500/12">
           <div className="grid lg:grid-cols-12">
-            {/* Left Pane: Tinted Studio Mini-Canvas with Pixel-Aligned Connected Feature Flow */}
-            <div className="hidden lg:col-span-6 lg:flex lg:flex-col lg:justify-between border-r border-zinc-200/80 bg-zinc-50/75 p-7 dark:border-zinc-800/80 dark:bg-zinc-950/55">
-              <div>
-                <div className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200/80 bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-indigo-700 shadow-xs dark:border-indigo-500/30 dark:bg-zinc-900/90 dark:text-indigo-300">
-                  <Sparkles className="h-3 w-3" />
+            {/* Left Showcase Panel: Deep Obsidian + Animated Aurora Mesh + 3-Card Bento */}
+            <div className="relative hidden overflow-hidden bg-[#0B0D14] p-7 text-white lg:col-span-6 lg:flex lg:flex-col lg:justify-between">
+              <ObsidianMeshCanvas />
+
+              {/* Subtle inner dot texture inside obsidian showcase */}
+              <div
+                className="pointer-events-none absolute inset-0 opacity-25"
+                style={{
+                  backgroundImage: "radial-gradient(rgba(255,255,255,0.22) 1px, transparent 1px)",
+                  backgroundSize: "20px 20px",
+                }}
+                aria-hidden="true"
+              />
+
+              {/* Top Brand & Headline */}
+              <div className="relative z-10">
+                <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-semibold text-indigo-200 backdrop-blur-md">
+                  <Sparkles className="h-3 w-3 text-sky-300" />
                   Artist Canvas for AI
                 </div>
-                <h2 className="mt-3 font-display text-2xl font-semibold tracking-tight text-zinc-900 dark:text-white leading-snug">
-                  From prompt to production pipeline in one canvas.
+                <h2 className="mt-4 font-display text-[26px] font-semibold tracking-tight text-white leading-[1.2]">
+                  Orchestrate agents, visual DAGs, and live traces in one studio.
                 </h2>
               </div>
 
-              {/* Pixel-locked Vertical 3-Node Flow */}
-              <div className="my-6 flex flex-col">
-                {/* Node 1 */}
-                <div className="canvas-card rounded-2xl p-3.5 shadow-sm">
-                  <div className="flex items-start gap-3">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-indigo-500/12 text-indigo-600 dark:text-indigo-400">
-                      <Bot className="h-4 w-4" />
+              {/* 3-Card Asymmetrical Dark Glass Bento */}
+              <div className="relative z-10 my-6 space-y-3">
+                {/* Bento Card 1 (Full Width): Live Autonomous Pipeline */}
+                <div className="rounded-2xl border border-white/15 bg-white/[0.06] p-4 backdrop-blur-xl">
+                  <div className="mb-3 flex items-center justify-between">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-300">
+                      Autonomous Pipeline
                     </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <h3 className="text-xs font-semibold text-zinc-900 dark:text-white">
-                          Agent Studio &amp; Live Sandbox
-                        </h3>
-                        <span className="rounded bg-indigo-500/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-indigo-700 dark:text-indigo-300">
-                          Step 1
-                        </span>
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                      Streaming Live
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    <div className="flex-1 rounded-xl border border-white/10 bg-black/30 px-3 py-2">
+                      <div className="flex items-center gap-1.5 text-emerald-300">
+                        <Webhook className="h-3.5 w-3.5" />
+                        <span className="text-[10px] font-bold uppercase tracking-wider">Trigger</span>
                       </div>
-                      <p className="mt-1 text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">
-                        Configure Gemini, OpenAI, or Claude personas and test prompts live before deploying.
-                      </p>
+                      <p className="mt-1 truncate text-xs font-medium text-white">PR Webhook</p>
+                    </div>
+
+                    <svg className="h-4 w-7 shrink-0" viewBox="0 0 28 16" fill="none" aria-hidden="true">
+                      <path
+                        d="M 2 8 H 26"
+                        stroke="#34d399"
+                        strokeOpacity="0.55"
+                        strokeWidth="2"
+                        strokeDasharray="4 4"
+                        className="ff-beam-flow"
+                      />
+                      <circle r="2.5" cy="8" fill="#34d399">
+                        <animateMotion dur="1.3s" repeatCount="indefinite" path="M 2 8 H 26" />
+                      </circle>
+                    </svg>
+
+                    <div className="flex-1 rounded-xl border border-white/10 bg-black/30 px-3 py-2">
+                      <div className="flex items-center gap-1.5 text-indigo-300">
+                        <Bot className="h-3.5 w-3.5" />
+                        <span className="text-[10px] font-bold uppercase tracking-wider">Agent</span>
+                      </div>
+                      <p className="mt-1 truncate text-xs font-medium text-white">Code Review</p>
+                    </div>
+
+                    <svg className="h-4 w-7 shrink-0" viewBox="0 0 28 16" fill="none" aria-hidden="true">
+                      <path
+                        d="M 2 8 H 26"
+                        stroke="#818cf8"
+                        strokeOpacity="0.55"
+                        strokeWidth="2"
+                        strokeDasharray="4 4"
+                        className="ff-beam-flow"
+                      />
+                      <circle r="2.5" cy="8" fill="#38bdf8">
+                        <animateMotion dur="1.3s" begin="0.45s" repeatCount="indefinite" path="M 2 8 H 26" />
+                      </circle>
+                    </svg>
+
+                    <div className="flex-1 rounded-xl border border-white/10 bg-black/30 px-3 py-2">
+                      <div className="flex items-center gap-1.5 text-sky-300">
+                        <GitBranch className="h-3.5 w-3.5" />
+                        <span className="text-[10px] font-bold uppercase tracking-wider">Trace</span>
+                      </div>
+                      <p className="mt-1 truncate text-xs font-medium text-white">JSON &amp; Diff</p>
                     </div>
                   </div>
                 </div>
 
-                {/* Centered SVG Flow Connector 1 -> 2 */}
-                <div className="flex justify-center">
-                  <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <path
-                      d="M 12 0 V 24"
-                      stroke="#6366f1"
-                      strokeOpacity="0.45"
-                      strokeWidth="2"
-                      strokeDasharray="4 4"
-                      className="ff-edge-flow"
-                    />
-                    <circle cx="12" r="2.5" fill="#6366f1">
-                      <animateMotion dur="1.5s" repeatCount="indefinite" path="M 12 0 V 24" />
-                    </circle>
-                  </svg>
-                </div>
-
-                {/* Node 2 */}
-                <div className="canvas-card rounded-2xl p-3.5 shadow-sm">
-                  <div className="flex items-start gap-3">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
-                      <GitBranch className="h-4 w-4" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <h3 className="text-xs font-semibold text-zinc-900 dark:text-white">
-                          Visual DAG &amp; Webhook API
-                        </h3>
-                        <span className="rounded bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-emerald-700 dark:text-emerald-300">
-                          Step 2
-                        </span>
-                      </div>
-                      <p className="mt-1 text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">
-                        Wire triggers, branches, and REST/GitHub tools, then invoke any flow via a single URL.
-                      </p>
+                {/* Bento Row 2: 2 Equal Glass Cards */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="rounded-2xl border border-white/15 bg-white/[0.06] p-4 backdrop-blur-xl">
+                    <div className="mb-2 flex items-center justify-between">
+                      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-500/25 text-indigo-300">
+                        <Bot className="h-3.5 w-3.5" />
+                      </span>
+                      <span className="font-mono text-[10px] text-indigo-200/80">Multi-Model</span>
                     </div>
+                    <h3 className="text-xs font-semibold text-white">Agent Sandbox</h3>
+                    <p className="mt-1 text-[11px] leading-relaxed text-zinc-300/85">
+                      Test Gemini, OpenAI &amp; Claude personas live with attached tools.
+                    </p>
                   </div>
-                </div>
 
-                {/* Centered SVG Flow Connector 2 -> 3 */}
-                <div className="flex justify-center">
-                  <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <path
-                      d="M 12 0 V 24"
-                      stroke="#10b981"
-                      strokeOpacity="0.45"
-                      strokeWidth="2"
-                      strokeDasharray="4 4"
-                      className="ff-edge-flow"
-                    />
-                    <circle cx="12" r="2.5" fill="#10b981">
-                      <animateMotion dur="1.5s" begin="0.5s" repeatCount="indefinite" path="M 12 0 V 24" />
-                    </circle>
-                  </svg>
-                </div>
-
-                {/* Node 3 */}
-                <div className="canvas-card rounded-2xl p-3.5 shadow-sm">
-                  <div className="flex items-start gap-3">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-sky-500/12 text-sky-600 dark:text-sky-400">
-                      <Wrench className="h-4 w-4" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <h3 className="text-xs font-semibold text-zinc-900 dark:text-white">
-                          Step-by-Step Execution Traces
-                        </h3>
-                        <span className="rounded bg-sky-500/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-sky-700 dark:text-sky-300">
-                          Step 3
-                        </span>
-                      </div>
-                      <p className="mt-1 text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">
-                        Watch runs live and inspect formatted JSON inputs, PR/Markdown outputs, and tokens.
-                      </p>
+                  <div className="rounded-2xl border border-white/15 bg-white/[0.06] p-4 backdrop-blur-xl">
+                    <div className="mb-2 flex items-center justify-between">
+                      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-sky-500/25 text-sky-300">
+                        <Wrench className="h-3.5 w-3.5" />
+                      </span>
+                      <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 font-mono text-[10px] text-emerald-300">
+                        200 OK
+                      </span>
                     </div>
+                    <h3 className="text-xs font-semibold text-white">Instant REST API</h3>
+                    <p className="mt-1 text-[11px] leading-relaxed text-zinc-300/85">
+                      Invoke any workflow via HTTP with copyable cURL &amp; live telemetry.
+                    </p>
                   </div>
                 </div>
               </div>
 
-              <div className="flex items-center justify-between text-[11px] text-zinc-500 dark:text-zinc-400">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                  Studio Online
+              {/* Bottom Studio Footer */}
+              <div className="relative z-10 flex items-center justify-between border-t border-white/10 pt-4 text-[11px] text-zinc-400">
+                <span className="inline-flex items-center gap-1.5 text-zinc-300">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                  All Execution Engines Online
                 </span>
-                <span className="font-mono">v2.4 Canvas</span>
+                <span className="font-mono text-zinc-400">flowforge.studio</span>
               </div>
             </div>
 
-            {/* Right Pane: Auth Form */}
-            <div className="lg:col-span-6 p-6 sm:p-8 flex flex-col justify-center">
+            {/* Right Pane: Crisp Auth Portal */}
+            <div className="flex flex-col justify-center p-6 sm:p-9 lg:col-span-6">
           <div className="p-6 sm:p-7">
             <div className="mb-5 flex items-center gap-3.5">
               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-indigo-500/10 ring-1 ring-indigo-500/20">
