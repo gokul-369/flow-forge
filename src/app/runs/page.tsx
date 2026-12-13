@@ -152,6 +152,10 @@ function RunsContent() {
   const [refreshing, setRefreshing] = useState(false);
   const [liveWatch, setLiveWatch] = useState(true);
 
+  useEffect(() => {
+    setLiveWatch(localStorage.getItem("ff_pref_live_runs") !== "0");
+  }, []);
+
   const [selectedWorkflowRunId, setSelectedWorkflowRunId] = useState<string | null>(null);
   const [selectedNodeStepId, setSelectedNodeStepId] = useState<string | null>(null);
   const [selectedSandboxRunId, setSelectedSandboxRunId] = useState<string | null>(null);

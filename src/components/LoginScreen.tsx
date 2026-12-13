@@ -11,7 +11,6 @@ import {
   Loader2,
   Lock,
   Mail,
-  PlayCircle,
   ShieldCheck,
   Sparkles,
   User,
@@ -88,6 +87,124 @@ function GitHubIcon() {
   );
 }
 
+function StudioCanvasBackdrop() {
+  return (
+    <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
+      {/* Base studio drafting surface + dual grid */}
+      <div
+        className="absolute inset-0"
+        style={{
+          backgroundColor: "var(--canvas-surface)",
+          backgroundImage: `
+            radial-gradient(circle at 18% 18%, rgba(79, 70, 229, 0.12) 0%, transparent 42%),
+            radial-gradient(circle at 84% 22%, rgba(14, 165, 233, 0.10) 0%, transparent 38%),
+            radial-gradient(circle at 76% 85%, rgba(245, 158, 11, 0.08) 0%, transparent 40%),
+            linear-gradient(to right, var(--canvas-grid) 1px, transparent 1px),
+            linear-gradient(to bottom, var(--canvas-grid) 1px, transparent 1px),
+            radial-gradient(var(--canvas-dot) 1.35px, transparent 1.35px)
+          `,
+          backgroundSize: "100% 100%, 100% 100%, 100% 100%, 110px 110px, 110px 110px, 22px 22px",
+        }}
+      />
+
+      {/* Ambient SVG pipeline curves framing the centered studio card */}
+      <svg
+        className="hidden md:block absolute inset-0 h-full w-full opacity-60 dark:opacity-45"
+        viewBox="0 0 1440 900"
+        preserveAspectRatio="xMidYMid slice"
+        fill="none"
+      >
+        <defs>
+          <linearGradient id="ff-flow-a" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#10b981" stopOpacity="0.1" />
+            <stop offset="50%" stopColor="#6366f1" stopOpacity="0.45" />
+            <stop offset="100%" stopColor="#0ea5e9" stopOpacity="0.1" />
+          </linearGradient>
+          <linearGradient id="ff-flow-b" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#f59e0b" stopOpacity="0.1" />
+            <stop offset="50%" stopColor="#6366f1" stopOpacity="0.38" />
+            <stop offset="100%" stopColor="#10b981" stopOpacity="0.1" />
+          </linearGradient>
+        </defs>
+
+        <path
+          d="M -40 210 C 210 210, 260 355, 500 355"
+          stroke="url(#ff-flow-a)"
+          strokeWidth="2"
+          strokeDasharray="6 6"
+        />
+        <path
+          d="M 940 355 C 1160 355, 1210 230, 1480 230"
+          stroke="url(#ff-flow-a)"
+          strokeWidth="2"
+          strokeDasharray="6 6"
+        />
+        <path
+          d="M -40 690 C 220 690, 280 560, 500 560"
+          stroke="url(#ff-flow-b)"
+          strokeWidth="2"
+          strokeDasharray="6 6"
+        />
+        <path
+          d="M 940 560 C 1180 560, 1230 680, 1480 680"
+          stroke="url(#ff-flow-b)"
+          strokeWidth="2"
+          strokeDasharray="6 6"
+        />
+      </svg>
+
+      {/* Translucent floating studio node badges around the perimeter (desktop only) */}
+      <div className="hidden xl:flex absolute left-[7%] top-[20%] items-center gap-2.5 rounded-2xl border border-emerald-500/25 bg-white/75 px-3.5 py-2.5 shadow-sm backdrop-blur-md dark:border-emerald-500/20 dark:bg-zinc-900/75">
+        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+          <Webhook className="h-3.5 w-3.5" />
+        </span>
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+            Trigger
+          </p>
+          <p className="text-xs font-medium text-zinc-800 dark:text-zinc-200">Webhook Event</p>
+        </div>
+      </div>
+
+      <div className="hidden xl:flex absolute right-[7%] top-[22%] items-center gap-2.5 rounded-2xl border border-indigo-500/25 bg-white/75 px-3.5 py-2.5 shadow-sm backdrop-blur-md dark:border-indigo-500/20 dark:bg-zinc-900/75">
+        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">
+          <Bot className="h-3.5 w-3.5" />
+        </span>
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+            Agent
+          </p>
+          <p className="text-xs font-medium text-zinc-800 dark:text-zinc-200">Reasoning Core</p>
+        </div>
+      </div>
+
+      <div className="hidden xl:flex absolute left-[9%] bottom-[19%] items-center gap-2.5 rounded-2xl border border-sky-500/25 bg-white/75 px-3.5 py-2.5 shadow-sm backdrop-blur-md dark:border-sky-500/20 dark:bg-zinc-900/75">
+        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-sky-500/15 text-sky-600 dark:text-sky-400">
+          <Wrench className="h-3.5 w-3.5" />
+        </span>
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-sky-600 dark:text-sky-400">
+            Tool
+          </p>
+          <p className="text-xs font-medium text-zinc-800 dark:text-zinc-200">Sandbox & API</p>
+        </div>
+      </div>
+
+      <div className="hidden xl:flex absolute right-[9%] bottom-[20%] items-center gap-2.5 rounded-2xl border border-amber-500/25 bg-white/75 px-3.5 py-2.5 shadow-sm backdrop-blur-md dark:border-amber-500/20 dark:bg-zinc-900/75">
+        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400">
+          <GitBranch className="h-3.5 w-3.5" />
+        </span>
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+            Trace
+          </p>
+          <p className="text-xs font-medium text-zinc-800 dark:text-zinc-200">Live Telemetry</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function LoginScreen() {
   const dispatch = useAppDispatch();
   const [mode, setMode] = useState<AuthMode>("login");
@@ -134,9 +251,9 @@ export function LoginScreen() {
 
   const viewTransition = useTransition(mode, {
     exitBeforeEnter: true,
-    from: { opacity: 0, x: direction * 20 },
+    from: { opacity: 0, x: direction * 18 },
     enter: { opacity: 1, x: 0 },
-    leave: { opacity: 0, x: direction * -20 },
+    leave: { opacity: 0, x: direction * -18 },
     config: { mass: 0.65, tension: 360, friction: 28 },
   });
 
@@ -269,198 +386,97 @@ export function LoginScreen() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-4 sm:p-6 lg:p-10">
-      <SpringFadeIn className="w-full max-w-5xl">
-        <div className="grid items-center gap-8 lg:grid-cols-12 lg:gap-10">
-          {/* Left Column: Product SaaS Showcase */}
-          <div className="hidden lg:col-span-6 lg:flex lg:flex-col lg:gap-6">
-            <div className="inline-flex w-fit items-center gap-2 rounded-full border border-indigo-200/80 bg-indigo-50/80 px-3 py-1 text-[11px] font-semibold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-300">
-              <Sparkles className="h-3.5 w-3.5" />
-              Artist Canvas for AI Orchestration
-            </div>
+    <div className="relative flex min-h-screen items-center justify-center p-4 sm:p-6">
+      <StudioCanvasBackdrop />
 
-            <div className="space-y-3">
-              <h2 className="font-display text-4xl font-semibold tracking-tight text-zinc-900 dark:text-white leading-[1.15]">
-                Craft agents. Wire visual pipelines. Ship in minutes.
-              </h2>
-              <p className="text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
-                Design tool-augmented AI personas, connect Slack, GitHub, and n8n webhooks, and
-                inspect every execution trace in real time.
-              </p>
-            </div>
-
-            {/* Live Studio Pipeline Preview Card */}
-            <div className="canvas-card relative overflow-hidden rounded-2xl p-5">
-              <div className="mb-3.5 flex items-center justify-between">
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                  <GitBranch className="h-3.5 w-3.5 text-indigo-500" />
-                  Live Pipeline Preview
-                </span>
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">
-                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
-                  SSE Ready
-                </span>
-              </div>
-
-              <div className="canvas-surface rounded-xl p-4 space-y-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="canvas-card flex flex-1 items-center gap-2.5 rounded-xl p-2.5">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
-                      <PlayCircle className="h-3.5 w-3.5" />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-                        Trigger
-                      </div>
-                      <div className="truncate text-xs font-semibold text-zinc-900 dark:text-white">
-                        GitHub PR Webhook
-                      </div>
-                    </div>
-                  </div>
-                  <div className="h-px w-4 shrink-0 border-t border-dashed border-indigo-400" />
-                  <div className="canvas-card flex flex-1 items-center gap-2.5 rounded-xl p-2.5">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-400">
-                      <Bot className="h-3.5 w-3.5" />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-                        Agent
-                      </div>
-                      <div className="truncate text-xs font-semibold text-zinc-900 dark:text-white">
-                        PR Code Reviewer
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between rounded-lg border border-[#EFECE6] bg-white/70 px-3 py-2 text-[11px] dark:border-[#2C2C38] dark:bg-[#16171F]">
-                  <span className="inline-flex items-center gap-1.5 font-medium text-zinc-600 dark:text-zinc-300">
-                    <Wrench className="h-3 w-3 text-sky-500" />
-                    Post Review &amp; Notify Slack
-                  </span>
-                  <span className="font-mono text-[10px] text-emerald-600 dark:text-emerald-400">
-                    200 OK · 1.4s
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Feature Highlights */}
-            <div className="grid grid-cols-3 gap-3">
-              <div className="canvas-card rounded-xl p-3">
-                <Bot className="mb-1.5 h-4 w-4 text-indigo-600 dark:text-indigo-400" />
-                <div className="text-xs font-semibold text-zinc-900 dark:text-white">
-                  Multi-Provider
-                </div>
-                <div className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-                  Gemini, OpenAI &amp; Claude
-                </div>
-              </div>
-              <div className="canvas-card rounded-xl p-3">
-                <Webhook className="mb-1.5 h-4 w-4 text-sky-600 dark:text-sky-400" />
-                <div className="text-xs font-semibold text-zinc-900 dark:text-white">
-                  Instant API
-                </div>
-                <div className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-                  REST &amp; SSE per flow
-                </div>
-              </div>
-              <div className="canvas-card rounded-xl p-3">
-                <ShieldCheck className="mb-1.5 h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                <div className="text-xs font-semibold text-zinc-900 dark:text-white">
-                  Visual Traces
-                </div>
-                <div className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-                  Live step inspection
-                </div>
-              </div>
-            </div>
+      <SpringFadeIn className="relative z-10 w-full max-w-[440px]">
+        {/* Top studio pill */}
+        <div className="mb-3 flex items-center justify-between px-1">
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200/80 bg-white/80 px-2.5 py-1 text-[11px] font-semibold text-indigo-700 shadow-xs backdrop-blur-sm dark:border-indigo-500/30 dark:bg-zinc-900/80 dark:text-indigo-300">
+            <Sparkles className="h-3 w-3" />
+            Artist Canvas for AI
           </div>
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200/80 bg-white/80 px-2.5 py-1 text-[11px] font-medium text-zinc-600 shadow-xs backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-900/80 dark:text-zinc-400">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+            Studio Online
+          </div>
+        </div>
 
-          {/* Right Column: Smooth Spring-Height Auth Card */}
-          <div className="mx-auto w-full max-w-md lg:col-span-6">
-            <div className="canvas-card overflow-hidden rounded-2xl p-7 sm:p-8">
-              <div className="mb-6 flex items-center gap-3">
-                <FlowForgeLogo className="h-10 w-10 shrink-0 shadow-xs" />
-                <div>
-                  <h1 className="font-display text-lg font-semibold text-zinc-900 dark:text-white">
-                    {mode === "login"
-                      ? "Sign in to FlowForge"
-                      : mode === "register"
-                        ? "Create your account"
-                        : "Reset your password"}
-                  </h1>
-                  <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                    {mode === "forgot"
-                      ? "Recover access to your AI studio workspace"
-                      : "Your AI agent & visual workflow canvas"}
-                  </p>
-                </div>
+        <div className="canvas-card overflow-hidden rounded-3xl shadow-xl shadow-indigo-500/5">
+          {/* Subtle top studio accent strip */}
+          <div className="h-1 w-full bg-gradient-to-r from-indigo-500 via-sky-500 to-emerald-500" />
+
+          <div className="p-6 sm:p-7">
+            <div className="mb-5 flex items-center gap-3.5">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-indigo-500/10 ring-1 ring-indigo-500/20">
+                <FlowForgeLogo className="h-7 w-7" />
               </div>
+              <div>
+                <h1 className="font-display text-lg font-semibold tracking-tight text-zinc-900 dark:text-white">
+                  FlowForge Studio
+                </h1>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                  Design agents, wire workflows, and inspect live runs
+                </p>
+              </div>
+            </div>
 
-              {mode !== "forgot" ? (
-                <div className="mb-5">
-                  <SpringTabs
-                    activeId={mode}
-                    onChange={(id) => switchMode(id as AuthMode)}
-                    tabs={[
-                      { id: "login", label: "Sign In", icon: <KeyRound className="h-3.5 w-3.5" /> },
-                      { id: "register", label: "Register", icon: <UserPlus className="h-3.5 w-3.5" /> },
-                    ]}
-                  />
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => switchMode("login")}
-                  className="mb-4 inline-flex items-center gap-1.5 text-xs font-medium text-zinc-500 transition hover:text-indigo-600 dark:text-zinc-400 dark:hover:text-indigo-400 cursor-pointer"
-                >
-                  <ArrowLeft className="h-3.5 w-3.5" />
-                  Back to Sign In
-                </button>
-              )}
+            {mode !== "forgot" && (
+              <div className="mb-5">
+                <SpringTabs
+                  tabs={[
+                    { id: "login", label: "Sign In" },
+                    { id: "register", label: "Create Account" },
+                  ]}
+                  activeId={mode}
+                  onChange={(id) => switchMode(id as AuthMode)}
+                />
+              </div>
+            )}
 
-              {error && (
-                <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
-                  {error}
-                </div>
-              )}
+            {error && (
+              <div className="mb-4 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs font-medium text-rose-600 dark:text-rose-400">
+                {error}
+              </div>
+            )}
 
-              {notice && (
-                <div className="mb-4 flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
-                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                  <div>
-                    <p>{notice}</p>
-                    {devCodeHint && (
-                      <p className="mt-1 font-mono text-[11px] font-semibold">
-                        Verification code: <span className="underline">{devCodeHint}</span>
-                      </p>
-                    )}
-                  </div>
-                </div>
-              )}
+            {notice && (
+              <div className="mb-4 flex items-start gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <span>{notice}</span>
+              </div>
+            )}
 
-              <SmoothHeight>
-                {viewTransition((style, currentMode) => (
-                  <animated.div
-                    style={{
-                      opacity: style.opacity,
-                      transform: style.x.to((x) => `translateX(${x}px)`),
-                    }}
-                  >
-                    {currentMode === "login" && (
+            <SmoothHeight>
+              {viewTransition((style, activeMode) => (
+                <animated.div style={style}>
+                  {activeMode === "login" && (
+                    <div className="space-y-4">
                       <form onSubmit={handleLogin} className="space-y-4">
                         <CustomInput
                           label="Email"
+                          type="text"
                           required
                           value={email}
                           onChange={setEmail}
-                          placeholder="you@example.com"
+                          placeholder="you@studio.ai"
                           icon={<Mail className="h-4 w-4" />}
                         />
+
                         <div>
+                          <div className="mb-1.5 flex items-center justify-between">
+                            <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                              Password
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => switchMode("forgot")}
+                              className="cursor-pointer text-[11px] font-medium text-indigo-600 hover:text-indigo-500 dark:text-indigo-400"
+                            >
+                              Forgot password?
+                            </button>
+                          </div>
                           <CustomInput
-                            label="Password"
                             type="password"
                             required
                             value={password}
@@ -468,53 +484,71 @@ export function LoginScreen() {
                             placeholder="••••••••"
                             icon={<Lock className="h-4 w-4" />}
                           />
-                          <div className="mt-1.5 flex justify-end">
-                            <button
-                              type="button"
-                              onClick={() => switchMode("forgot")}
-                              className="text-[11px] font-medium text-indigo-600 hover:underline dark:text-indigo-400 cursor-pointer"
-                            >
-                              Forgot password?
-                            </button>
-                          </div>
                         </div>
 
                         <button
                           type="submit"
                           disabled={loading}
-                          className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-60 cursor-pointer"
+                          className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-500/20 transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
                         >
                           {loading ? (
-                            <>
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                              Signing in...
-                            </>
+                            <Loader2 className="h-4 w-4 animate-spin" />
                           ) : (
-                            <>
-                              <KeyRound className="h-4 w-4" />
-                              Sign In
-                            </>
+                            <ShieldCheck className="h-4 w-4" />
                           )}
+                          {loading ? "Signing in..." : "Sign In to Studio"}
                         </button>
                       </form>
-                    )}
 
-                    {currentMode === "register" && (
-                      <form onSubmit={handleRegister} className="space-y-4">
+                      <div className="relative py-1">
+                        <div className="absolute inset-0 flex items-center">
+                          <div className="w-full border-t border-zinc-200 dark:border-zinc-800" />
+                        </div>
+                        <div className="relative flex justify-center">
+                          <span className="bg-white px-2.5 text-[11px] font-medium uppercase tracking-wider text-zinc-400 dark:bg-zinc-900 dark:text-zinc-500">
+                            or continue with
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <a
+                          href="/api/auth/oauth/google"
+                          className="canvas-subcard flex cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-zinc-700 transition hover:border-zinc-300 dark:text-zinc-200 dark:hover:border-zinc-700"
+                        >
+                          <GoogleIcon />
+                          Google
+                        </a>
+                        <a
+                          href="/api/auth/oauth/github"
+                          className="canvas-subcard flex cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-zinc-700 transition hover:border-zinc-300 dark:text-zinc-200 dark:hover:border-zinc-700"
+                        >
+                          <GitHubIcon />
+                          GitHub
+                        </a>
+                      </div>
+                    </div>
+                  )}
+
+                  {activeMode === "register" && (
+                    <div className="space-y-4">
+                      <form onSubmit={handleRegister} className="space-y-3.5">
                         <CustomInput
                           label="Full Name"
+                          type="text"
                           required
                           value={name}
                           onChange={setName}
-                          placeholder="Gokulakrishnan"
+                          placeholder="Alex Rivera"
                           icon={<User className="h-4 w-4" />}
                         />
                         <CustomInput
                           label="Email"
+                          type="text"
                           required
                           value={email}
                           onChange={setEmail}
-                          placeholder="you@example.com"
+                          placeholder="you@studio.ai"
                           icon={<Mail className="h-4 w-4" />}
                         />
                         <CustomInput
@@ -523,7 +557,7 @@ export function LoginScreen() {
                           required
                           value={password}
                           onChange={setPassword}
-                          placeholder="At least 8 characters"
+                          placeholder="Minimum 8 characters"
                           icon={<Lock className="h-4 w-4" />}
                         />
                         <CustomInput
@@ -532,142 +566,155 @@ export function LoginScreen() {
                           required
                           value={confirmPassword}
                           onChange={setConfirmPassword}
-                          placeholder="Repeat password"
-                          icon={<ShieldCheck className="h-4 w-4" />}
-                        />
-
-                        <button
-                          type="submit"
-                          disabled={loading}
-                          className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-60 cursor-pointer"
-                        >
-                          {loading ? (
-                            <>
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                              Creating account...
-                            </>
-                          ) : (
-                            <>
-                              <UserPlus className="h-4 w-4" />
-                              Create Account
-                            </>
-                          )}
-                        </button>
-                      </form>
-                    )}
-
-                    {currentMode === "forgot" && forgotStep === "request" && (
-                      <form onSubmit={handleRequestReset} className="space-y-4">
-                        <CustomInput
-                          label="Account Email"
-                          required
-                          value={email}
-                          onChange={setEmail}
-                          placeholder="you@example.com"
-                          icon={<Mail className="h-4 w-4" />}
-                        />
-
-                        <button
-                          type="submit"
-                          disabled={loading}
-                          className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-60 cursor-pointer"
-                        >
-                          {loading ? (
-                            <>
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                              Sending reset code...
-                            </>
-                          ) : (
-                            <>
-                              <Mail className="h-4 w-4" />
-                              Send Reset Code
-                            </>
-                          )}
-                        </button>
-                      </form>
-                    )}
-
-                    {currentMode === "forgot" && forgotStep === "verify" && (
-                      <form onSubmit={handleResetPassword} className="space-y-4">
-                        <CustomInput
-                          label="6-Digit Reset Code"
-                          required
-                          value={resetCode}
-                          onChange={setResetCode}
-                          placeholder="123456"
-                          icon={<ShieldCheck className="h-4 w-4" />}
-                        />
-                        <CustomInput
-                          label="New Password"
-                          type="password"
-                          required
-                          value={password}
-                          onChange={setPassword}
-                          placeholder="At least 8 characters"
-                          icon={<Lock className="h-4 w-4" />}
-                        />
-                        <CustomInput
-                          label="Confirm New Password"
-                          type="password"
-                          required
-                          value={confirmPassword}
-                          onChange={setConfirmPassword}
-                          placeholder="Repeat new password"
+                          placeholder="Re-enter password"
                           icon={<Lock className="h-4 w-4" />}
                         />
 
                         <button
                           type="submit"
                           disabled={loading}
-                          className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-60 cursor-pointer"
+                          className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-500/20 transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
                         >
                           {loading ? (
-                            <>
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                              Updating password...
-                            </>
+                            <Loader2 className="h-4 w-4 animate-spin" />
                           ) : (
-                            <>
+                            <UserPlus className="h-4 w-4" />
+                          )}
+                          {loading ? "Creating account..." : "Create Studio Account"}
+                        </button>
+                      </form>
+
+                      <div className="relative py-1">
+                        <div className="absolute inset-0 flex items-center">
+                          <div className="w-full border-t border-zinc-200 dark:border-zinc-800" />
+                        </div>
+                        <div className="relative flex justify-center">
+                          <span className="bg-white px-2.5 text-[11px] font-medium uppercase tracking-wider text-zinc-400 dark:bg-zinc-900 dark:text-zinc-500">
+                            or sign up with
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <a
+                          href="/api/auth/oauth/google"
+                          className="canvas-subcard flex cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-zinc-700 transition hover:border-zinc-300 dark:text-zinc-200 dark:hover:border-zinc-700"
+                        >
+                          <GoogleIcon />
+                          Google
+                        </a>
+                        <a
+                          href="/api/auth/oauth/github"
+                          className="canvas-subcard flex cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-zinc-700 transition hover:border-zinc-300 dark:text-zinc-200 dark:hover:border-zinc-700"
+                        >
+                          <GitHubIcon />
+                          GitHub
+                        </a>
+                      </div>
+                    </div>
+                  )}
+
+                  {activeMode === "forgot" && (
+                    <div className="space-y-4">
+                      <button
+                        type="button"
+                        onClick={() => switchMode("login")}
+                        className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-zinc-500 transition hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                      >
+                        <ArrowLeft className="h-3.5 w-3.5" />
+                        Back to Sign In
+                      </button>
+
+                      <div>
+                        <h2 className="text-base font-semibold text-zinc-900 dark:text-white">
+                          Reset your password
+                        </h2>
+                        <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                          {forgotStep === "request"
+                            ? "Enter your account email and we will issue a 6-digit verification code."
+                            : "Enter the 6-digit verification code and choose a new password."}
+                        </p>
+                      </div>
+
+                      {devCodeHint && (
+                        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-300">
+                          Local preview reset code:{" "}
+                          <span className="font-mono font-bold tracking-wider">{devCodeHint}</span>
+                        </div>
+                      )}
+
+                      {forgotStep === "request" ? (
+                        <form onSubmit={handleRequestReset} className="space-y-4">
+                          <CustomInput
+                            label="Account Email"
+                            type="text"
+                            required
+                            value={email}
+                            onChange={setEmail}
+                            placeholder="you@studio.ai"
+                            icon={<Mail className="h-4 w-4" />}
+                          />
+                          <button
+                            type="submit"
+                            disabled={loading}
+                            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+                          >
+                            {loading ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
                               <KeyRound className="h-4 w-4" />
-                              Reset Password &amp; Sign In
-                            </>
-                          )}
-                        </button>
-                      </form>
-                    )}
-                  </animated.div>
-                ))}
-              </SmoothHeight>
-
-              {mode !== "forgot" && (
-                <div className="mt-6">
-                  <div className="relative mb-4 flex items-center">
-                    <div className="flex-1 border-t border-[#EFECE6] dark:border-[#2C2C38]" />
-                    <span className="px-3 text-[11px] font-medium uppercase tracking-wider text-zinc-400">
-                      Or continue with
-                    </span>
-                    <div className="flex-1 border-t border-[#EFECE6] dark:border-[#2C2C38]" />
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <a
-                      href="/api/auth/oauth/google"
-                      className="canvas-subcard flex items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-semibold text-zinc-800 transition hover:border-indigo-400 dark:text-zinc-100 cursor-pointer"
-                    >
-                      <GoogleIcon />
-                      Google
-                    </a>
-                    <a
-                      href="/api/auth/oauth/github"
-                      className="canvas-subcard flex items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-semibold text-zinc-800 transition hover:border-indigo-400 dark:text-zinc-100 cursor-pointer"
-                    >
-                      <GitHubIcon />
-                      GitHub
-                    </a>
-                  </div>
-                </div>
-              )}
-            </div>
+                            )}
+                            {loading ? "Sending code..." : "Send Reset Code"}
+                          </button>
+                        </form>
+                      ) : (
+                        <form onSubmit={handleResetPassword} className="space-y-3.5">
+                          <CustomInput
+                            label="6-Digit Reset Code"
+                            type="text"
+                            required
+                            value={resetCode}
+                            onChange={(v) => setResetCode(v.replace(/\D/g, "").slice(0, 6))}
+                            placeholder="123456"
+                            icon={<KeyRound className="h-4 w-4" />}
+                          />
+                          <CustomInput
+                            label="New Password"
+                            type="password"
+                            required
+                            value={password}
+                            onChange={setPassword}
+                            placeholder="Minimum 8 characters"
+                            icon={<Lock className="h-4 w-4" />}
+                          />
+                          <CustomInput
+                            label="Confirm New Password"
+                            type="password"
+                            required
+                            value={confirmPassword}
+                            onChange={setConfirmPassword}
+                            placeholder="Re-enter new password"
+                            icon={<Lock className="h-4 w-4" />}
+                          />
+                          <button
+                            type="submit"
+                            disabled={loading}
+                            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+                          >
+                            {loading ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <ShieldCheck className="h-4 w-4" />
+                            )}
+                            {loading ? "Updating password..." : "Update Password & Sign In"}
+                          </button>
+                        </form>
+                      )}
+                    </div>
+                  )}
+                </animated.div>
+              ))}
+            </SmoothHeight>
           </div>
         </div>
       </SpringFadeIn>

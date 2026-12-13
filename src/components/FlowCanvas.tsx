@@ -160,6 +160,11 @@ export function FlowCanvas() {
   } | null>(null);
   const [confirmDeleteFlow, setConfirmDeleteFlow] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [snapToGrid, setSnapToGrid] = useState(true);
+
+  useEffect(() => {
+    setSnapToGrid(localStorage.getItem("ff_pref_snap_grid") !== "0");
+  }, []);
 
   // Runner state
   const [runInput, setRunInput] = useState(
@@ -699,6 +704,8 @@ console.log(data.output);`;
               nodes={nodes}
               edges={edges}
               nodeTypes={nodeTypes}
+              snapToGrid={snapToGrid}
+              snapGrid={[20, 20]}
               onNodesChange={onNodesChange}
               onEdgesChange={onEdgesChange}
               onConnect={onConnect}

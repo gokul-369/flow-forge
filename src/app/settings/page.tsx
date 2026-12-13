@@ -47,7 +47,6 @@ export default function SettingsPage() {
   // Studio preferences
   const [autoLiveRuns, setAutoLiveRuns] = useState(true);
   const [snapToGrid, setSnapToGrid] = useState(true);
-  const [autoSaveFlows, setAutoSaveFlows] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -62,7 +61,6 @@ export default function SettingsPage() {
     setDarkMode(document.documentElement.classList.contains("dark"));
     setAutoLiveRuns(localStorage.getItem("ff_pref_live_runs") !== "0");
     setSnapToGrid(localStorage.getItem("ff_pref_snap_grid") !== "0");
-    setAutoSaveFlows(localStorage.getItem("ff_pref_auto_save") === "1");
   }, []);
 
   function updatePref(key: string, val: boolean, setter: (v: boolean) => void) {
@@ -523,7 +521,7 @@ export default function SettingsPage() {
           </button>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2">
           <div className="canvas-subcard rounded-xl p-3.5">
             <CustomCheckbox
               checked={autoLiveRuns}
@@ -531,7 +529,7 @@ export default function SettingsPage() {
               label="Live Run Polling"
             />
             <p className="mt-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-              Auto-watch in-progress workflow runs in real time.
+              Automatically enables the Live watcher on the Execution Runs page to stream in-progress runs.
             </p>
           </div>
           <div className="canvas-subcard rounded-xl p-3.5">
@@ -541,17 +539,7 @@ export default function SettingsPage() {
               label="Canvas Grid Snap"
             />
             <p className="mt-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-              Align workflow nodes to the studio grid.
-            </p>
-          </div>
-          <div className="canvas-subcard rounded-xl p-3.5">
-            <CustomCheckbox
-              checked={autoSaveFlows}
-              onChange={(v) => updatePref("ff_pref_auto_save", v, setAutoSaveFlows)}
-              label="Auto-Save Drafts"
-            />
-            <p className="mt-1.5 text-[11px] text-zinc-500 dark:text-zinc-400">
-              Save node edits automatically while designing.
+              Snaps dragged nodes to the 20px studio dot grid in the Workflow Designer.
             </p>
           </div>
         </div>
