@@ -11,10 +11,8 @@ import {
   Loader2,
   Lock,
   Mail,
-  Moon,
   ShieldCheck,
   Sparkles,
-  Sun,
   User,
   UserPlus,
   Webhook,
@@ -106,28 +104,6 @@ function StudioCanvasBackdrop() {
             transform: translateY(-8px);
           }
         }
-        @keyframes ffSpin3dA {
-          0% {
-            transform: rotateX(-24deg) rotateY(28deg) translateY(0px);
-          }
-          50% {
-            transform: rotateX(-16deg) rotateY(48deg) translateY(-10px);
-          }
-          100% {
-            transform: rotateX(-24deg) rotateY(28deg) translateY(0px);
-          }
-        }
-        @keyframes ffSpin3dB {
-          0% {
-            transform: rotateX(22deg) rotateY(-32deg) translateY(0px);
-          }
-          50% {
-            transform: rotateX(14deg) rotateY(-52deg) translateY(9px);
-          }
-          100% {
-            transform: rotateX(22deg) rotateY(-32deg) translateY(0px);
-          }
-        }
         .ff-flow-line {
           animation: ffDashFlow 2.4s linear infinite;
         }
@@ -136,14 +112,6 @@ function StudioCanvasBackdrop() {
         }
         .ff-float-b {
           animation: ffFloatSlow 7.5s ease-in-out 1.2s infinite;
-        }
-        .ff-cube-a {
-          transform-style: preserve-3d;
-          animation: ffSpin3dA 9s ease-in-out infinite;
-        }
-        .ff-cube-b {
-          transform-style: preserve-3d;
-          animation: ffSpin3dB 10.5s ease-in-out infinite;
         }
       `}</style>
 
@@ -217,6 +185,7 @@ function StudioCanvasBackdrop() {
 
         {/* Animated flow paths */}
         <path
+          id="ff-path-1"
           d="M -40 205 C 210 205, 250 365, 510 365"
           stroke="url(#ff-flow-a)"
           strokeWidth="2"
@@ -224,6 +193,7 @@ function StudioCanvasBackdrop() {
           className="ff-flow-line hidden md:block"
         />
         <path
+          id="ff-path-2"
           d="M 930 365 C 1170 365, 1210 225, 1480 225"
           stroke="url(#ff-flow-a)"
           strokeWidth="2"
@@ -231,6 +201,7 @@ function StudioCanvasBackdrop() {
           className="ff-flow-line hidden md:block"
         />
         <path
+          id="ff-path-3"
           d="M -40 695 C 220 695, 270 545, 510 545"
           stroke="url(#ff-flow-b)"
           strokeWidth="2"
@@ -238,92 +209,28 @@ function StudioCanvasBackdrop() {
           className="ff-flow-line hidden md:block"
         />
         <path
+          id="ff-path-4"
           d="M 930 545 C 1180 545, 1230 685, 1480 685"
           stroke="url(#ff-flow-b)"
           strokeWidth="2"
           strokeDasharray="6 6"
           className="ff-flow-line hidden md:block"
         />
+
+        {/* Glowing data-pulse packets traveling along the pipeline curves */}
+        <circle r="3.5" fill="#10b981" className="hidden md:block">
+          <animateMotion dur="4.2s" repeatCount="indefinite" path="M -40 205 C 210 205, 250 365, 510 365" />
+        </circle>
+        <circle r="3.5" fill="#6366f1" className="hidden md:block">
+          <animateMotion dur="4.6s" begin="1.1s" repeatCount="indefinite" path="M 930 365 C 1170 365, 1210 225, 1480 225" />
+        </circle>
+        <circle r="3.5" fill="#0ea5e9" className="hidden md:block">
+          <animateMotion dur="4.8s" begin="0.5s" repeatCount="indefinite" path="M -40 695 C 220 695, 270 545, 510 545" />
+        </circle>
+        <circle r="3.5" fill="#f59e0b" className="hidden md:block">
+          <animateMotion dur="4.4s" begin="1.7s" repeatCount="indefinite" path="M 930 545 C 1180 545, 1230 685, 1480 685" />
+        </circle>
       </svg>
-
-      {/* Floating 3D isometric glass cubes & tilted canvas planes */}
-      <div
-        className="hidden md:block absolute left-[14%] top-[44%]"
-        style={{ perspective: "900px" }}
-      >
-        <div className="ff-cube-a relative h-14 w-14">
-          <div
-            className="absolute inset-0 rounded-xl border border-indigo-400/40 bg-indigo-500/15 backdrop-blur-sm dark:border-indigo-400/30 dark:bg-indigo-500/20"
-            style={{ transform: "translateZ(28px)" }}
-          />
-          <div
-            className="absolute inset-0 rounded-xl border border-indigo-400/25 bg-indigo-500/10"
-            style={{ transform: "rotateY(90deg) translateZ(28px)" }}
-          />
-          <div
-            className="absolute inset-0 rounded-xl border border-sky-400/35 bg-sky-400/15"
-            style={{ transform: "rotateX(90deg) translateZ(28px)" }}
-          />
-        </div>
-      </div>
-
-      <div
-        className="hidden md:block absolute right-[13%] top-[46%]"
-        style={{ perspective: "900px" }}
-      >
-        <div className="ff-cube-b relative h-12 w-12">
-          <div
-            className="absolute inset-0 rounded-xl border border-sky-400/40 bg-sky-500/15 backdrop-blur-sm dark:border-sky-400/30 dark:bg-sky-500/20"
-            style={{ transform: "translateZ(24px)" }}
-          />
-          <div
-            className="absolute inset-0 rounded-xl border border-violet-400/30 bg-violet-500/10"
-            style={{ transform: "rotateY(-90deg) translateZ(24px)" }}
-          />
-          <div
-            className="absolute inset-0 rounded-xl border border-emerald-400/35 bg-emerald-400/15"
-            style={{ transform: "rotateX(90deg) translateZ(24px)" }}
-          />
-        </div>
-      </div>
-
-      <div
-        className="hidden xl:block absolute left-[4%] bottom-[38%]"
-        style={{ perspective: "1000px" }}
-      >
-        <div
-          className="h-24 w-36 rounded-2xl border border-indigo-500/20 bg-white/45 p-3 shadow-xl shadow-indigo-500/10 backdrop-blur-md dark:border-indigo-400/20 dark:bg-zinc-900/45"
-          style={{ transform: "rotateX(26deg) rotateY(24deg) rotateZ(-8deg)" }}
-        >
-          <div className="flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-emerald-500/80" />
-            <span className="h-1.5 w-12 rounded-full bg-zinc-400/35" />
-          </div>
-          <div className="mt-3 space-y-1.5">
-            <div className="h-2 w-20 rounded bg-indigo-500/25" />
-            <div className="h-2 w-14 rounded bg-sky-500/20" />
-          </div>
-        </div>
-      </div>
-
-      <div
-        className="hidden xl:block absolute right-[4%] top-[36%]"
-        style={{ perspective: "1000px" }}
-      >
-        <div
-          className="h-24 w-36 rounded-2xl border border-amber-500/20 bg-white/45 p-3 shadow-xl shadow-amber-500/10 backdrop-blur-md dark:border-amber-400/20 dark:bg-zinc-900/45"
-          style={{ transform: "rotateX(24deg) rotateY(-26deg) rotateZ(7deg)" }}
-        >
-          <div className="flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-amber-500/80" />
-            <span className="h-1.5 w-14 rounded-full bg-zinc-400/35" />
-          </div>
-          <div className="mt-3 space-y-1.5">
-            <div className="h-2 w-24 rounded bg-amber-500/25" />
-            <div className="h-2 w-16 rounded bg-emerald-500/20" />
-          </div>
-        </div>
-      </div>
 
       {/* Floating studio node cards around the perimeter (desktop) */}
       <div className="ff-float-a hidden lg:flex absolute left-[6%] top-[18%] items-center gap-2.5 rounded-2xl border border-emerald-500/30 bg-white/85 px-3.5 py-2.5 shadow-lg shadow-emerald-500/10 backdrop-blur-md dark:border-emerald-500/25 dark:bg-zinc-900/85">
@@ -395,18 +302,6 @@ export function LoginScreen() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [darkMode, setDarkMode] = useState(false);
-
-  useEffect(() => {
-    setDarkMode(document.documentElement.classList.contains("dark"));
-  }, []);
-
-  function toggleTheme() {
-    const next = !darkMode;
-    setDarkMode(next);
-    document.documentElement.classList.toggle("dark", next);
-    localStorage.setItem("ff_theme", next ? "dark" : "light");
-  }
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -580,20 +475,9 @@ export function LoginScreen() {
             <Sparkles className="h-3 w-3" />
             Artist Canvas for AI
           </div>
-          <div className="flex items-center gap-2">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200/80 bg-white/80 px-2.5 py-1 text-[11px] font-medium text-zinc-600 shadow-xs backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-900/80 dark:text-zinc-400">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-              Studio Online
-            </div>
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={darkMode ? "Switch to light mode" : "Switch to dark mode"}
-              title={darkMode ? "Switch to light mode" : "Switch to dark mode"}
-              className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-zinc-200/80 bg-white/80 text-zinc-600 shadow-xs backdrop-blur-sm transition hover:border-indigo-400 hover:text-indigo-600 dark:border-zinc-800 dark:bg-zinc-900/80 dark:text-zinc-300 dark:hover:border-indigo-500 dark:hover:text-indigo-400"
-            >
-              {darkMode ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-            </button>
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200/80 bg-white/80 px-2.5 py-1 text-[11px] font-medium text-zinc-600 shadow-xs backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-900/80 dark:text-zinc-400">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+            Studio Online
           </div>
         </div>
 
