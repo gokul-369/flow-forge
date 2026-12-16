@@ -1,6 +1,17 @@
+import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { runAgentCompletion } from "@/lib/ai/gateway";
 import { getCurrentUser } from "@/lib/auth";
+
+const sandboxRequestSchema = z.object({
+  input: z.string().trim().min(1, "Input prompt is required"),
+  systemPrompt: z.string().optional(),
+  model: z.string().min(1).optional(),
+  temperature: z.number().min(0).max(2).optional(),
+  maxTokens: z.number().int().min(64).max(32000).optional(),
+  toolIds: z.array(z.string()).optional(),
+  integrationId: z.string().nullable().optional(),
+});
 
 export async function POST(
   req: Request,
@@ -15,15 +26,33 @@ export async function POST(
   }
 
   const { id } = await params;
-  const body = await req.json();
-  const input = String(body.input ?? "").trim();
 
-  if (!input) {
-    return new Response(JSON.stringify({ error: "Input prompt is required" }), {
+  let rawBody: unknown;
+  try {
+    rawBody = await req.json();
+  } catch {
+    return new Response(JSON.stringify({ error: "Invalid JSON request body" }), {
       status: 400,
       headers: { "Content-Type": "application/json" },
     });
   }
+
+  const parsed = sandboxRequestSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return new Response(
+      JSON.stringify({
+        error: parsed.error.issues[0]?.message || "Validation failed",
+        details: parsed.error.flatten(),
+      }),
+      {
+        status: 400,
+        headers: { "Content-Type": "application/json" },
+      }
+    );
+  }
+
+  const body = parsed.data;
+  const input = body.input;
 
   const agent = await prisma.agent.findFirst({
     where: { id, userId: user.id },
@@ -40,25 +69,39 @@ export async function POST(
     });
   }
 
-  // Allow live testing unsaved editor overrides
-  const systemPrompt =
-    typeof body.systemPrompt === "string" ? body.systemPrompt : agent.systemPrompt;
-  const model = typeof body.model === "string" ? body.model : agent.model;
-  const temperature =
-    typeof body.temperature === "number" ? body.temperature : agent.temperature;
-  const maxTokens =
-    typeof body.maxTokens === "number" ? body.maxTokens : agent.maxTokens;
+  const systemPrompt = body.systemPrompt ?? agent.systemPrompt;
+  const model = body.model ?? agent.model;
+  const temperature = body.temperature ?? agent.temperature;
+  const maxTokens = body.maxTokens ?? agent.maxTokens;
 
   let tools = agent.tools.map((at) => at.tool);
-  if (Array.isArray(body.toolIds)) {
-    tools = await prisma.tool.findMany({ where: { id: { in: body.toolIds } } });
+  if (body.toolIds !== undefined) {
+    tools = await prisma.tool.findMany({
+      where: {
+        id: { in: body.toolIds },
+        OR: [{ userId: null }, { userId: user.id }],
+      },
+    });
   }
 
   let integration = agent.integration;
-  if (typeof body.integrationId === "string" && body.integrationId !== agent.integrationId) {
-    integration = await prisma.aiIntegration.findUnique({
-      where: { id: body.integrationId },
-    });
+  if (body.integrationId !== undefined) {
+    if (body.integrationId === null) {
+      integration = null;
+    } else if (body.integrationId !== agent.integrationId) {
+      integration = await prisma.aiIntegration.findFirst({
+        where: { id: body.integrationId, userId: user.id },
+      });
+      if (!integration) {
+        return new Response(
+          JSON.stringify({ error: "Selected AI integration not found" }),
+          {
+            status: 404,
+            headers: { "Content-Type": "application/json" },
+          }
+        );
+      }
+    }
   }
 
   const encoder = new TextEncoder();
@@ -78,6 +121,8 @@ export async function POST(
           maxTokens,
           tools,
           integration,
+          userId: user.id,
+          signal: req.signal,
           onToken: (token) => send({ type: "token", token }),
           onToolCall: (toolCall) => send({ type: "tool_call", toolCall }),
         });
@@ -91,6 +136,7 @@ export async function POST(
             tokensUsed: result.tokensUsed,
             durationMs: result.durationMs,
             status: "COMPLETED",
+            isSimulated: result.isSimulated,
           },
         });
 
@@ -101,6 +147,8 @@ export async function POST(
           toolCalls: result.toolCalls,
           tokensUsed: result.tokensUsed,
           durationMs: result.durationMs,
+          provider: result.provider,
+          isSimulated: result.isSimulated,
         });
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);

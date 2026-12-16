@@ -13,6 +13,7 @@ model User {
   name         String
   avatarUrl    String?
   passwordHash String
+  authProvider String          @default("email") // email | google | github
   createdAt    DateTime        @default(now())
   updatedAt    DateTime        @updatedAt
 
@@ -97,26 +98,36 @@ model SandboxRun {
   toolCalls  Json?
   tokensUsed Int?
   durationMs Int?
-  status     String   @default("COMPLETED") // PENDING | RUNNING | COMPLETED | FAILED
-  error      String?
-  createdAt  DateTime @default(now())
+  status      String   @default("COMPLETED") // PENDING | RUNNING | COMPLETED | FAILED
+  isSimulated Boolean  @default(false)
+  error       String?
+  createdAt   DateTime @default(now())
+
+  @@index([agentId, createdAt])
 }
 
 model Workflow {
-  id          String        @id @default(cuid())
-  userId      String?
-  user        User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  name        String
-  description String?
-  nodes       Json
-  edges       Json
-  viewport    Json?
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
+  id               String        @id @default(cuid())
+  userId           String?
+  user             User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name             String
+  description      String?
+  nodes            Json
+  edges            Json
+  viewport         Json?
+  isPublic         Boolean       @default(false)
+  templateCategory String?
+  templateSummary  String?
+  prerequisites    Json?
+  cloneCount       Int           @default(0)
+  publishedAt      DateTime?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
 
-  runs        WorkflowRun[]
+  runs             WorkflowRun[]
 
   @@index([userId])
+  @@index([isPublic, publishedAt])
 }
 
 model WorkflowRun {
@@ -126,11 +137,16 @@ model WorkflowRun {
   status      String          @default("PENDING") // PENDING | RUNNING | COMPLETED | FAILED
   input       Json
   output      Json?
+  totalTokens Int?
+  durationMs  Int?
   error       String?
   startedAt   DateTime        @default(now())
   completedAt DateTime?
 
   nodeLogs    NodeExecution[]
+
+  @@index([workflowId, startedAt])
+  @@index([status])
 }
 
 model NodeExecution {
@@ -145,6 +161,7 @@ model NodeExecution {
   toolCalls   Json?
   tokensUsed  Int?
   durationMs  Int?
+  isSimulated Boolean     @default(false)
   error       String?
   startedAt   DateTime?
   completedAt DateTime?

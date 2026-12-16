@@ -15,6 +15,7 @@ import {
   PlayCircle,
   Search,
   Settings,
+  Store,
   Sun,
   Wrench,
   X,
@@ -22,12 +23,13 @@ import {
 import { useAppDispatch, useAppSelector } from "@/store";
 import { logoutStudio } from "@/store/studioSlice";
 import { LoginScreen } from "@/components/LoginScreen";
-import { AgentModelIcon, FlowForgeLogo } from "@/components/icons/BrandIcons";
+import { AgentModelIcon, FlowForgeLogo, GitHubIcon, GoogleIcon } from "@/components/icons/BrandIcons";
 
 const navItems = [
   { href: "/", label: "Overview", icon: LayoutGrid },
   { href: "/agents", label: "Agent Studio", icon: Bot },
   { href: "/flows", label: "Flow Canvas", icon: GitBranch },
+  { href: "/marketplace", label: "Marketplace", icon: Store },
   { href: "/runs", label: "Execution Runs", icon: PlayCircle },
   { href: "/integrations", label: "AI & Tools", icon: Wrench },
   { href: "/settings", label: "Settings", icon: Settings },
@@ -89,6 +91,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         e.preventDefault();
         setExpanded(true);
         setTimeout(() => searchInputRef.current?.focus(), 60);
+      } else if (e.key === "Escape") {
+        setMobileOpen(false);
+        setSearchQuery("");
       }
     }
     window.addEventListener("keydown", onKeyDown);
@@ -250,8 +255,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <input
                   ref={searchInputRef}
                   type="text"
+                  aria-label="Jump to agents, flows, or tools"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") {
+                      setSearchQuery("");
+                      e.currentTarget.blur();
+                    }
+                  }}
                   placeholder="Jump to..."
                   className="ml-2 w-full bg-transparent text-xs text-zinc-800 placeholder-zinc-400 outline-none dark:text-zinc-200"
                 />
@@ -373,9 +385,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <div className="truncate text-xs font-semibold text-zinc-900 dark:text-white">
                   {user.name}
                 </div>
-                <div className="truncate text-[9px] font-semibold uppercase tracking-wider text-zinc-400">
-                  Creator
-                </div>
+                {user.authProvider === "google" || user.authProvider === "github" ? (
+                  <span className="mt-0.5 inline-flex items-center gap-1 rounded-full border border-zinc-200 bg-white px-1.5 py-0.5 text-[9px] font-semibold text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-200">
+                    {user.authProvider === "google" ? (
+                      <>
+                        <GoogleIcon className="h-2.5 w-2.5 shrink-0" />
+                        Google SSO
+                      </>
+                    ) : (
+                      <>
+                        <GitHubIcon className="h-2.5 w-2.5 shrink-0 fill-current" />
+                        GitHub SSO
+                      </>
+                    )}
+                  </span>
+                ) : (
+                  <div className="truncate text-[9px] font-semibold uppercase tracking-wider text-zinc-400">
+                    Creator
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -411,6 +439,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             onClick={toggleTheme}
+            aria-label={darkMode ? "Switch to light theme" : "Switch to dark theme"}
             className="canvas-subcard rounded-lg p-1.5 text-zinc-600 dark:text-zinc-300"
           >
             {darkMode ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4" />}
@@ -418,6 +447,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             onClick={() => setMobileOpen((o) => !o)}
+            aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
+            aria-expanded={mobileOpen}
             className="canvas-subcard rounded-lg p-1.5 text-zinc-700 dark:text-zinc-200"
           >
             {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
@@ -430,6 +461,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         style={sidebarSpring}
         onMouseEnter={handleMouseEnterSidebar}
         onMouseLeave={handleMouseLeaveSidebar}
+        onFocus={handleMouseEnterSidebar}
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+            handleMouseLeaveSidebar();
+          }
+        }}
         className="relative hidden shrink-0 p-3 lg:block"
       >
         <div className="sticky top-3 h-[calc(100vh-24px)]">{renderSidebarCard(expanded)}</div>
@@ -437,7 +474,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Navigation menu"
+          className="fixed inset-0 z-50 flex lg:hidden"
+        >
           <div className="w-68 p-3">{renderSidebarCard(true)}</div>
           <div
             className="flex-1 bg-zinc-950/30"

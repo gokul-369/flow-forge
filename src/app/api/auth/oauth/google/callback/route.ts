@@ -71,6 +71,7 @@ export async function GET(req: Request) {
       email: profile.email,
       name: profile.name || profile.email.split("@")[0],
       avatarUrl: profile.picture ?? null,
+      provider: "google",
     });
 
     return NextResponse.redirect(`${origin}/`);

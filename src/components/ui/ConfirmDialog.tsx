@@ -8,6 +8,7 @@ interface ConfirmDialogProps {
   title: string;
   description: string;
   confirmLabel?: string;
+  variant?: "danger" | "warning";
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -17,14 +18,22 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel = "Delete",
+  variant = "danger",
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
+  const isWarning = variant === "warning";
   return (
     <SpringModal open={open} onClose={onCancel} maxWidth="max-w-md">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-red-200 bg-red-50 text-red-600 dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-400">
+          <span
+            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${
+              isWarning
+                ? "border-amber-200 bg-amber-50 text-amber-600 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-400"
+                : "border-red-200 bg-red-50 text-red-600 dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-400"
+            }`}
+          >
             <AlertTriangle className="h-5 w-5" />
           </span>
           <div>
@@ -57,7 +66,11 @@ export function ConfirmDialog({
             onConfirm();
             onCancel();
           }}
-          className="rounded-xl bg-red-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-red-700"
+          className={`rounded-xl px-4 py-2 text-xs font-semibold text-white shadow-sm ${
+            isWarning
+              ? "bg-amber-600 hover:bg-amber-700"
+              : "bg-red-600 hover:bg-red-700"
+          }`}
         >
           {confirmLabel}
         </button>

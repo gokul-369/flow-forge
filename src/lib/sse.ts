@@ -1,12 +1,14 @@
 export async function consumeSseStream<T>(
   url: string,
   body: unknown,
-  onEvent: (event: T) => void
+  onEvent: (event: T) => void,
+  signal?: AbortSignal
 ): Promise<void> {
   const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
+    signal,
   });
 
   if (!res.ok || !res.body) {

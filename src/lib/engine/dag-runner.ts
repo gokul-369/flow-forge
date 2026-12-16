@@ -2,6 +2,9 @@ import { prisma } from "@/lib/db";
 import { runAgentCompletion } from "@/lib/ai/gateway";
 import { executeTool } from "@/lib/ai/tools-runtime";
 import type { FlowEdge, FlowNode, SseEvent } from "@/lib/types";
+import { validateWorkflowGraph } from "./validate-graph";
+
+const MAX_NODE_CONCURRENCY = 4;
 
 function resolvePath(root: unknown, parts: string[]): unknown {
   let cur: unknown = root;
@@ -25,7 +28,6 @@ function resolvePath(root: unknown, parts: string[]): unknown {
 function formatInterpolatedValue(val: unknown, jsonEscape: boolean): string {
   const str = typeof val === "string" ? val : JSON.stringify(val);
   if (!jsonEscape) return str;
-  // Strip outer quotes from JSON.stringify(str) so it safely embeds inside "..."
   return JSON.stringify(str).slice(1, -1);
 }
 
@@ -77,50 +79,17 @@ function evaluateCondition(expr: string | undefined, value: string): boolean {
   return value.toLowerCase().includes(trimmed.toLowerCase());
 }
 
-function topologicalSort(nodes: FlowNode[], edges: FlowEdge[]): FlowNode[] {
-  const inDegree = new Map<string, number>();
-  const adj = new Map<string, string[]>();
-  const nodeMap = new Map(nodes.map((n) => [n.id, n]));
-
-  for (const n of nodes) {
-    inDegree.set(n.id, 0);
-    adj.set(n.id, []);
-  }
-  for (const e of edges) {
-    if (!nodeMap.has(e.source) || !nodeMap.has(e.target)) continue;
-    adj.get(e.source)!.push(e.target);
-    inDegree.set(e.target, (inDegree.get(e.target) ?? 0) + 1);
-  }
-
-  const queue: string[] = [];
-  for (const [id, deg] of inDegree.entries()) {
-    if (deg === 0) queue.push(id);
-  }
-
-  const ordered: FlowNode[] = [];
-  while (queue.length > 0) {
-    const id = queue.shift()!;
-    ordered.push(nodeMap.get(id)!);
-    for (const next of adj.get(id) ?? []) {
-      const nextDeg = (inDegree.get(next) ?? 1) - 1;
-      inDegree.set(next, nextDeg);
-      if (nextDeg === 0) queue.push(next);
-    }
-  }
-
-  if (ordered.length !== nodes.length) {
-    throw new Error("Workflow graph contains a cycle. Remove circular edges before running.");
-  }
-  return ordered;
-}
-
 export async function executeWorkflowDag(params: {
   workflowId: string;
+  userId?: string;
   input: string;
+  signal?: AbortSignal;
   emit: (event: SseEvent) => void;
 }) {
-  const workflow = await prisma.workflow.findUnique({
-    where: { id: params.workflowId },
+  const workflow = await prisma.workflow.findFirst({
+    where: params.userId
+      ? { id: params.workflowId, userId: params.userId }
+      : { id: params.workflowId },
   });
   if (!workflow) {
     throw new Error("Workflow not found");
@@ -128,8 +97,12 @@ export async function executeWorkflowDag(params: {
 
   const nodes = (workflow.nodes as unknown as FlowNode[]) ?? [];
   const edges = (workflow.edges as unknown as FlowEdge[]) ?? [];
-  const orderedNodes = topologicalSort(nodes, edges);
+  const validation = validateWorkflowGraph(nodes, edges);
+  if (!validation.valid) {
+    throw new Error(validation.error);
+  }
 
+  const runStartedAt = Date.now();
   const run = await prisma.workflowRun.create({
     data: {
       workflowId: workflow.id,
@@ -142,185 +115,288 @@ export async function executeWorkflowDag(params: {
 
   const outputs: Record<string, unknown> = {};
   const skippedNodes = new Set<string>();
+  const skippedEdgeIds = new Set<string>();
   const incomingEdges = new Map<string, FlowEdge[]>();
+  const outgoingEdges = new Map<string, FlowEdge[]>();
+  const inDegree = new Map<string, number>();
+  const nodeMap = new Map(nodes.map((n) => [n.id, n]));
+
+  for (const n of nodes) {
+    inDegree.set(n.id, 0);
+    incomingEdges.set(n.id, []);
+    outgoingEdges.set(n.id, []);
+  }
   for (const e of edges) {
-    const list = incomingEdges.get(e.target) ?? [];
-    list.push(e);
-    incomingEdges.set(e.target, list);
+    if (!nodeMap.has(e.source) || !nodeMap.has(e.target)) continue;
+    incomingEdges.get(e.target)!.push(e);
+    outgoingEdges.get(e.source)!.push(e);
+    inDegree.set(e.target, (inDegree.get(e.target) ?? 0) + 1);
+  }
+
+  const readyQueue: FlowNode[] = [];
+  for (const [id, deg] of inDegree.entries()) {
+    if (deg === 0) readyQueue.push(nodeMap.get(id)!);
   }
 
   let finalOutput: unknown = null;
+  let hasExplicitOutputNode = false;
+  let totalTokens = 0;
 
-  try {
-    for (const node of orderedNodes) {
-      const inc = incomingEdges.get(node.id) ?? [];
-      if (inc.length > 0 && inc.every((e) => skippedNodes.has(e.source))) {
-        skippedNodes.add(node.id);
-        await prisma.nodeExecution.create({
-          data: {
-            runId: run.id,
-            nodeId: node.id,
-            nodeType: node.type,
-            status: "SKIPPED",
-          },
-        });
-        params.emit({
-          type: "node:skipped",
-          nodeId: node.id,
-          reason: "Upstream branch skipped",
-        });
-        continue;
-      }
+  const executeSingleNode = async (node: FlowNode) => {
+    if (params.signal?.aborted) {
+      throw new Error("Workflow run cancelled");
+    }
 
-      const nodeStart = Date.now();
-      const nodeLog = await prisma.nodeExecution.create({
+    const inc = incomingEdges.get(node.id) ?? [];
+    if (
+      inc.length > 0 &&
+      inc.every((e) => skippedEdgeIds.has(e.id) || skippedNodes.has(e.source))
+    ) {
+      skippedNodes.add(node.id);
+      await prisma.nodeExecution.create({
         data: {
           runId: run.id,
           nodeId: node.id,
           nodeType: node.type,
-          status: "RUNNING",
-          startedAt: new Date(),
+          status: "SKIPPED",
+        },
+      });
+      params.emit({
+        type: "node:skipped",
+        nodeId: node.id,
+        reason: "Upstream branch skipped",
+      });
+      return;
+    }
+
+    const activeUpstreamIds = inc
+      .filter((e) => !skippedEdgeIds.has(e.id) && !skippedNodes.has(e.source))
+      .map((e) => e.source);
+    const defaultUpstreamText = activeUpstreamIds
+      .map((id) => {
+        const v = outputs[id];
+        return typeof v === "string" ? v : JSON.stringify(v);
+      })
+      .join("\n\n");
+
+    const nodeStart = Date.now();
+    const nodeLog = await prisma.nodeExecution.create({
+      data: {
+        runId: run.id,
+        nodeId: node.id,
+        nodeType: node.type,
+        status: "RUNNING",
+        startedAt: new Date(),
+      },
+    });
+
+    try {
+      let nodeInput: unknown = null;
+      let nodeOutput: unknown = "";
+      let tokensUsed: number | undefined;
+      let toolCalls: unknown = undefined;
+      let isSimulated = false;
+      let provider: string | undefined;
+
+      if (node.type === "trigger") {
+        nodeInput = { text: params.input };
+        params.emit({
+          type: "node:start",
+          nodeId: node.id,
+          nodeType: node.type,
+          label: node.data.label || node.type,
+        });
+        nodeOutput = params.input;
+      } else if (node.type === "agent") {
+        if (!node.data.agentId) {
+          throw new Error(`Agent node "${node.data.label}" has no agent assigned.`);
+        }
+        const agent = await prisma.agent.findFirst({
+          where: workflow.userId
+            ? { id: node.data.agentId, userId: workflow.userId }
+            : { id: node.data.agentId },
+          include: {
+            integration: true,
+            tools: { include: { tool: true } },
+          },
+        });
+        if (!agent) {
+          throw new Error(`Assigned agent (${node.data.agentId}) not found.`);
+        }
+
+        const prompt = node.data.promptTemplate
+          ? interpolateTemplate(node.data.promptTemplate, outputs, params.input)
+          : defaultUpstreamText || params.input;
+        nodeInput = { prompt, model: agent.model };
+        provider = agent.integration?.provider;
+
+        params.emit({
+          type: "node:start",
+          nodeId: node.id,
+          nodeType: node.type,
+          label: node.data.label || node.type,
+          provider,
+        });
+
+        const res = await runAgentCompletion({
+          systemPrompt: agent.systemPrompt,
+          userPrompt: prompt,
+          model: agent.model,
+          temperature: agent.temperature,
+          maxTokens: agent.maxTokens,
+          tools: agent.tools.map((at) => at.tool),
+          integration: agent.integration,
+          userId: workflow.userId ?? undefined,
+          signal: params.signal,
+          onToken: (token) => params.emit({ type: "node:token", nodeId: node.id, token }),
+          onToolCall: (tc) =>
+            params.emit({ type: "node:tool_call", nodeId: node.id, toolCall: tc }),
+        });
+
+        nodeOutput = res.output;
+        tokensUsed = res.tokensUsed;
+        toolCalls = res.toolCalls;
+        isSimulated = res.isSimulated;
+        totalTokens += res.tokensUsed ?? 0;
+      } else if (node.type === "condition") {
+        nodeInput = { conditionExpr: node.data.conditionExpr ?? "", text: defaultUpstreamText };
+        params.emit({
+          type: "node:start",
+          nodeId: node.id,
+          nodeType: node.type,
+          label: node.data.label || node.type,
+        });
+
+        const passed = evaluateCondition(node.data.conditionExpr, defaultUpstreamText);
+        nodeOutput = { passed, evaluatedInput: defaultUpstreamText };
+
+        const outgoing = outgoingEdges.get(node.id) ?? [];
+        for (const edge of outgoing) {
+          const handle = (edge.sourceHandle || edge.label || "").toLowerCase();
+          if (handle === "true" && !passed) skippedEdgeIds.add(edge.id);
+          if (handle === "false" && passed) skippedEdgeIds.add(edge.id);
+        }
+      } else if (node.type === "tool") {
+        if (!node.data.toolId) {
+          throw new Error(`Tool node "${node.data.label}" has no tool assigned.`);
+        }
+        const tool = await prisma.tool.findFirst({
+          where: workflow.userId
+            ? {
+                id: node.data.toolId,
+                OR: [{ userId: null }, { userId: workflow.userId }],
+              }
+            : { id: node.data.toolId },
+        });
+        if (!tool) throw new Error(`Tool (${node.data.toolId}) not found.`);
+
+        const rawArgs = node.data.toolArgsTemplate
+          ? interpolateTemplate(node.data.toolArgsTemplate, outputs, params.input, true)
+          : "{}";
+        let parsedArgs: Record<string, unknown> = {};
+        try {
+          parsedArgs = JSON.parse(rawArgs);
+        } catch {
+          parsedArgs = { input: rawArgs };
+        }
+        nodeInput = parsedArgs;
+
+        params.emit({
+          type: "node:start",
+          nodeId: node.id,
+          nodeType: node.type,
+          label: node.data.label || node.type,
+        });
+
+        const exec = await executeTool(tool, parsedArgs, params.signal);
+        nodeOutput = exec.result;
+      } else if (node.type === "output") {
+        const rendered = node.data.promptTemplate
+          ? interpolateTemplate(node.data.promptTemplate, outputs, params.input)
+          : defaultUpstreamText;
+        nodeInput = { text: rendered };
+        params.emit({
+          type: "node:start",
+          nodeId: node.id,
+          nodeType: node.type,
+          label: node.data.label || node.type,
+        });
+        nodeOutput = rendered;
+        finalOutput = nodeOutput;
+        hasExplicitOutputNode = true;
+      }
+
+      outputs[node.id] = nodeOutput;
+      if (node.type !== "output" && !hasExplicitOutputNode) {
+        finalOutput = nodeOutput;
+      }
+
+      const durationMs = Date.now() - nodeStart;
+      await prisma.nodeExecution.update({
+        where: { id: nodeLog.id },
+        data: {
+          status: "COMPLETED",
+          input: nodeInput as object,
+          output: typeof nodeOutput === "string" ? { text: nodeOutput } : (nodeOutput as object),
+          toolCalls: toolCalls ? (toolCalls as object) : undefined,
+          tokensUsed,
+          durationMs,
+          isSimulated,
+          completedAt: new Date(),
         },
       });
 
       params.emit({
-        type: "node:start",
+        type: "node:complete",
         nodeId: node.id,
-        nodeType: node.type,
-        label: node.data.label || node.type,
+        output: nodeOutput,
+        durationMs,
+        tokensUsed,
+        isSimulated,
       });
+    } catch (nodeErr) {
+      const message = nodeErr instanceof Error ? nodeErr.message : String(nodeErr);
+      await prisma.nodeExecution.update({
+        where: { id: nodeLog.id },
+        data: {
+          status: "FAILED",
+          error: message,
+          durationMs: Date.now() - nodeStart,
+          completedAt: new Date(),
+        },
+      });
+      params.emit({ type: "node:error", nodeId: node.id, error: message });
+      throw nodeErr;
+    }
+  };
 
-      const upstreamIds = inc.map((e) => e.source).filter((id) => !skippedNodes.has(id));
-      const defaultUpstreamText = upstreamIds
-        .map((id) => {
-          const v = outputs[id];
-          return typeof v === "string" ? v : JSON.stringify(v);
-        })
-        .join("\n\n");
+  try {
+    while (readyQueue.length > 0) {
+      if (params.signal?.aborted) {
+        throw new Error("Workflow run cancelled");
+      }
+      const batch = readyQueue.splice(0, MAX_NODE_CONCURRENCY);
+      await Promise.all(batch.map((node) => executeSingleNode(node)));
 
-      try {
-        let nodeOutput: unknown = "";
-        let tokensUsed: number | undefined;
-        let toolCalls: unknown = undefined;
-
-        if (node.type === "trigger") {
-          nodeOutput = params.input;
-        } else if (node.type === "agent") {
-          if (!node.data.agentId) {
-            throw new Error(`Agent node "${node.data.label}" has no agent assigned.`);
+      for (const completed of batch) {
+        for (const edge of outgoingEdges.get(completed.id) ?? []) {
+          const nextDeg = (inDegree.get(edge.target) ?? 1) - 1;
+          inDegree.set(edge.target, nextDeg);
+          if (nextDeg === 0) {
+            readyQueue.push(nodeMap.get(edge.target)!);
           }
-          const agent = await prisma.agent.findUnique({
-            where: { id: node.data.agentId },
-            include: {
-              integration: true,
-              tools: { include: { tool: true } },
-            },
-          });
-          if (!agent) {
-            throw new Error(`Assigned agent (${node.data.agentId}) not found.`);
-          }
-
-          const prompt = node.data.promptTemplate
-            ? interpolateTemplate(node.data.promptTemplate, outputs, params.input)
-            : defaultUpstreamText || params.input;
-
-          const res = await runAgentCompletion({
-            systemPrompt: agent.systemPrompt,
-            userPrompt: prompt,
-            model: agent.model,
-            temperature: agent.temperature,
-            maxTokens: agent.maxTokens,
-            tools: agent.tools.map((at) => at.tool),
-            integration: agent.integration,
-            onToken: (token) => params.emit({ type: "node:token", nodeId: node.id, token }),
-            onToolCall: (tc) =>
-              params.emit({ type: "node:tool_call", nodeId: node.id, toolCall: tc }),
-          });
-
-          nodeOutput = res.output;
-          tokensUsed = res.tokensUsed;
-          toolCalls = res.toolCalls;
-        } else if (node.type === "condition") {
-          const passed = evaluateCondition(node.data.conditionExpr, defaultUpstreamText);
-          nodeOutput = { passed, evaluatedInput: defaultUpstreamText };
-
-          // Mark non-matching conditional branches as skipped
-          const outgoing = edges.filter((e) => e.source === node.id);
-          for (const edge of outgoing) {
-            const handle = (edge.sourceHandle || edge.label || "").toLowerCase();
-            if (handle === "true" && !passed) skippedNodes.add(edge.target);
-            if (handle === "false" && passed) skippedNodes.add(edge.target);
-          }
-        } else if (node.type === "tool") {
-          if (!node.data.toolId) {
-            throw new Error(`Tool node "${node.data.label}" has no tool assigned.`);
-          }
-          const tool = await prisma.tool.findUnique({ where: { id: node.data.toolId } });
-          if (!tool) throw new Error(`Tool (${node.data.toolId}) not found.`);
-          const rawArgs = node.data.toolArgsTemplate
-            ? interpolateTemplate(node.data.toolArgsTemplate, outputs, params.input, true)
-            : "{}";
-          let parsedArgs: Record<string, unknown> = {};
-          try {
-            parsedArgs = JSON.parse(rawArgs);
-          } catch {
-            parsedArgs = { input: rawArgs };
-          }
-          const exec = await executeTool(tool, parsedArgs);
-          nodeOutput = exec.result;
-        } else if (node.type === "output") {
-          nodeOutput = node.data.promptTemplate
-            ? interpolateTemplate(node.data.promptTemplate, outputs, params.input)
-            : defaultUpstreamText;
-          finalOutput = nodeOutput;
         }
-
-        outputs[node.id] = nodeOutput;
-        if (node.type !== "output") {
-          finalOutput = nodeOutput;
-        }
-
-        const durationMs = Date.now() - nodeStart;
-        await prisma.nodeExecution.update({
-          where: { id: nodeLog.id },
-          data: {
-            status: "COMPLETED",
-            output: typeof nodeOutput === "string" ? { text: nodeOutput } : (nodeOutput as object),
-            toolCalls: toolCalls ? (toolCalls as object) : undefined,
-            tokensUsed,
-            durationMs,
-            completedAt: new Date(),
-          },
-        });
-
-        params.emit({
-          type: "node:complete",
-          nodeId: node.id,
-          output: nodeOutput,
-          durationMs,
-          tokensUsed,
-        });
-      } catch (nodeErr) {
-        const message = nodeErr instanceof Error ? nodeErr.message : String(nodeErr);
-        await prisma.nodeExecution.update({
-          where: { id: nodeLog.id },
-          data: {
-            status: "FAILED",
-            error: message,
-            durationMs: Date.now() - nodeStart,
-            completedAt: new Date(),
-          },
-        });
-        params.emit({ type: "node:error", nodeId: node.id, error: message });
-        throw nodeErr;
       }
     }
 
+    const runDurationMs = Date.now() - runStartedAt;
     await prisma.workflowRun.update({
       where: { id: run.id },
       data: {
         status: "COMPLETED",
         output: typeof finalOutput === "string" ? { text: finalOutput } : (finalOutput as object),
+        totalTokens,
+        durationMs: runDurationMs,
         completedAt: new Date(),
       },
     });
@@ -333,11 +409,14 @@ export async function executeWorkflowDag(params: {
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
+    const runDurationMs = Date.now() - runStartedAt;
     await prisma.workflowRun.update({
       where: { id: run.id },
       data: {
         status: "FAILED",
         error: message,
+        totalTokens,
+        durationMs: runDurationMs,
         completedAt: new Date(),
       },
     });

@@ -1,6 +1,7 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import { InfoTip } from "@/components/ui/InfoTip";
 
 interface CustomInputProps {
@@ -8,8 +9,9 @@ interface CustomInputProps {
   onChange: (value: string) => void;
   placeholder?: string;
   label?: string;
+  ariaLabel?: string;
   info?: string;
-  type?: "text" | "password";
+  type?: "text" | "password" | "email";
   icon?: ReactNode;
   required?: boolean;
   className?: string;
@@ -21,6 +23,7 @@ export function CustomInput({
   onChange,
   placeholder,
   label,
+  ariaLabel,
   info,
   type = "text",
   icon,
@@ -28,10 +31,18 @@ export function CustomInput({
   className = "",
   mono = false,
 }: CustomInputProps) {
+  const inputId = useId();
+  const [showPassword, setShowPassword] = useState(false);
+  const isPassword = type === "password";
+  const effectiveType = isPassword && showPassword ? "text" : type;
+
   return (
     <div className={`space-y-1.5 ${className}`}>
       {label && (
-        <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+        <label
+          htmlFor={inputId}
+          className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
+        >
           <span>{label}</span>
           {info && <InfoTip text={info} />}
         </label>
@@ -43,15 +54,27 @@ export function CustomInput({
           </span>
         )}
         <input
-          type={type}
+          id={inputId}
+          type={effectiveType}
           required={required}
+          aria-label={ariaLabel}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
           className={`w-full appearance-none bg-transparent px-3.5 py-2 text-sm text-zinc-900 placeholder-zinc-400 outline-none dark:text-zinc-100 dark:placeholder-zinc-500 ${
             mono ? "font-mono text-xs" : ""
-          }`}
+          } ${isPassword ? "pr-10" : ""}`}
         />
+        {isPassword && (
+          <button
+            type="button"
+            onClick={() => setShowPassword((prev) => !prev)}
+            aria-label={showPassword ? "Hide password" : "Show password"}
+            className="absolute right-2.5 flex h-7 w-7 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-white/[0.06] dark:hover:text-zinc-200"
+          >
+            {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+          </button>
+        )}
       </div>
     </div>
   );

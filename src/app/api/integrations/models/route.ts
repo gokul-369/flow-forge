@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { decryptSecret } from "@/lib/crypto";
 import { getModelsForProvider } from "@/lib/models";
 
 export async function POST(req: Request) {
@@ -19,7 +20,7 @@ export async function POST(req: Request) {
     if (intg) {
       provider = intg.provider;
       baseUrl = intg.baseUrl;
-      apiKey = intg.apiKey;
+      apiKey = intg.apiKey ? decryptSecret(intg.apiKey) : "";
     }
   }
 

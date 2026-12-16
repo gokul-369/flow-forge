@@ -1,4 +1,104 @@
+import dns from "node:dns/promises";
+import net from "node:net";
 import type { Tool } from "@prisma/client";
+import {
+  buildGitHubReviewPayload,
+  handleGitHubReview422,
+  isGitHubPrReviewEndpoint,
+} from "./github-review";
+
+function isBlockedIpv4(ip: string): boolean {
+  const parts = ip.split(".").map(Number);
+  if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
+    return true;
+  }
+  const [a, b] = parts;
+  if (a === 0) return true; // 0.0.0.0/8
+  if (a === 10) return true; // 10.0.0.0/8
+  if (a === 127) return true; // 127.0.0.0/8 loopback
+  if (a === 169 && b === 254) return true; // 169.254.0.0/16 link-local / metadata
+  if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12
+  if (a === 192 && b === 168) return true; // 192.168.0.0/16
+  if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 CGNAT
+  return false;
+}
+
+function isBlockedIp(ip: string): boolean {
+  const normalized = ip.toLowerCase().replace(/^\[|\]$/g, "");
+  if (net.isIPv4(normalized)) {
+    return isBlockedIpv4(normalized);
+  }
+  if (net.isIPv6(normalized)) {
+    if (normalized === "::1" || normalized === "::") return true;
+    if (normalized.startsWith("fe80:") || normalized.startsWith("fc") || normalized.startsWith("fd")) {
+      return true;
+    }
+    const v4Mapped = normalized.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
+    if (v4Mapped) return isBlockedIpv4(v4Mapped[1]);
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Validates that an outbound URL targets a public http(s) host and not localhost,
+ * loopback, link-local metadata, or private RFC1918 networks.
+ */
+export async function assertSafeExternalUrl(rawUrl: string): Promise<URL> {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    throw new Error("Invalid URL format");
+  }
+
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new Error("Only http:// and https:// URLs are allowed");
+  }
+
+  const hostname = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (!hostname) {
+    throw new Error("URL must include a hostname");
+  }
+
+  if (
+    hostname === "localhost" ||
+    hostname.endsWith(".localhost") ||
+    hostname.endsWith(".local") ||
+    hostname.endsWith(".internal") ||
+    hostname === "metadata.google.internal"
+  ) {
+    throw new Error(`Blocked internal or local hostname: ${hostname}`);
+  }
+
+  if (net.isIP(hostname) !== 0) {
+    if (isBlockedIp(hostname)) {
+      throw new Error(`Blocked private or loopback IP address: ${hostname}`);
+    }
+    return parsed;
+  }
+
+  try {
+    const records = await dns.lookup(hostname, { all: true });
+    for (const rec of records) {
+      if (isBlockedIp(rec.address)) {
+        throw new Error(`Hostname "${hostname}" resolved to blocked IP ${rec.address}`);
+      }
+    }
+  } catch (err) {
+    if (err instanceof Error && err.message.includes("blocked IP")) {
+      throw err;
+    }
+    // Allow fetch to surface DNS resolution errors naturally if lookup fails
+  }
+
+  return parsed;
+}
+
+function combineTimeoutSignal(signal: AbortSignal | undefined, ms: number): AbortSignal {
+  const timeout = AbortSignal.timeout(ms);
+  return signal ? AbortSignal.any([signal, timeout]) : timeout;
+}
 
 function evaluateSimpleMath(expression: string): number {
   const sanitized = expression.replace(/[^0-9+\-*/().\s]/g, "");
@@ -15,7 +115,8 @@ function evaluateSimpleMath(expression: string): number {
 
 export async function executeTool(
   tool: Tool,
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
+  signal?: AbortSignal
 ): Promise<{ result: unknown; durationMs: number }> {
   const start = Date.now();
 
@@ -44,10 +145,10 @@ export async function executeTool(
 
       if (tool.name === "fetch_json") {
         const url = String(args.url ?? "");
-        if (!url.startsWith("https://") && !url.startsWith("http://")) {
-          throw new Error("URL must start with http:// or https://");
-        }
-        const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
+        const safeUrl = await assertSafeExternalUrl(url);
+        const res = await fetch(safeUrl.toString(), {
+          signal: combineTimeoutSignal(signal, 8000),
+        });
         const text = await res.text();
         let data: unknown = text;
         try {
@@ -80,6 +181,8 @@ export async function executeTool(
         const val = args[key];
         return val !== undefined && val !== null ? String(val) : "";
       });
+      await assertSafeExternalUrl(resolvedUrl);
+
       const method = (cfg.method ?? "POST").toUpperCase();
       const normalizedHeaders: Record<string, string> = { ...(cfg.headers ?? {}) };
       if (normalizedHeaders.Authorization && !normalizedHeaders.Authorization.includes(" ")) {
@@ -91,50 +194,11 @@ export async function executeTool(
         if (!usedUrlKeys.has(k)) bodyPayload[k] = v;
       }
 
-      // Support structured GitHub PR Review payload from an upstream AI agent
       if (typeof bodyPayload.reviewPayload === "string") {
-        const raw = bodyPayload.reviewPayload.trim();
-        const fenced = raw.match(/```(?:json)?\s*([\s\S]*?)```/i);
-        const jsonCandidate = fenced ? fenced[1].trim() : raw;
-        let parsedReview: Record<string, unknown> | null = null;
-        try {
-          parsedReview = JSON.parse(jsonCandidate) as Record<string, unknown>;
-        } catch {
-          parsedReview = null;
-        }
-        if (parsedReview && typeof parsedReview.body === "string") {
-          const validComments = Array.isArray(parsedReview.comments)
-            ? parsedReview.comments
-                .filter(
-                  (c): c is { path: string; line: number; body: string } =>
-                    Boolean(c) &&
-                    typeof (c as Record<string, unknown>).path === "string" &&
-                    typeof (c as Record<string, unknown>).line === "number" &&
-                    typeof (c as Record<string, unknown>).body === "string"
-                )
-                .map((c) => ({
-                  path: c.path,
-                  line: c.line,
-                  side: "RIGHT",
-                  body: c.body,
-                }))
-            : [];
-          bodyPayload = {
-            event:
-              parsedReview.event === "APPROVE" ||
-              parsedReview.event === "REQUEST_CHANGES" ||
-              parsedReview.event === "COMMENT"
-                ? parsedReview.event
-                : "COMMENT",
-            body: parsedReview.body,
-            ...(validComments.length > 0 ? { comments: validComments } : {}),
-          };
-        } else {
-          bodyPayload = {
-            event: "COMMENT",
-            body: raw,
-          };
-        }
+        bodyPayload = buildGitHubReviewPayload(bodyPayload.reviewPayload) as unknown as Record<
+          string,
+          unknown
+        >;
       }
 
       const fetchHeaders = {
@@ -143,47 +207,24 @@ export async function executeTool(
         ...normalizedHeaders,
       };
 
+      const reqSignal = combineTimeoutSignal(signal, 10000);
       let res = await fetch(resolvedUrl, {
         method,
         headers: fetchHeaders,
         body: method === "GET" ? undefined : JSON.stringify(bodyPayload),
-        signal: AbortSignal.timeout(10000),
+        signal: reqSignal,
       });
 
-      // Handle GitHub PR Review 422 gracefully:
-      // 1) Cannot APPROVE or REQUEST_CHANGES on your own PR -> retry as COMMENT (keeping inline comments!)
-      // 2) Invalid inline line/path -> retry without inline comments
-      if (
-        res.status === 422 &&
-        method === "POST" &&
-        resolvedUrl.includes("/pulls/") &&
-        resolvedUrl.endsWith("/reviews")
-      ) {
-        const errText = await res.text();
-        if (
-          errText.toLowerCase().includes("own pull request") &&
-          bodyPayload.event !== "COMMENT"
-        ) {
-          bodyPayload = { ...bodyPayload, event: "COMMENT" };
-          res = await fetch(resolvedUrl, {
-            method,
-            headers: fetchHeaders,
-            body: JSON.stringify(bodyPayload),
-            signal: AbortSignal.timeout(10000),
-          });
-        }
-        if (res.status === 422 && Array.isArray(bodyPayload.comments)) {
-          res = await fetch(resolvedUrl, {
-            method,
-            headers: fetchHeaders,
-            body: JSON.stringify({
-              event: bodyPayload.event ?? "COMMENT",
-              body: bodyPayload.body,
-            }),
-            signal: AbortSignal.timeout(10000),
-          });
-        }
+      if (res.status === 422 && isGitHubPrReviewEndpoint(method, resolvedUrl)) {
+        res = await handleGitHubReview422(
+          res,
+          resolvedUrl,
+          fetchHeaders,
+          bodyPayload,
+          combineTimeoutSignal(signal, 10000)
+        );
       }
+
       const text = await res.text();
       let parsed: unknown = text;
       try {

@@ -6,6 +6,7 @@ export async function loginOrRegisterOAuthUser(params: {
   email: string;
   name: string;
   avatarUrl?: string | null;
+  provider: "google" | "github";
 }) {
   await ensureSeeded();
   const normalizedEmail = params.email.trim().toLowerCase();
@@ -18,6 +19,7 @@ export async function loginOrRegisterOAuthUser(params: {
         name: params.name.trim() || normalizedEmail.split("@")[0],
         avatarUrl: params.avatarUrl ?? null,
         passwordHash: "", // OAuth-created account; can set a password later in Settings
+        authProvider: params.provider,
         integrations: {
           create: {
             name: "FlowForge Simulator (No API Key)",
@@ -30,11 +32,20 @@ export async function loginOrRegisterOAuthUser(params: {
         },
       },
     });
-  } else if (!user.avatarUrl && params.avatarUrl) {
-    user = await prisma.user.update({
-      where: { id: user.id },
-      data: { avatarUrl: params.avatarUrl },
-    });
+  } else {
+    const updateData: { avatarUrl?: string; authProvider?: string } = {};
+    if (!user.avatarUrl && params.avatarUrl) {
+      updateData.avatarUrl = params.avatarUrl;
+    }
+    if (!user.passwordHash && user.authProvider === "email") {
+      updateData.authProvider = params.provider;
+    }
+    if (Object.keys(updateData).length > 0) {
+      user = await prisma.user.update({
+        where: { id: user.id },
+        data: updateData,
+      });
+    }
   }
 
   await setSessionCookie({ id: user.id, email: user.email, name: user.name });

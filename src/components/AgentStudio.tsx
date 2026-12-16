@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   Check,
@@ -33,7 +34,7 @@ import { ContextMenu } from "@/components/ui/ContextMenu";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { CodeBlock, FormattedOutput } from "@/components/ui/CodeBlock";
-import { SpringFadeIn } from "@/components/ui/SpringMotion";
+import { SpringCollapse, SpringDrawer, SpringFadeIn } from "@/components/ui/SpringMotion";
 import { AgentModelIcon } from "@/components/icons/BrandIcons";
 import {
   removeAgent,
@@ -85,6 +86,160 @@ export function AgentStudio() {
   const [loadingModels, setLoadingModels] = useState(false);
   const [liveModels, setLiveModels] = useState<SelectOption[] | null>(null);
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [pendingSwitchId, setPendingSwitchId] = useState<string | null>(null);
+  const [isCompactViewport, setIsCompactViewport] = useState(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 1023px)");
+    const update = () => setIsCompactViewport(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    function renderSandboxPanel(isDrawer = false) {
+    return (
+      <div
+        className={`flex h-full flex-col ${
+          isDrawer ? "w-full" : "canvas-card w-[400px] rounded-2xl p-5"
+        }`}
+      >
+        <div className="mb-4 flex items-center justify-between border-b border-[#EFECE6] pb-3 dark:border-[#2C2C38]">
+          <div className="flex items-center gap-2">
+            <Terminal className="h-4 w-4 text-emerald-600" />
+            <h2 className="text-sm font-semibold text-zinc-900 dark:text-white">
+              Live Test Sandbox
+            </h2>
+          </div>
+          <div className="flex items-center gap-2">
+            {runMeta && (
+              <span className="rounded-full border border-[#E4E2DA] bg-zinc-50 px-2 py-0.5 text-[10px] font-medium text-zinc-600 dark:border-[#2C2C38] dark:bg-[#14141A] dark:text-zinc-300">
+                {runMeta.durationMs}ms · ~{runMeta.tokensUsed} tok
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => setSandboxOpen(false)}
+              aria-label="Close Sandbox"
+              className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-white/[0.08] dark:hover:text-white"
+              title="Collapse Sandbox"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        <div className="space-y-3">
+          <CustomTextarea
+            rows={3}
+            value={testInput}
+            onChange={setTestInput}
+            placeholder="Enter a test prompt for this agent..."
+          />
+          <button
+            type="button"
+            onClick={handleRunSandbox}
+            disabled={!selectedId || running}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-emerald-700 disabled:opacity-50"
+          >
+            {running ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Streaming...
+              </>
+            ) : (
+              <>
+                <Play className="h-4 w-4" />
+                Run Sandbox (SSE)
+              </>
+            )}
+          </button>
+        </div>
+
+        <SpringCollapse open={Boolean(sandboxError)} unmountOnExit innerClassName="pt-3">
+          {sandboxError && (
+            <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+              {sandboxError}
+            </div>
+          )}
+        </SpringCollapse>
+
+        <SpringCollapse open={streamToolCalls.length > 0} innerClassName="pt-4">
+          <div className="space-y-2">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+              Tool Calls
+            </div>
+            {streamToolCalls.map((tc) => (
+              <div
+                key={tc.id}
+                className="rounded-xl border border-sky-200 bg-sky-50/70 p-2.5 text-xs dark:border-sky-500/30 dark:bg-sky-500/10"
+              >
+                <div className="mb-1 flex items-center justify-between font-mono text-sky-800 dark:text-sky-300">
+                  <span>{tc.name}</span>
+                  <span className="text-[10px] text-zinc-500">{tc.durationMs}ms</span>
+                </div>
+                <CodeBlock code={JSON.stringify(tc.result, null, 2)} language="json" />
+              </div>
+            ))}
+          </div>
+        </SpringCollapse>
+
+        <div className="mt-4 min-h-[140px] flex-1 overflow-y-auto rounded-xl border border-[#E4E2DA] bg-zinc-50 p-3.5 dark:border-[#2C2C38] dark:bg-[#14141A]">
+          {streamOutput ? (
+            <FormattedOutput value={streamOutput} />
+          ) : (
+            <p className="text-xs leading-relaxed text-zinc-400">
+              Run output streams here in real time. Unsaved prompt edits are tested
+              immediately.
+            </p>
+          )}
+        </div>
+
+        <div className="mt-4 border-t border-[#EFECE6] pt-3 dark:border-[#2C2C38]">
+          <div className="mb-2 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            <span className="flex items-center gap-1.5">
+              <Clock className="h-3 w-3" />
+              Recent Runs
+            </span>
+            {loadingHistory && <Loader2 className="h-3 w-3 animate-spin text-zinc-400" />}
+          </div>
+          {loadingHistory ? (
+            <div className="space-y-1.5">
+              <Skeleton className="h-7 w-full" />
+              <Skeleton className="h-7 w-full" />
+            </div>
+          ) : history.length === 0 ? (
+            <p className="text-[11px] text-zinc-400">No sandbox runs yet.</p>
+          ) : (
+            <div className="max-h-36 space-y-1.5 overflow-y-auto">
+              {history.map((h) => (
+                <button
+                  type="button"
+                  key={h.id}
+                  onClick={() => {
+                    setTestInput(h.input);
+                    setStreamOutput(h.output ?? "");
+                    setStreamToolCalls(h.toolCalls ?? []);
+                    setRunMeta({
+                      durationMs: h.durationMs ?? undefined,
+                      tokensUsed: h.tokensUsed ?? undefined,
+                    });
+                  }}
+                  className="flex w-full items-center justify-between rounded-lg border border-[#EFECE6] bg-zinc-50 px-2.5 py-1.5 text-left text-xs hover:bg-white dark:border-[#2C2C38] dark:bg-[#14141A] dark:hover:bg-white/[0.05]"
+                >
+                  <span className="truncate text-zinc-700 dark:text-zinc-200">{h.input}</span>
+                  <span className="ml-2 shrink-0 text-[10px] text-zinc-400">
+                    {h.durationMs ? `${h.durationMs}ms` : h.status}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return () => mq.removeEventListener("change", update);
+  }, []);
 
   const [menuState, setMenuState] = useState<{
     x: number;
@@ -126,10 +281,19 @@ export function AgentStudio() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ integrationId: intId }),
       });
-      if (res.ok) {
-        const data = await res.json();
-        setLiveModels(data.models ?? null);
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setActionError(
+          typeof data?.error === "string"
+            ? data.error
+            : "Failed to load models for the selected provider."
+        );
+        return;
       }
+      const data = await res.json();
+      setLiveModels(data.models ?? null);
+    } catch {
+      setActionError("Network error while loading provider models.");
     } finally {
       setLoadingModels(false);
     }
@@ -197,6 +361,7 @@ export function AgentStudio() {
 
   async function handleCreateAgent(template?: StudioAgent) {
     setCreatingAgent(true);
+    setActionError(null);
     try {
       const defIntegration = integrations.find((i) => i.isDefault) ?? integrations[0];
       const res = await fetch("/api/agents", {
@@ -226,12 +391,21 @@ export function AgentStudio() {
               }
         ),
       });
-      if (res.ok) {
-        const created: StudioAgent = await res.json();
-        dispatch(upsertAgent(created));
-        populateForm(created);
-        setHistory([]);
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setActionError(
+          typeof data?.error === "string"
+            ? data.error
+            : `Failed to create agent (${res.status}).`
+        );
+        return;
       }
+      const created: StudioAgent = await res.json();
+      dispatch(upsertAgent(created));
+      populateForm(created);
+      setHistory([]);
+    } catch {
+      setActionError("Network error while creating agent.");
     } finally {
       setCreatingAgent(false);
     }
@@ -241,6 +415,7 @@ export function AgentStudio() {
     if (!selectedId) return;
     setSaving(true);
     setSaveNotice(null);
+    setActionError(null);
     try {
       const res = await fetch(`/api/agents/${selectedId}`, {
         method: "PATCH",
@@ -256,12 +431,21 @@ export function AgentStudio() {
           toolIds: selectedToolIds,
         }),
       });
-      if (res.ok) {
-        const updated: StudioAgent = await res.json();
-        dispatch(upsertAgent(updated));
-        setSaveNotice("Saved");
-        setTimeout(() => setSaveNotice(null), 2000);
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setActionError(
+          typeof data?.error === "string"
+            ? data.error
+            : `Failed to save agent (${res.status}).`
+        );
+        return;
       }
+      const updated: StudioAgent = await res.json();
+      dispatch(upsertAgent(updated));
+      setSaveNotice("Saved");
+      setTimeout(() => setSaveNotice(null), 2000);
+    } catch {
+      setActionError("Network error while saving agent.");
     } finally {
       setSaving(false);
     }
@@ -269,19 +453,29 @@ export function AgentStudio() {
 
   async function confirmDeleteAgent(agent: StudioAgent) {
     setDeletingId(agent.id);
+    setActionError(null);
     try {
       const res = await fetch(`/api/agents/${agent.id}`, { method: "DELETE" });
-      if (res.ok) {
-        const remaining = agents.filter((a) => a.id !== agent.id);
-        dispatch(removeAgent(agent.id));
-        if (selectedId === agent.id) {
-          if (remaining[0]) {
-            selectAgent(remaining[0].id);
-          } else {
-            setSelectedId(null);
-          }
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setActionError(
+          typeof data?.error === "string"
+            ? data.error
+            : `Failed to delete agent (${res.status}).`
+        );
+        return;
+      }
+      const remaining = agents.filter((a) => a.id !== agent.id);
+      dispatch(removeAgent(agent.id));
+      if (selectedId === agent.id) {
+        if (remaining[0]) {
+          selectAgent(remaining[0].id);
+        } else {
+          setSelectedId(null);
         }
       }
+    } catch {
+      setActionError("Network error while deleting agent.");
     } finally {
       setDeletingId(null);
     }
@@ -340,14 +534,335 @@ export function AgentStudio() {
     : [{ value: model, label: model, sublabel: "Selected model" }, ...baseModelOptions];
 
   const currentAgent = agents.find((a) => a.id === selectedId) ?? null;
+
+  const isDirty = useMemo(() => {
+    if (!currentAgent) return false;
+    const savedToolIds = [...currentAgent.tools.map((t) => t.toolId)].sort();
+    const currentToolIds = [...selectedToolIds].sort();
+    function renderSandboxPanel(isDrawer = false) {
+    return (
+      <div
+        className={`flex h-full flex-col ${
+          isDrawer ? "w-full" : "canvas-card w-[400px] rounded-2xl p-5"
+        }`}
+      >
+        <div className="mb-4 flex items-center justify-between border-b border-[#EFECE6] pb-3 dark:border-[#2C2C38]">
+          <div className="flex items-center gap-2">
+            <Terminal className="h-4 w-4 text-emerald-600" />
+            <h2 className="text-sm font-semibold text-zinc-900 dark:text-white">
+              Live Test Sandbox
+            </h2>
+          </div>
+          <div className="flex items-center gap-2">
+            {runMeta && (
+              <span className="rounded-full border border-[#E4E2DA] bg-zinc-50 px-2 py-0.5 text-[10px] font-medium text-zinc-600 dark:border-[#2C2C38] dark:bg-[#14141A] dark:text-zinc-300">
+                {runMeta.durationMs}ms · ~{runMeta.tokensUsed} tok
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => setSandboxOpen(false)}
+              aria-label="Close Sandbox"
+              className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-white/[0.08] dark:hover:text-white"
+              title="Collapse Sandbox"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        <div className="space-y-3">
+          <CustomTextarea
+            rows={3}
+            value={testInput}
+            onChange={setTestInput}
+            placeholder="Enter a test prompt for this agent..."
+          />
+          <button
+            type="button"
+            onClick={handleRunSandbox}
+            disabled={!selectedId || running}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-emerald-700 disabled:opacity-50"
+          >
+            {running ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Streaming...
+              </>
+            ) : (
+              <>
+                <Play className="h-4 w-4" />
+                Run Sandbox (SSE)
+              </>
+            )}
+          </button>
+        </div>
+
+        <SpringCollapse open={Boolean(sandboxError)} unmountOnExit innerClassName="pt-3">
+          {sandboxError && (
+            <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+              {sandboxError}
+            </div>
+          )}
+        </SpringCollapse>
+
+        <SpringCollapse open={streamToolCalls.length > 0} innerClassName="pt-4">
+          <div className="space-y-2">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+              Tool Calls
+            </div>
+            {streamToolCalls.map((tc) => (
+              <div
+                key={tc.id}
+                className="rounded-xl border border-sky-200 bg-sky-50/70 p-2.5 text-xs dark:border-sky-500/30 dark:bg-sky-500/10"
+              >
+                <div className="mb-1 flex items-center justify-between font-mono text-sky-800 dark:text-sky-300">
+                  <span>{tc.name}</span>
+                  <span className="text-[10px] text-zinc-500">{tc.durationMs}ms</span>
+                </div>
+                <CodeBlock code={JSON.stringify(tc.result, null, 2)} language="json" />
+              </div>
+            ))}
+          </div>
+        </SpringCollapse>
+
+        <div className="mt-4 min-h-[140px] flex-1 overflow-y-auto rounded-xl border border-[#E4E2DA] bg-zinc-50 p-3.5 dark:border-[#2C2C38] dark:bg-[#14141A]">
+          {streamOutput ? (
+            <FormattedOutput value={streamOutput} />
+          ) : (
+            <p className="text-xs leading-relaxed text-zinc-400">
+              Run output streams here in real time. Unsaved prompt edits are tested
+              immediately.
+            </p>
+          )}
+        </div>
+
+        <div className="mt-4 border-t border-[#EFECE6] pt-3 dark:border-[#2C2C38]">
+          <div className="mb-2 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            <span className="flex items-center gap-1.5">
+              <Clock className="h-3 w-3" />
+              Recent Runs
+            </span>
+            {loadingHistory && <Loader2 className="h-3 w-3 animate-spin text-zinc-400" />}
+          </div>
+          {loadingHistory ? (
+            <div className="space-y-1.5">
+              <Skeleton className="h-7 w-full" />
+              <Skeleton className="h-7 w-full" />
+            </div>
+          ) : history.length === 0 ? (
+            <p className="text-[11px] text-zinc-400">No sandbox runs yet.</p>
+          ) : (
+            <div className="max-h-36 space-y-1.5 overflow-y-auto">
+              {history.map((h) => (
+                <button
+                  type="button"
+                  key={h.id}
+                  onClick={() => {
+                    setTestInput(h.input);
+                    setStreamOutput(h.output ?? "");
+                    setStreamToolCalls(h.toolCalls ?? []);
+                    setRunMeta({
+                      durationMs: h.durationMs ?? undefined,
+                      tokensUsed: h.tokensUsed ?? undefined,
+                    });
+                  }}
+                  className="flex w-full items-center justify-between rounded-lg border border-[#EFECE6] bg-zinc-50 px-2.5 py-1.5 text-left text-xs hover:bg-white dark:border-[#2C2C38] dark:bg-[#14141A] dark:hover:bg-white/[0.05]"
+                >
+                  <span className="truncate text-zinc-700 dark:text-zinc-200">{h.input}</span>
+                  <span className="ml-2 shrink-0 text-[10px] text-zinc-400">
+                    {h.durationMs ? `${h.durationMs}ms` : h.status}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+      name !== currentAgent.name ||
+      description !== (currentAgent.description ?? "") ||
+      integrationId !== (currentAgent.integrationId ?? "") ||
+      model !== currentAgent.model ||
+      systemPrompt !== currentAgent.systemPrompt ||
+      temperature !== currentAgent.temperature ||
+      maxTokens !== currentAgent.maxTokens ||
+      JSON.stringify(savedToolIds) !== JSON.stringify(currentToolIds)
+    );
+  }, [
+    currentAgent,
+    name,
+    description,
+    integrationId,
+    model,
+    systemPrompt,
+    temperature,
+    maxTokens,
+    selectedToolIds,
+  ]);
+
+  function requestSelectAgent(id: string) {
+    if (id === selectedId) return;
+    if (isDirty) {
+      setPendingSwitchId(id);
+      return;
+    }
+    selectAgent(id);
+  }
   const filteredAgents = agents.filter(
     (a) =>
       a.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       a.model.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
+  function renderSandboxPanel(isDrawer = false) {
+    return (
+      <div
+        className={`flex h-full flex-col ${
+          isDrawer ? "w-full" : "canvas-card w-[400px] rounded-2xl p-5"
+        }`}
+      >
+        <div className="mb-4 flex items-center justify-between border-b border-[#EFECE6] pb-3 dark:border-[#2C2C38]">
+          <div className="flex items-center gap-2">
+            <Terminal className="h-4 w-4 text-emerald-600" />
+            <h2 className="text-sm font-semibold text-zinc-900 dark:text-white">
+              Live Test Sandbox
+            </h2>
+          </div>
+          <div className="flex items-center gap-2">
+            {runMeta && (
+              <span className="rounded-full border border-[#E4E2DA] bg-zinc-50 px-2 py-0.5 text-[10px] font-medium text-zinc-600 dark:border-[#2C2C38] dark:bg-[#14141A] dark:text-zinc-300">
+                {runMeta.durationMs}ms · ~{runMeta.tokensUsed} tok
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => setSandboxOpen(false)}
+              aria-label="Close Sandbox"
+              className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-white/[0.08] dark:hover:text-white"
+              title="Collapse Sandbox"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        <div className="space-y-3">
+          <CustomTextarea
+            rows={3}
+            value={testInput}
+            onChange={setTestInput}
+            placeholder="Enter a test prompt for this agent..."
+          />
+          <button
+            type="button"
+            onClick={handleRunSandbox}
+            disabled={!selectedId || running}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-emerald-700 disabled:opacity-50"
+          >
+            {running ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Streaming...
+              </>
+            ) : (
+              <>
+                <Play className="h-4 w-4" />
+                Run Sandbox (SSE)
+              </>
+            )}
+          </button>
+        </div>
+
+        <SpringCollapse open={Boolean(sandboxError)} unmountOnExit innerClassName="pt-3">
+          {sandboxError && (
+            <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+              {sandboxError}
+            </div>
+          )}
+        </SpringCollapse>
+
+        <SpringCollapse open={streamToolCalls.length > 0} innerClassName="pt-4">
+          <div className="space-y-2">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+              Tool Calls
+            </div>
+            {streamToolCalls.map((tc) => (
+              <div
+                key={tc.id}
+                className="rounded-xl border border-sky-200 bg-sky-50/70 p-2.5 text-xs dark:border-sky-500/30 dark:bg-sky-500/10"
+              >
+                <div className="mb-1 flex items-center justify-between font-mono text-sky-800 dark:text-sky-300">
+                  <span>{tc.name}</span>
+                  <span className="text-[10px] text-zinc-500">{tc.durationMs}ms</span>
+                </div>
+                <CodeBlock code={JSON.stringify(tc.result, null, 2)} language="json" />
+              </div>
+            ))}
+          </div>
+        </SpringCollapse>
+
+        <div className="mt-4 min-h-[140px] flex-1 overflow-y-auto rounded-xl border border-[#E4E2DA] bg-zinc-50 p-3.5 dark:border-[#2C2C38] dark:bg-[#14141A]">
+          {streamOutput ? (
+            <FormattedOutput value={streamOutput} />
+          ) : (
+            <p className="text-xs leading-relaxed text-zinc-400">
+              Run output streams here in real time. Unsaved prompt edits are tested
+              immediately.
+            </p>
+          )}
+        </div>
+
+        <div className="mt-4 border-t border-[#EFECE6] pt-3 dark:border-[#2C2C38]">
+          <div className="mb-2 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            <span className="flex items-center gap-1.5">
+              <Clock className="h-3 w-3" />
+              Recent Runs
+            </span>
+            {loadingHistory && <Loader2 className="h-3 w-3 animate-spin text-zinc-400" />}
+          </div>
+          {loadingHistory ? (
+            <div className="space-y-1.5">
+              <Skeleton className="h-7 w-full" />
+              <Skeleton className="h-7 w-full" />
+            </div>
+          ) : history.length === 0 ? (
+            <p className="text-[11px] text-zinc-400">No sandbox runs yet.</p>
+          ) : (
+            <div className="max-h-36 space-y-1.5 overflow-y-auto">
+              {history.map((h) => (
+                <button
+                  type="button"
+                  key={h.id}
+                  onClick={() => {
+                    setTestInput(h.input);
+                    setStreamOutput(h.output ?? "");
+                    setStreamToolCalls(h.toolCalls ?? []);
+                    setRunMeta({
+                      durationMs: h.durationMs ?? undefined,
+                      tokensUsed: h.tokensUsed ?? undefined,
+                    });
+                  }}
+                  className="flex w-full items-center justify-between rounded-lg border border-[#EFECE6] bg-zinc-50 px-2.5 py-1.5 text-left text-xs hover:bg-white dark:border-[#2C2C38] dark:bg-[#14141A] dark:hover:bg-white/[0.05]"
+                >
+                  <span className="truncate text-zinc-700 dark:text-zinc-200">{h.input}</span>
+                  <span className="ml-2 shrink-0 text-[10px] text-zinc-400">
+                    {h.durationMs ? `${h.durationMs}ms` : h.status}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <SpringFadeIn className="mx-auto flex min-h-screen w-full max-w-7xl flex-1 flex-col gap-5 px-6 py-7">
+    <SpringFadeIn className="mx-auto flex min-h-screen w-full max-w-7xl flex-1 flex-col gap-5 px-6 py-7 lg:h-[calc(100vh-24px)] lg:min-h-0 lg:overflow-hidden lg:py-5">
       {/* Unified Studio Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
@@ -386,9 +901,24 @@ export function AgentStudio() {
         </div>
       </div>
 
-      <div className="flex flex-1 flex-col gap-4 lg:flex-row lg:gap-0">
+      <SpringCollapse open={Boolean(actionError)} unmountOnExit>
+        {actionError && (
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+            <span>{actionError}</span>
+            <button
+              type="button"
+              onClick={() => setActionError(null)}
+              className="shrink-0 font-semibold underline hover:opacity-80"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+      </SpringCollapse>
+
+      <div className="flex min-h-0 flex-1 flex-col gap-4 lg:flex-row lg:gap-0">
       {/* Left: Agent Roster Card */}
-      <aside className="canvas-card w-full rounded-2xl p-4 lg:mr-4 lg:w-72 lg:shrink-0">
+      <aside className="canvas-card w-full rounded-2xl p-4 lg:mr-4 lg:flex lg:w-72 lg:shrink-0 lg:flex-col lg:overflow-hidden">
         <div className="mb-3 flex items-center justify-between px-1">
           <h2 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
             Agent Roster ({agents.length})
@@ -404,6 +934,7 @@ export function AgentStudio() {
           />
         </div>
 
+        <div className="min-h-0 flex-1 lg:overflow-y-auto">
         <InfiniteScrollList
           items={filteredAgents}
           keyExtractor={(a) => a.id}
@@ -414,14 +945,159 @@ export function AgentStudio() {
           renderSkeleton={() => <Skeleton className="h-20 w-full rounded-xl" />}
           emptyState={
             <div className="rounded-xl border border-dashed border-[#E4E2DA] p-6 text-center text-xs text-zinc-400 dark:border-[#2C2C38]">
-              No agents match &ldquo;{searchQuery}&rdquo;.
+              {agents.length === 0
+                ? "No agents yet. Create one to begin."
+                : `No agents match "${searchQuery}".`}
             </div>
           }
           renderItem={(a) => {
             const isSelected = selectedId === a.id;
             const isDeleting = deletingId === a.id;
 
-            return (
+            function renderSandboxPanel(isDrawer = false) {
+    return (
+      <div
+        className={`flex h-full flex-col ${
+          isDrawer ? "w-full" : "canvas-card w-[400px] rounded-2xl p-5"
+        }`}
+      >
+        <div className="mb-4 flex items-center justify-between border-b border-[#EFECE6] pb-3 dark:border-[#2C2C38]">
+          <div className="flex items-center gap-2">
+            <Terminal className="h-4 w-4 text-emerald-600" />
+            <h2 className="text-sm font-semibold text-zinc-900 dark:text-white">
+              Live Test Sandbox
+            </h2>
+          </div>
+          <div className="flex items-center gap-2">
+            {runMeta && (
+              <span className="rounded-full border border-[#E4E2DA] bg-zinc-50 px-2 py-0.5 text-[10px] font-medium text-zinc-600 dark:border-[#2C2C38] dark:bg-[#14141A] dark:text-zinc-300">
+                {runMeta.durationMs}ms · ~{runMeta.tokensUsed} tok
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => setSandboxOpen(false)}
+              aria-label="Close Sandbox"
+              className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-white/[0.08] dark:hover:text-white"
+              title="Collapse Sandbox"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        <div className="space-y-3">
+          <CustomTextarea
+            rows={3}
+            value={testInput}
+            onChange={setTestInput}
+            placeholder="Enter a test prompt for this agent..."
+          />
+          <button
+            type="button"
+            onClick={handleRunSandbox}
+            disabled={!selectedId || running}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-emerald-700 disabled:opacity-50"
+          >
+            {running ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Streaming...
+              </>
+            ) : (
+              <>
+                <Play className="h-4 w-4" />
+                Run Sandbox (SSE)
+              </>
+            )}
+          </button>
+        </div>
+
+        <SpringCollapse open={Boolean(sandboxError)} unmountOnExit innerClassName="pt-3">
+          {sandboxError && (
+            <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+              {sandboxError}
+            </div>
+          )}
+        </SpringCollapse>
+
+        <SpringCollapse open={streamToolCalls.length > 0} innerClassName="pt-4">
+          <div className="space-y-2">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+              Tool Calls
+            </div>
+            {streamToolCalls.map((tc) => (
+              <div
+                key={tc.id}
+                className="rounded-xl border border-sky-200 bg-sky-50/70 p-2.5 text-xs dark:border-sky-500/30 dark:bg-sky-500/10"
+              >
+                <div className="mb-1 flex items-center justify-between font-mono text-sky-800 dark:text-sky-300">
+                  <span>{tc.name}</span>
+                  <span className="text-[10px] text-zinc-500">{tc.durationMs}ms</span>
+                </div>
+                <CodeBlock code={JSON.stringify(tc.result, null, 2)} language="json" />
+              </div>
+            ))}
+          </div>
+        </SpringCollapse>
+
+        <div className="mt-4 min-h-[140px] flex-1 overflow-y-auto rounded-xl border border-[#E4E2DA] bg-zinc-50 p-3.5 dark:border-[#2C2C38] dark:bg-[#14141A]">
+          {streamOutput ? (
+            <FormattedOutput value={streamOutput} />
+          ) : (
+            <p className="text-xs leading-relaxed text-zinc-400">
+              Run output streams here in real time. Unsaved prompt edits are tested
+              immediately.
+            </p>
+          )}
+        </div>
+
+        <div className="mt-4 border-t border-[#EFECE6] pt-3 dark:border-[#2C2C38]">
+          <div className="mb-2 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            <span className="flex items-center gap-1.5">
+              <Clock className="h-3 w-3" />
+              Recent Runs
+            </span>
+            {loadingHistory && <Loader2 className="h-3 w-3 animate-spin text-zinc-400" />}
+          </div>
+          {loadingHistory ? (
+            <div className="space-y-1.5">
+              <Skeleton className="h-7 w-full" />
+              <Skeleton className="h-7 w-full" />
+            </div>
+          ) : history.length === 0 ? (
+            <p className="text-[11px] text-zinc-400">No sandbox runs yet.</p>
+          ) : (
+            <div className="max-h-36 space-y-1.5 overflow-y-auto">
+              {history.map((h) => (
+                <button
+                  type="button"
+                  key={h.id}
+                  onClick={() => {
+                    setTestInput(h.input);
+                    setStreamOutput(h.output ?? "");
+                    setStreamToolCalls(h.toolCalls ?? []);
+                    setRunMeta({
+                      durationMs: h.durationMs ?? undefined,
+                      tokensUsed: h.tokensUsed ?? undefined,
+                    });
+                  }}
+                  className="flex w-full items-center justify-between rounded-lg border border-[#EFECE6] bg-zinc-50 px-2.5 py-1.5 text-left text-xs hover:bg-white dark:border-[#2C2C38] dark:bg-[#14141A] dark:hover:bg-white/[0.05]"
+                >
+                  <span className="truncate text-zinc-700 dark:text-zinc-200">{h.input}</span>
+                  <span className="ml-2 shrink-0 text-[10px] text-zinc-400">
+                    {h.durationMs ? `${h.durationMs}ms` : h.status}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
               <div
                 onContextMenu={(e) => {
                   e.preventDefault();
@@ -442,7 +1118,7 @@ export function AgentStudio() {
                 <div className="flex items-start gap-2.5">
                   <button
                     type="button"
-                    onClick={() => selectAgent(a.id)}
+                    onClick={() => requestSelectAgent(a.id)}
                     className="flex min-w-0 flex-1 items-start gap-2.5 text-left"
                   >
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#E4E2DA] bg-white dark:border-[#2C2C38] dark:bg-[#191920]">
@@ -486,10 +1162,11 @@ export function AgentStudio() {
             );
           }}
         />
+        </div>
       </aside>
 
       {/* Center: Liquid-Expanding Agent Crafter */}
-      <section className="canvas-card min-w-0 flex-1 rounded-2xl p-6">
+      <section className="canvas-card min-w-0 flex-1 rounded-2xl p-6 lg:overflow-y-auto">
         {!initialized || creatingAgent ? (
           <div className="space-y-5">
             {creatingAgent && (
@@ -506,16 +1183,52 @@ export function AgentStudio() {
             <Skeleton className="h-48 rounded-xl" />
           </div>
         ) : !selectedId ? (
-          <div className="flex h-full items-center justify-center text-sm text-zinc-400">
-            Select or create an agent to start crafting.
+          <div className="flex h-full min-h-[320px] flex-col items-center justify-center gap-3 text-center">
+            <div className="canvas-subcard flex h-12 w-12 items-center justify-center rounded-2xl text-indigo-600 dark:text-indigo-400">
+              <Cpu className="h-6 w-6" />
+            </div>
+            <div>
+              <h2 className="text-sm font-semibold text-zinc-900 dark:text-white">
+                {agents.length === 0 ? "Create your first AI Agent" : "Select an agent"}
+              </h2>
+              <p className="mt-1 max-w-sm text-xs text-zinc-500 dark:text-zinc-400">
+                {agents.length === 0
+                  ? "Craft a custom persona with system instructions, model settings, and callable tools, or deploy a starter blueprint."
+                  : "Pick an agent from the roster on the left or create a new one."}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => handleCreateAgent()}
+                disabled={creatingAgent}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-medium text-white transition hover:bg-indigo-700 disabled:opacity-60"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Create Agent
+              </button>
+              <Link
+                href="/"
+                className="canvas-subcard rounded-xl px-3.5 py-2 text-xs font-medium text-zinc-700 transition hover:border-indigo-400 dark:text-zinc-200"
+              >
+                Deploy Blueprint
+              </Link>
+            </div>
           </div>
         ) : (
           <div className="space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EFECE6] pb-4 dark:border-[#2C2C38]">
               <div>
-                <h1 className="font-display text-lg font-semibold text-zinc-900 dark:text-white">
-                  Agent Configuration
-                </h1>
+                <div className="flex items-center gap-2">
+                  <h1 className="font-display text-lg font-semibold text-zinc-900 dark:text-white">
+                    Agent Configuration
+                  </h1>
+                  {isDirty && (
+                    <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300">
+                      Unsaved
+                    </span>
+                  )}
+                </div>
                 <p className="text-xs text-zinc-500 dark:text-zinc-400">
                   Craft system instructions, select models, and attach callable tools.
                 </p>
@@ -540,7 +1253,11 @@ export function AgentStudio() {
                   type="button"
                   onClick={handleSaveAgent}
                   disabled={saving}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-medium text-white transition hover:bg-indigo-700 disabled:opacity-50"
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-medium text-white transition disabled:opacity-50 ${
+                    isDirty
+                      ? "bg-indigo-600 shadow-sm shadow-indigo-500/25 ring-2 ring-indigo-500/30 hover:bg-indigo-700"
+                      : "bg-indigo-600 hover:bg-indigo-700"
+                  }`}
                 >
                   {saving ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -637,27 +1354,190 @@ export function AgentStudio() {
             />
 
             <div>
-              <div className="mb-2.5 flex items-center justify-between">
+              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                   <Wrench className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
                   <span>Attached Tools ({selectedToolIds.length})</span>
                   <InfoTip text="Callable built-in utilities or HTTP webhooks the agent can autonomously invoke during execution." />
                 </div>
-                {selectedToolIds.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setSelectedToolIds([])}
-                    className="text-[11px] font-medium text-zinc-400 transition hover:text-zinc-700 dark:hover:text-zinc-200"
+                <div className="flex items-center gap-3">
+                  <Link
+                    href="/integrations"
+                    className="text-[11px] font-medium text-indigo-600 hover:underline dark:text-indigo-400"
                   >
-                    Clear all
-                  </button>
-                )}
+                    + Manage / Create Tools
+                  </Link>
+                  {selectedToolIds.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedToolIds([])}
+                      className="text-[11px] font-medium text-zinc-400 transition hover:text-zinc-700 dark:hover:text-zinc-200"
+                    >
+                      Clear all
+                    </button>
+                  )}
+                </div>
               </div>
+              {tools.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-[#E4E2DA] p-5 text-center text-xs text-zinc-500 dark:border-[#2C2C38] dark:text-zinc-400">
+                  No tools available yet.{" "}
+                  <Link
+                    href="/integrations"
+                    className="font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+                  >
+                    Create an HTTP webhook tool
+                  </Link>{" "}
+                  to attach capabilities.
+                </div>
+              ) : (
               <div className="grid gap-2.5 sm:grid-cols-2">
                 {tools.map((t) => {
                   const active = selectedToolIds.includes(t.id);
-                  const isHttp = t.type === "HTTP";
-                  return (
+                  const isHttp = t.type !== "BUILTIN";
+                  function renderSandboxPanel(isDrawer = false) {
+    return (
+      <div
+        className={`flex h-full flex-col ${
+          isDrawer ? "w-full" : "canvas-card w-[400px] rounded-2xl p-5"
+        }`}
+      >
+        <div className="mb-4 flex items-center justify-between border-b border-[#EFECE6] pb-3 dark:border-[#2C2C38]">
+          <div className="flex items-center gap-2">
+            <Terminal className="h-4 w-4 text-emerald-600" />
+            <h2 className="text-sm font-semibold text-zinc-900 dark:text-white">
+              Live Test Sandbox
+            </h2>
+          </div>
+          <div className="flex items-center gap-2">
+            {runMeta && (
+              <span className="rounded-full border border-[#E4E2DA] bg-zinc-50 px-2 py-0.5 text-[10px] font-medium text-zinc-600 dark:border-[#2C2C38] dark:bg-[#14141A] dark:text-zinc-300">
+                {runMeta.durationMs}ms · ~{runMeta.tokensUsed} tok
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => setSandboxOpen(false)}
+              aria-label="Close Sandbox"
+              className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-white/[0.08] dark:hover:text-white"
+              title="Collapse Sandbox"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        <div className="space-y-3">
+          <CustomTextarea
+            rows={3}
+            value={testInput}
+            onChange={setTestInput}
+            placeholder="Enter a test prompt for this agent..."
+          />
+          <button
+            type="button"
+            onClick={handleRunSandbox}
+            disabled={!selectedId || running}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-emerald-700 disabled:opacity-50"
+          >
+            {running ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Streaming...
+              </>
+            ) : (
+              <>
+                <Play className="h-4 w-4" />
+                Run Sandbox (SSE)
+              </>
+            )}
+          </button>
+        </div>
+
+        <SpringCollapse open={Boolean(sandboxError)} unmountOnExit innerClassName="pt-3">
+          {sandboxError && (
+            <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+              {sandboxError}
+            </div>
+          )}
+        </SpringCollapse>
+
+        <SpringCollapse open={streamToolCalls.length > 0} innerClassName="pt-4">
+          <div className="space-y-2">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+              Tool Calls
+            </div>
+            {streamToolCalls.map((tc) => (
+              <div
+                key={tc.id}
+                className="rounded-xl border border-sky-200 bg-sky-50/70 p-2.5 text-xs dark:border-sky-500/30 dark:bg-sky-500/10"
+              >
+                <div className="mb-1 flex items-center justify-between font-mono text-sky-800 dark:text-sky-300">
+                  <span>{tc.name}</span>
+                  <span className="text-[10px] text-zinc-500">{tc.durationMs}ms</span>
+                </div>
+                <CodeBlock code={JSON.stringify(tc.result, null, 2)} language="json" />
+              </div>
+            ))}
+          </div>
+        </SpringCollapse>
+
+        <div className="mt-4 min-h-[140px] flex-1 overflow-y-auto rounded-xl border border-[#E4E2DA] bg-zinc-50 p-3.5 dark:border-[#2C2C38] dark:bg-[#14141A]">
+          {streamOutput ? (
+            <FormattedOutput value={streamOutput} />
+          ) : (
+            <p className="text-xs leading-relaxed text-zinc-400">
+              Run output streams here in real time. Unsaved prompt edits are tested
+              immediately.
+            </p>
+          )}
+        </div>
+
+        <div className="mt-4 border-t border-[#EFECE6] pt-3 dark:border-[#2C2C38]">
+          <div className="mb-2 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            <span className="flex items-center gap-1.5">
+              <Clock className="h-3 w-3" />
+              Recent Runs
+            </span>
+            {loadingHistory && <Loader2 className="h-3 w-3 animate-spin text-zinc-400" />}
+          </div>
+          {loadingHistory ? (
+            <div className="space-y-1.5">
+              <Skeleton className="h-7 w-full" />
+              <Skeleton className="h-7 w-full" />
+            </div>
+          ) : history.length === 0 ? (
+            <p className="text-[11px] text-zinc-400">No sandbox runs yet.</p>
+          ) : (
+            <div className="max-h-36 space-y-1.5 overflow-y-auto">
+              {history.map((h) => (
+                <button
+                  type="button"
+                  key={h.id}
+                  onClick={() => {
+                    setTestInput(h.input);
+                    setStreamOutput(h.output ?? "");
+                    setStreamToolCalls(h.toolCalls ?? []);
+                    setRunMeta({
+                      durationMs: h.durationMs ?? undefined,
+                      tokensUsed: h.tokensUsed ?? undefined,
+                    });
+                  }}
+                  className="flex w-full items-center justify-between rounded-lg border border-[#EFECE6] bg-zinc-50 px-2.5 py-1.5 text-left text-xs hover:bg-white dark:border-[#2C2C38] dark:bg-[#14141A] dark:hover:bg-white/[0.05]"
+                >
+                  <span className="truncate text-zinc-700 dark:text-zinc-200">{h.input}</span>
+                  <span className="ml-2 shrink-0 text-[10px] text-zinc-400">
+                    {h.durationMs ? `${h.durationMs}ms` : h.status}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
                     <button
                       type="button"
                       key={t.id}
@@ -706,148 +1586,28 @@ export function AgentStudio() {
                   );
                 })}
               </div>
+              )}
             </div>
           </div>
         )}
       </section>
 
-      {/* Right: Liquid-Collapsing Live Test Sandbox */}
+      {/* Right: Liquid-Collapsing Live Test Sandbox (Desktop) */}
       <animated.section
         style={sandboxSpring}
         className="hidden overflow-hidden lg:block lg:shrink-0"
       >
-        <div className="canvas-card flex h-full w-[400px] flex-col rounded-2xl p-5">
-          <div className="mb-4 flex items-center justify-between border-b border-[#EFECE6] pb-3 dark:border-[#2C2C38]">
-            <div className="flex items-center gap-2">
-              <Terminal className="h-4 w-4 text-emerald-600" />
-              <h2 className="text-sm font-semibold text-zinc-900 dark:text-white">
-                Live Test Sandbox
-              </h2>
-            </div>
-            <div className="flex items-center gap-2">
-              {runMeta && (
-                <span className="rounded-full border border-[#E4E2DA] bg-zinc-50 px-2 py-0.5 text-[10px] font-medium text-zinc-600 dark:border-[#2C2C38] dark:bg-[#14141A] dark:text-zinc-300">
-                  {runMeta.durationMs}ms · ~{runMeta.tokensUsed} tok
-                </span>
-              )}
-              <button
-                type="button"
-                onClick={() => setSandboxOpen(false)}
-                className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-white/[0.08] dark:hover:text-white"
-                title="Collapse Sandbox"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-
-          <div className="space-y-3">
-            <CustomTextarea
-              rows={3}
-              value={testInput}
-              onChange={setTestInput}
-              placeholder="Enter a test prompt for this agent..."
-            />
-            <button
-              type="button"
-              onClick={handleRunSandbox}
-              disabled={!selectedId || running}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-emerald-700 disabled:opacity-50"
-            >
-              {running ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Streaming...
-                </>
-              ) : (
-                <>
-                  <Play className="h-4 w-4" />
-                  Run Sandbox (SSE)
-                </>
-              )}
-            </button>
-          </div>
-
-          {sandboxError && (
-            <div className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
-              {sandboxError}
-            </div>
-          )}
-
-          {streamToolCalls.length > 0 && (
-            <div className="mt-4 space-y-2">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-                Tool Calls
-              </div>
-              {streamToolCalls.map((tc) => (
-                <div
-                  key={tc.id}
-                  className="rounded-xl border border-sky-200 bg-sky-50/70 p-2.5 text-xs dark:border-sky-500/30 dark:bg-sky-500/10"
-                >
-                  <div className="mb-1 flex items-center justify-between font-mono text-sky-800 dark:text-sky-300">
-                    <span>{tc.name}</span>
-                    <span className="text-[10px] text-zinc-500">{tc.durationMs}ms</span>
-                  </div>
-                  <CodeBlock code={JSON.stringify(tc.result, null, 2)} language="json" />
-                </div>
-              ))}
-            </div>
-          )}
-
-          <div className="mt-4 flex-1 overflow-y-auto rounded-xl border border-[#E4E2DA] bg-zinc-50 p-3.5 dark:border-[#2C2C38] dark:bg-[#14141A]">
-            {streamOutput ? (
-              <FormattedOutput value={streamOutput} />
-            ) : (
-              <p className="text-xs leading-relaxed text-zinc-400">
-                Run output streams here in real time. Unsaved prompt edits are tested
-                immediately.
-              </p>
-            )}
-          </div>
-
-          <div className="mt-4 border-t border-[#EFECE6] pt-3 dark:border-[#2C2C38]">
-            <div className="mb-2 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-              <span className="flex items-center gap-1.5">
-                <Clock className="h-3 w-3" />
-                Recent Runs
-              </span>
-              {loadingHistory && <Loader2 className="h-3 w-3 animate-spin text-zinc-400" />}
-            </div>
-            {loadingHistory ? (
-              <div className="space-y-1.5">
-                <Skeleton className="h-7 w-full" />
-                <Skeleton className="h-7 w-full" />
-              </div>
-            ) : history.length === 0 ? (
-              <p className="text-[11px] text-zinc-400">No sandbox runs yet.</p>
-            ) : (
-              <div className="max-h-36 space-y-1.5 overflow-y-auto">
-                {history.map((h) => (
-                  <button
-                    type="button"
-                    key={h.id}
-                    onClick={() => {
-                      setTestInput(h.input);
-                      setStreamOutput(h.output ?? "");
-                      setStreamToolCalls(h.toolCalls ?? []);
-                      setRunMeta({
-                        durationMs: h.durationMs ?? undefined,
-                        tokensUsed: h.tokensUsed ?? undefined,
-                      });
-                    }}
-                    className="flex w-full items-center justify-between rounded-lg border border-[#EFECE6] bg-zinc-50 px-2.5 py-1.5 text-left text-xs hover:bg-white dark:border-[#2C2C38] dark:bg-[#14141A] dark:hover:bg-white/[0.05]"
-                  >
-                    <span className="truncate text-zinc-700 dark:text-zinc-200">{h.input}</span>
-                    <span className="ml-2 shrink-0 text-[10px] text-zinc-400">
-                      {h.durationMs ? `${h.durationMs}ms` : h.status}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
+        {renderSandboxPanel(false)}
       </animated.section>
+
+      {/* Mobile / Tablet Live Test Sandbox Drawer */}
+      <SpringDrawer
+        open={isCompactViewport && sandboxOpen}
+        onClose={() => setSandboxOpen(false)}
+        width="max-w-md"
+      >
+        {renderSandboxPanel(true)}
+      </SpringDrawer>
 
       {menuState && (
         <ContextMenu
@@ -877,8 +1637,21 @@ export function AgentStudio() {
         confirmLabel="Delete Agent"
         onConfirm={() => {
           if (deleteTarget) confirmDeleteAgent(deleteTarget);
+          setDeleteTarget(null);
         }}
         onCancel={() => setDeleteTarget(null)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(pendingSwitchId)}
+        title="Discard unsaved changes?"
+        description="You have unsaved edits on the current agent. Switching agents will discard those changes."
+        confirmLabel="Discard & Switch"
+        onConfirm={() => {
+          if (pendingSwitchId) selectAgent(pendingSwitchId);
+          setPendingSwitchId(null);
+        }}
+        onCancel={() => setPendingSwitchId(null)}
       />
       </div>
     </SpringFadeIn>

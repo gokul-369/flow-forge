@@ -9,11 +9,16 @@ export async function POST(
   const { id } = await params;
 
   const expectedKey = process.env.FLOWFORGE_API_KEY;
-  if (expectedKey) {
-    const auth = req.headers.get("authorization") ?? "";
-    if (auth !== `Bearer ${expectedKey}`) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+  if (!expectedKey) {
+    return NextResponse.json(
+      { error: "Public workflow invocation is disabled: FLOWFORGE_API_KEY is not configured." },
+      { status: 503 }
+    );
+  }
+
+  const auth = req.headers.get("authorization") ?? "";
+  if (auth !== `Bearer ${expectedKey}`) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   const url = new URL(req.url);
@@ -36,7 +41,12 @@ export async function POST(
           controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
         };
         try {
-          await executeWorkflowDag({ workflowId: id, input, emit: send });
+          await executeWorkflowDag({
+            workflowId: id,
+            input,
+            signal: req.signal,
+            emit: send,
+          });
         } catch (err) {
           send({
             type: "run:complete",
@@ -74,6 +84,7 @@ export async function POST(
     await executeWorkflowDag({
       workflowId: id,
       input,
+      signal: req.signal,
       emit: (evt: SseEvent) => {
         if (evt.type === "run:start") runId = evt.runId;
         if (evt.type === "node:complete") {

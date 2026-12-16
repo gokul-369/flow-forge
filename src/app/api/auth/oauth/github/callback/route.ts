@@ -92,6 +92,7 @@ export async function GET(req: Request) {
       email,
       name: ghUser.name || ghUser.login || email.split("@")[0],
       avatarUrl: ghUser.avatar_url ?? null,
+      provider: "github",
     });
 
     return NextResponse.redirect(`${origin}/`);

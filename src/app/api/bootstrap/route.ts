@@ -106,7 +106,12 @@ export async function GET() {
   const avgLatencyMs = totalRuns > 0 ? Math.round(totalDuration / totalRuns) : 0;
 
   return NextResponse.json({
-    user: { email: user.email, name: user.name, avatarUrl: user.avatarUrl ?? null },
+    user: {
+      email: user.email,
+      name: user.name,
+      avatarUrl: user.avatarUrl ?? null,
+      authProvider: user.authProvider,
+    },
     agents: agents.map(({ userId: _u, ...rest }) => rest),
     flows: flows.map(({ userId: _u, ...rest }) => rest),
     tools: tools.map(({ userId: _u, ...rest }) => rest),

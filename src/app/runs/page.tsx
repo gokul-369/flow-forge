@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "@/store";
 import { CustomSelect } from "@/components/ui/CustomSelect";
-import { SpringFadeIn, SpringTabs } from "@/components/ui/SpringMotion";
+import { SpringCollapse, SpringFadeIn, SpringTabs } from "@/components/ui/SpringMotion";
 import { AgentModelIcon } from "@/components/icons/BrandIcons";
 import { FormattedOutput, parsePayload } from "@/components/ui/CodeBlock";
 import { InfiniteScrollList } from "@/components/ui/InfiniteScrollList";
@@ -492,18 +492,20 @@ function RunsContent() {
         </div>
       </div>
 
-      {fetchError && (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
-          <span>{fetchError}</span>
-          <button
-            type="button"
-            onClick={handleRefresh}
-            className="shrink-0 font-semibold underline hover:opacity-80"
-          >
-            Retry
-          </button>
-        </div>
-      )}
+      <SpringCollapse open={Boolean(fetchError)} unmountOnExit>
+        {fetchError && (
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+            <span>{fetchError}</span>
+            <button
+              type="button"
+              onClick={handleRefresh}
+              className="shrink-0 font-semibold underline hover:opacity-80"
+            >
+              Retry
+            </button>
+          </div>
+        )}
+      </SpringCollapse>
 
       {/* Master-Detail Split Layout */}
       {tabTransition((style, currentTab) => (
@@ -801,24 +803,26 @@ function RunsContent() {
                     />
 
                     {/* Selected Step Output Inspector */}
-                    {activeNodeStep && (
-                      <PayloadCard
-                        className="min-h-0 flex-1"
-                        title={
-                          <div className="flex items-center gap-2">
-                            <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                              Step Output ·
-                            </span>
-                            <code className="rounded-md bg-indigo-50 px-2 py-0.5 font-mono text-xs font-semibold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
-                              {String(activeNodeDefMap.get(activeNodeStep.nodeId)?.data?.label || activeNodeStep.nodeId)}
-                            </code>
-                          </div>
-                        }
-                        value={activeNodeStep.output}
-                        error={activeNodeStep.error}
-                        maxHeight="max-h-[420px] lg:max-h-none lg:flex-1"
-                      />
-                    )}
+                    <SpringCollapse open={Boolean(activeNodeStep)} unmountOnExit>
+                      {activeNodeStep && (
+                        <PayloadCard
+                          className="min-h-0 flex-1"
+                          title={
+                            <div className="flex items-center gap-2">
+                              <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                                Step Output ·
+                              </span>
+                              <code className="rounded-md bg-indigo-50 px-2 py-0.5 font-mono text-xs font-semibold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+                                {String(activeNodeDefMap.get(activeNodeStep.nodeId)?.data?.label || activeNodeStep.nodeId)}
+                              </code>
+                            </div>
+                          }
+                          value={activeNodeStep.output}
+                          error={activeNodeStep.error}
+                          maxHeight="max-h-[420px] lg:max-h-none lg:flex-1"
+                        />
+                      )}
+                    </SpringCollapse>
                   </section>
                 )}
               </>

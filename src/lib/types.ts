@@ -36,7 +36,13 @@ export type FlowEdge = {
 
 export type SseEvent =
   | { type: "run:start"; runId: string; workflowId: string }
-  | { type: "node:start"; nodeId: string; nodeType: FlowNodeType; label: string }
+  | {
+      type: "node:start";
+      nodeId: string;
+      nodeType: FlowNodeType;
+      label: string;
+      provider?: string;
+    }
   | { type: "node:token"; nodeId: string; token: string }
   | { type: "node:tool_call"; nodeId: string; toolCall: ToolCallRecord }
   | {
@@ -45,6 +51,7 @@ export type SseEvent =
       output: unknown;
       durationMs: number;
       tokensUsed?: number;
+      isSimulated?: boolean;
     }
   | { type: "node:skipped"; nodeId: string; reason: string }
   | { type: "node:error"; nodeId: string; error: string }

@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "@/store";
 import { addTool, upsertAgent, upsertFlow } from "@/store/studioSlice";
-import { SpringFadeIn } from "@/components/ui/SpringMotion";
+import { SpringCollapse, SpringFadeIn } from "@/components/ui/SpringMotion";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { ProviderBrandIcon, AgentModelIcon } from "@/components/icons/BrandIcons";
 
@@ -35,7 +35,8 @@ const BLUEPRINTS = [
     pipeline: ["Trigger", "Classifier", "Condition", "Responder"],
     tag: "Conditional DAG",
     icon: ShieldCheck,
-    accent: "text-amber-700 bg-amber-50 border-amber-200",
+    accent:
+      "text-amber-700 bg-amber-50 border-amber-200 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300",
   },
   {
     id: "code-review",
@@ -45,7 +46,8 @@ const BLUEPRINTS = [
     pipeline: ["GH Webhook", "Fetch Diff", "PR Reviewer", "Post Comment"],
     tag: "GitHub E2E",
     icon: Layers,
-    accent: "text-sky-700 bg-sky-50 border-sky-200",
+    accent:
+      "text-sky-700 bg-sky-50 border-sky-200 dark:border-sky-500/30 dark:bg-sky-500/15 dark:text-sky-300",
   },
 ];
 
@@ -64,30 +66,50 @@ export default function HomePage() {
     initialized,
   } = useAppSelector((s) => s.studio);
   const [deployingId, setDeployingId] = useState<string | null>(null);
+  const [deployError, setDeployError] = useState<string | null>(null);
+  const [quickstartDismissed, setQuickstartDismissed] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return localStorage.getItem("ff_quickstart_dismissed") === "1";
+  });
+
+  function dismissQuickstart() {
+    setQuickstartDismissed(true);
+    localStorage.setItem("ff_quickstart_dismissed", "1");
+  }
 
   async function handleDeployBlueprint(templateId: string) {
     setDeployingId(templateId);
+    setDeployError(null);
     try {
       const res = await fetch("/api/templates", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ templateId }),
       });
-      if (res.ok) {
-        const data = await res.json();
-        for (const ag of data.createdAgents ?? []) {
-          dispatch(upsertAgent(ag));
-        }
-        for (const tl of data.createdTools ?? []) {
-          dispatch(addTool(tl));
-        }
-        if (data.workflow) {
-          dispatch(upsertFlow(data.workflow));
-          router.push(`/flows?flowId=${data.workflow.id}`);
-        } else {
-          router.push("/flows");
-        }
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setDeployError(
+          typeof data?.error === "string"
+            ? data.error
+            : `Failed to deploy blueprint (${res.status}).`
+        );
+        return;
       }
+      const data = await res.json();
+      for (const ag of data.createdAgents ?? []) {
+        dispatch(upsertAgent(ag));
+      }
+      for (const tl of data.createdTools ?? []) {
+        dispatch(addTool(tl));
+      }
+      if (data.workflow) {
+        dispatch(upsertFlow(data.workflow));
+        router.push(`/flows?flowId=${data.workflow.id}`);
+      } else {
+        router.push("/flows");
+      }
+    } catch {
+      setDeployError("Network error while deploying blueprint. Please try again.");
     } finally {
       setDeployingId(null);
     }
@@ -129,7 +151,7 @@ export default function HomePage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <Link
             href="/agents?new=1"
             className="canvas-card inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-medium text-zinc-800 transition hover:border-indigo-400 dark:text-zinc-200"
@@ -146,6 +168,52 @@ export default function HomePage() {
           </Link>
         </div>
       </div>
+
+      <SpringCollapse open={Boolean(deployError)} unmountOnExit>
+        {deployError && (
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+            <span>{deployError}</span>
+            <button
+              type="button"
+              onClick={() => setDeployError(null)}
+              className="shrink-0 font-semibold underline hover:opacity-80"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+      </SpringCollapse>
+
+      <SpringCollapse open={initialized && agents.length === 0 && flows.length === 0 && !quickstartDismissed} unmountOnExit>
+        {initialized && agents.length === 0 && flows.length === 0 && !quickstartDismissed && (
+          <div className="canvas-card flex flex-col justify-between gap-4 rounded-2xl border-indigo-200/80 bg-indigo-50/40 p-5 sm:flex-row sm:items-center dark:border-indigo-500/25 dark:bg-indigo-500/10">
+            <div className="space-y-1">
+              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700 dark:text-indigo-300">
+                <Sparkles className="h-3.5 w-3.5" />
+                Quickstart: You&apos;re in Simulator Mode
+              </div>
+              <p className="text-xs text-zinc-600 dark:text-zinc-300">
+                Your workspace starts with the built-in FlowForge Simulator so you can test agents and DAGs immediately. Deploy a blueprint below or connect an OpenAI, Anthropic, or Gemini key.
+              </p>
+            </div>
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <Link
+                href="/integrations"
+                className="canvas-subcard rounded-xl px-3 py-1.5 text-xs font-medium text-zinc-800 transition hover:border-indigo-400 dark:text-zinc-200"
+              >
+                Add API Key
+              </Link>
+              <button
+                type="button"
+                onClick={dismissQuickstart}
+                className="rounded-xl px-2.5 py-1.5 text-xs font-medium text-zinc-500 transition hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+        )}
+      </SpringCollapse>
 
       {/* Compact Product Summary Strip */}
       <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
@@ -441,6 +509,16 @@ export default function HomePage() {
                   <Skeleton className="h-8 w-28 rounded-xl" />
                   <Skeleton className="h-8 w-20 rounded-xl" />
                 </>
+              ) : integrations.length === 0 ? (
+                <div className="canvas-subcard flex w-full items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-xs text-zinc-500 dark:text-zinc-400">
+                  <span>No AI providers connected yet.</span>
+                  <Link
+                    href="/integrations"
+                    className="shrink-0 font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+                  >
+                    Connect Provider
+                  </Link>
+                </div>
               ) : (
                 integrations.map((intg) => (
                   <div
@@ -481,12 +559,18 @@ export default function HomePage() {
                 {recentActivity.map((item) => (
                   <Link
                     key={item.id}
-                    href="/runs"
+                    href={
+                      item.kind === "Sandbox"
+                        ? `/runs?tab=sandbox&runId=${item.id}`
+                        : `/runs?runId=${item.id}`
+                    }
                     className="canvas-subcard flex items-center justify-between rounded-lg px-3 py-2 text-xs transition hover:border-indigo-400"
                   >
                     <span className="flex items-center gap-2 truncate font-medium text-zinc-800 dark:text-zinc-200">
                       {item.status === "COMPLETED" ? (
                         <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                      ) : item.status === "RUNNING" || item.status === "PENDING" ? (
+                        <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-indigo-500" />
                       ) : (
                         <XCircle className="h-3.5 w-3.5 shrink-0 text-red-600 dark:text-red-400" />
                       )}

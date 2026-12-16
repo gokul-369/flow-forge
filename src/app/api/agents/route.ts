@@ -37,20 +37,61 @@ export async function POST(req: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const body = await req.json();
-  const parsed = createAgentSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON request body" }, { status: 400 });
   }
 
-  const { toolIds, ...rest } = parsed.data;
+  const parsed = createAgentSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "Validation failed", details: parsed.error.flatten() },
+      { status: 400 }
+    );
+  }
+
+  const { toolIds, integrationId, ...rest } = parsed.data;
+
+  if (integrationId) {
+    const ownedInt = await prisma.aiIntegration.findFirst({
+      where: { id: integrationId, userId: user.id },
+      select: { id: true },
+    });
+    if (!ownedInt) {
+      return NextResponse.json(
+        { error: "Selected AI integration was not found or is not owned by you." },
+        { status: 400 }
+      );
+    }
+  }
+
+  if (toolIds.length > 0) {
+    const uniqueToolIds = Array.from(new Set(toolIds));
+    const ownedTools = await prisma.tool.findMany({
+      where: {
+        id: { in: uniqueToolIds },
+        OR: [{ userId: null }, { userId: user.id }],
+      },
+      select: { id: true },
+    });
+    if (ownedTools.length !== uniqueToolIds.length) {
+      return NextResponse.json(
+        { error: "One or more selected tools were not found or are not accessible." },
+        { status: 400 }
+      );
+    }
+  }
+
   const created = await prisma.agent.create({
     data: {
       ...rest,
+      integrationId: integrationId ?? null,
       userId: user.id,
       tools:
         toolIds.length > 0
-          ? { create: toolIds.map((toolId) => ({ toolId })) }
+          ? { create: Array.from(new Set(toolIds)).map((toolId) => ({ toolId })) }
           : undefined,
     },
     include: {

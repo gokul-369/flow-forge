@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { ensureSeeded } from "@/lib/seed";
 import { getCurrentUser } from "@/lib/auth";
+import { encryptSecret, maskApiKey } from "@/lib/crypto";
 
 const createIntegrationSchema = z.object({
   name: z.string().min(1),
@@ -25,7 +26,7 @@ export async function GET() {
   return NextResponse.json(
     integrations.map((i) => ({
       ...i,
-      apiKeyMasked: i.apiKey ? `${i.apiKey.slice(0, 4)}••••${i.apiKey.slice(-3)}` : "",
+      apiKeyMasked: maskApiKey(i.apiKey),
       hasKey: Boolean(i.apiKey),
       apiKey: undefined,
     }))
@@ -37,10 +38,19 @@ export async function POST(req: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const body = await req.json();
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON request body" }, { status: 400 });
+  }
+
   const parsed = createIntegrationSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+    return NextResponse.json(
+      { error: "Validation failed", details: parsed.error.flatten() },
+      { status: 400 }
+    );
   }
 
   if (parsed.data.isDefault) {
@@ -50,11 +60,21 @@ export async function POST(req: Request) {
     });
   }
 
+  const encryptedKey = parsed.data.apiKey ? encryptSecret(parsed.data.apiKey) : "";
   const created = await prisma.aiIntegration.create({
-    data: { ...parsed.data, userId: user.id },
+    data: {
+      ...parsed.data,
+      apiKey: encryptedKey,
+      userId: user.id,
+    },
   });
   return NextResponse.json(
-    { ...created, apiKey: undefined, hasKey: Boolean(created.apiKey) },
+    {
+      ...created,
+      apiKeyMasked: maskApiKey(created.apiKey),
+      apiKey: undefined,
+      hasKey: Boolean(created.apiKey),
+    },
     { status: 201 }
   );
 }

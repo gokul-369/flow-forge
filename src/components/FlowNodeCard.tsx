@@ -181,16 +181,18 @@ export function FlowNodeCard({ data, selected }: NodeProps) {
           <Handle
             type="source"
             id="true"
+            title="True branch"
             position={Position.Right}
             style={{ top: "35%" }}
-            className="!h-3 !w-3 !border-2 !border-white !bg-emerald-500 dark:!border-[#181920]"
+            className="!h-3.5 !w-3.5 !border-2 !border-white !bg-emerald-500 dark:!border-[#181920]"
           />
           <Handle
             type="source"
             id="false"
+            title="False branch"
             position={Position.Right}
             style={{ top: "70%" }}
-            className="!h-3 !w-3 !border-2 !border-white !bg-amber-500 dark:!border-[#181920]"
+            className="!h-3.5 !w-3.5 !border-2 !border-white !bg-amber-500 dark:!border-[#181920]"
           />
         </>
       ) : (
@@ -198,7 +200,7 @@ export function FlowNodeCard({ data, selected }: NodeProps) {
           <Handle
             type="source"
             position={Position.Right}
-            className="!h-3 !w-3 !border-2 !border-white !bg-indigo-600 dark:!border-[#181920]"
+            className="!h-3.5 !w-3.5 !border-2 !border-white !bg-indigo-600 dark:!border-[#181920]"
           />
         )
       )}

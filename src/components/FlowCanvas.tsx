@@ -52,7 +52,7 @@ import { CustomSelect } from "@/components/ui/CustomSelect";
 import { CustomTextarea } from "@/components/ui/CustomTextarea";
 import { ContextMenu } from "@/components/ui/ContextMenu";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { SpringModal } from "@/components/ui/SpringMotion";
+import { SpringCollapse, SpringHeight, SpringModal } from "@/components/ui/SpringMotion";
 import { AgentModelIcon } from "@/components/icons/BrandIcons";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { InfiniteScrollList } from "@/components/ui/InfiniteScrollList";
@@ -925,18 +925,24 @@ console.log(data.output);`;
           </button>
         </div>
 
-        {flowError && (
-          <div className="absolute top-20 left-3.5 z-20 flex max-w-md items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs text-red-700 shadow-md dark:border-red-500/30 dark:bg-red-950/80 dark:text-red-300">
-            <span>{flowError}</span>
-            <button
-              type="button"
-              onClick={() => setFlowError(null)}
-              className="shrink-0 font-semibold underline"
-            >
-              Dismiss
-            </button>
-          </div>
-        )}
+        <SpringCollapse
+          open={Boolean(flowError)}
+          unmountOnExit
+          className="absolute top-20 left-3.5 z-20 max-w-md"
+        >
+          {flowError && (
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs text-red-700 shadow-md dark:border-red-500/30 dark:bg-red-950/80 dark:text-red-300">
+              <span>{flowError}</span>
+              <button
+                type="button"
+                onClick={() => setFlowError(null)}
+                className="shrink-0 font-semibold underline"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+        </SpringCollapse>
 
         {/* Full-Bleed Artist Canvas */}
         <div className="h-[calc(100vh-76px)] w-full lg:h-[calc(100vh-24px)]">
@@ -1172,13 +1178,13 @@ console.log(data.output);`;
                 )}
 
                 {portal === "inspector" && (
-                  <>
+                  <SpringHeight>
                     {!selectedNode ? (
                       <p className="text-xs text-zinc-500 dark:text-zinc-400">
                         Click any node on the canvas to edit its properties.
                       </p>
                     ) : (
-                      <>
+                      <div className="space-y-3">
                         <div className="flex justify-end">
                           <button
                             type="button"
@@ -1269,22 +1275,24 @@ console.log(data.output);`;
                             mono
                           />
                         )}
-                        {runtimeByNode[selectedNode.id] && (
-                          <div className="canvas-subcard rounded-xl p-3">
-                            <div className="mb-1.5 text-[11px] font-semibold uppercase text-zinc-500 dark:text-zinc-400">
-                              Output ({runtimeByNode[selectedNode.id].status})
+                        <SpringCollapse open={Boolean(runtimeByNode[selectedNode.id])} unmountOnExit>
+                          {runtimeByNode[selectedNode.id] && (
+                            <div className="canvas-subcard rounded-xl p-3">
+                              <div className="mb-1.5 text-[11px] font-semibold uppercase text-zinc-500 dark:text-zinc-400">
+                                Output ({runtimeByNode[selectedNode.id].status})
+                              </div>
+                              <div className="max-h-48 overflow-y-auto">
+                                <FormattedOutput
+                                  value={runtimeByNode[selectedNode.id].output}
+                                  error={runtimeByNode[selectedNode.id].error}
+                                />
+                              </div>
                             </div>
-                            <div className="max-h-48 overflow-y-auto">
-                              <FormattedOutput
-                                value={runtimeByNode[selectedNode.id].output}
-                                error={runtimeByNode[selectedNode.id].error}
-                              />
-                            </div>
-                          </div>
-                        )}
-                      </>
+                          )}
+                        </SpringCollapse>
+                      </div>
                     )}
-                  </>
+                  </SpringHeight>
                 )}
 
                 {portal === "runner" && (
@@ -1315,11 +1323,13 @@ console.log(data.output);`;
                       )}
                     </button>
 
-                    {runError && (
-                      <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
-                        {runError}
-                      </div>
-                    )}
+                    <SpringCollapse open={Boolean(runError)} unmountOnExit>
+                      {runError && (
+                        <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+                          {runError}
+                        </div>
+                      )}
+                    </SpringCollapse>
 
                     <div className="canvas-subcard flex-1 overflow-y-auto rounded-xl p-3.5">
                       <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
@@ -1687,12 +1697,14 @@ console.log(data.output);`;
           </button>
         </div>
 
-        <div className="mt-4 space-y-4">
-          {publishError && (
-            <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
-              {publishError}
-            </div>
-          )}
+        <div className="mt-4">
+          <SpringCollapse open={Boolean(publishError)} unmountOnExit innerClassName="pb-4">
+            {publishError && (
+              <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+                {publishError}
+              </div>
+            )}
+          </SpringCollapse>
 
           {/* Two-card tactile visibility selector */}
           <div className="grid grid-cols-2 gap-3">
@@ -1733,7 +1745,7 @@ console.log(data.output);`;
             </button>
           </div>
 
-          {draftIsPublic && (
+          <SpringCollapse open={draftIsPublic} innerClassName="pt-4">
             <div className="space-y-3.5 rounded-xl border border-[#EFECE6] bg-[#FAF9F5] p-3.5 dark:border-[#2C2C38] dark:bg-[#111116]">
               <CustomSelect
                 label="Category"
@@ -1787,9 +1799,9 @@ console.log(data.output);`;
                 )}
               </div>
             </div>
-          )}
+          </SpringCollapse>
 
-          <div className="flex items-center justify-end gap-2.5 pt-2">
+          <div className="flex items-center justify-end gap-2.5 pt-4">
             <button
               type="button"
               disabled={publishing}

@@ -148,11 +148,15 @@ button:disabled {
   border: 1px solid var(--card-border);
 }
 
-/* Hide scrollbars globally while preserving scroll */
+/* Subtle thin scrollbars for long lists and code blocks; opt-out via .no-scrollbar */
 * {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(113, 113, 122, 0.28) transparent;
+}
+.no-scrollbar {
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
-*::-webkit-scrollbar {
+.no-scrollbar::-webkit-scrollbar {
   display: none;
 }

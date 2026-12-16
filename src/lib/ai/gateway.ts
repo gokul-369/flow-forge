@@ -1,4 +1,6 @@
 import type { AiIntegration, Tool } from "@prisma/client";
+import { prisma } from "@/lib/db";
+import { decryptSecret } from "@/lib/crypto";
 import type { ToolCallRecord } from "@/lib/types";
 import { executeTool } from "./tools-runtime";
 
@@ -10,6 +12,8 @@ export interface RunAgentOptions {
   maxTokens?: number;
   tools?: Tool[];
   integration?: AiIntegration | null;
+  userId?: string;
+  signal?: AbortSignal;
   onToken?: (token: string) => void;
   onToolCall?: (record: ToolCallRecord) => void;
 }
@@ -19,6 +23,8 @@ export interface RunAgentResult {
   toolCalls: ToolCallRecord[];
   tokensUsed: number;
   durationMs: number;
+  provider: string;
+  isSimulated: boolean;
 }
 
 type ChatMessage = {
@@ -32,6 +38,67 @@ type ChatMessage = {
   }>;
 };
 
+type AnthropicContentBlock =
+  | { type: "text"; text: string }
+  | { type: "tool_use"; id: string; name: string; input: Record<string, unknown> }
+  | { type: "tool_result"; tool_use_id: string; content: string };
+
+type AnthropicMessage = {
+  role: "user" | "assistant";
+  content: string | AnthropicContentBlock[];
+};
+
+const RETRYABLE_STATUSES = new Set([429, 502, 503, 504]);
+
+function combineSignals(parentSignal: AbortSignal | undefined, timeoutMs: number): AbortSignal {
+  const timeout = AbortSignal.timeout(timeoutMs);
+  return parentSignal ? AbortSignal.any([parentSignal, timeout]) : timeout;
+}
+
+async function sleepWithAbort(ms: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) {
+    throw signal.reason instanceof Error ? signal.reason : new Error("Aborted");
+  }
+  await new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal?.reason instanceof Error ? signal.reason : new Error("Aborted"));
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+async function fetchWithRetry(
+  url: string,
+  init: RequestInit,
+  parentSignal?: AbortSignal,
+  timeoutMs = 45_000,
+  maxRetries = 2
+): Promise<Response> {
+  let lastRes: Response | null = null;
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    if (parentSignal?.aborted) {
+      throw parentSignal.reason instanceof Error ? parentSignal.reason : new Error("Aborted");
+    }
+    const res = await fetch(url, {
+      ...init,
+      signal: combineSignals(parentSignal, timeoutMs),
+    });
+    if (!RETRYABLE_STATUSES.has(res.status) || attempt === maxRetries) {
+      return res;
+    }
+    lastRes = res;
+    await res.body?.cancel().catch(() => {});
+    const backoffMs = 500 * Math.pow(2, attempt) + Math.floor(Math.random() * 200);
+    await sleepWithAbort(backoffMs, parentSignal);
+  }
+  return lastRes!;
+}
+
 async function runMockAgent(opts: RunAgentOptions): Promise<RunAgentResult> {
   const start = Date.now();
   const toolCalls: ToolCallRecord[] = [];
@@ -42,7 +109,7 @@ async function runMockAgent(opts: RunAgentOptions): Promise<RunAgentResult> {
     const mathTool = opts.tools.find((t) => t.name === "calculate_math");
 
     if (timeTool && (lower.includes("time") || lower.includes("date") || lower.includes("today"))) {
-      const exec = await executeTool(timeTool, { timezone: "UTC" });
+      const exec = await executeTool(timeTool, { timezone: "UTC" }, opts.signal);
       const rec: ToolCallRecord = {
         id: `call_${Date.now()}`,
         name: timeTool.name,
@@ -55,7 +122,7 @@ async function runMockAgent(opts: RunAgentOptions): Promise<RunAgentResult> {
     } else if (mathTool && /\d+\s*[+\-*/]\s*\d+/.test(opts.userPrompt)) {
       const match = opts.userPrompt.match(/[\d+\-*/().\s]{3,}/);
       const expr = match ? match[0].trim() : "2 + 2";
-      const exec = await executeTool(mathTool, { expression: expr });
+      const exec = await executeTool(mathTool, { expression: expr }, opts.signal);
       const rec: ToolCallRecord = {
         id: `call_${Date.now()}`,
         name: mathTool.name,
@@ -84,8 +151,11 @@ async function runMockAgent(opts: RunAgentOptions): Promise<RunAgentResult> {
 
   const words = simulated.split(/(\s+)/);
   for (const w of words) {
+    if (opts.signal?.aborted) {
+      throw opts.signal.reason instanceof Error ? opts.signal.reason : new Error("Aborted");
+    }
     opts.onToken?.(w);
-    await new Promise((r) => setTimeout(r, 12));
+    await sleepWithAbort(12, opts.signal);
   }
 
   return {
@@ -93,6 +163,8 @@ async function runMockAgent(opts: RunAgentOptions): Promise<RunAgentResult> {
     toolCalls,
     tokensUsed: Math.ceil(simulated.length / 4),
     durationMs: Date.now() - start,
+    provider: "mock",
+    isSimulated: true,
   };
 }
 
@@ -128,21 +200,25 @@ async function runGeminiAgent(
     const action = canStream ? "streamGenerateContent?alt=sse&" : "generateContent?";
     const url = `${cleanBase}/models/${encodeURIComponent(model)}:${action}key=${encodeURIComponent(apiKey)}`;
 
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: opts.systemPrompt }] },
-        contents,
-        generationConfig: {
-          temperature: opts.temperature ?? 0.7,
-          maxOutputTokens: opts.maxTokens ?? 2048,
-        },
-        ...(functionDeclarations.length > 0
-          ? { tools: [{ functionDeclarations }] }
-          : {}),
-      }),
-    });
+    const res = await fetchWithRetry(
+      url,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: opts.systemPrompt }] },
+          contents,
+          generationConfig: {
+            temperature: opts.temperature ?? 0.7,
+            maxOutputTokens: opts.maxTokens ?? 2048,
+          },
+          ...(functionDeclarations.length > 0
+            ? { tools: [{ functionDeclarations }] }
+            : {}),
+        }),
+      },
+      opts.signal
+    );
 
     if (!res.ok) {
       const errText = await res.text();
@@ -154,6 +230,7 @@ async function runGeminiAgent(
       const decoder = new TextDecoder();
       let buffer = "";
       let finalText = "";
+      let streamTokens = 0;
 
       while (true) {
         const { done, value } = await reader.read();
@@ -177,7 +254,7 @@ async function runGeminiAgent(
               }
             }
             if (json.usageMetadata?.totalTokenCount) {
-              totalTokens = json.usageMetadata.totalTokenCount;
+              streamTokens = json.usageMetadata.totalTokenCount;
             }
           } catch {
             // ignore partial SSE chunk
@@ -185,11 +262,15 @@ async function runGeminiAgent(
         }
       }
 
+      totalTokens += streamTokens;
+
       return {
         output: finalText,
         toolCalls: allToolCalls,
         tokensUsed: totalTokens || Math.ceil(finalText.length / 4),
         durationMs: Date.now() - start,
+        provider: "gemini",
+        isSimulated: false,
       };
     }
 
@@ -213,7 +294,7 @@ async function runGeminiAgent(
         let durationMs = 0;
 
         if (toolDef) {
-          const exec = await executeTool(toolDef, fc.args ?? {});
+          const exec = await executeTool(toolDef, fc.args ?? {}, opts.signal);
           result = exec.result;
           durationMs = exec.durationMs;
         }
@@ -250,6 +331,8 @@ async function runGeminiAgent(
       toolCalls: allToolCalls,
       tokensUsed: totalTokens || Math.ceil(text.length / 4),
       durationMs: Date.now() - start,
+      provider: "gemini",
+      isSimulated: false,
     };
   }
 
@@ -258,6 +341,8 @@ async function runGeminiAgent(
     toolCalls: allToolCalls,
     tokensUsed: totalTokens,
     durationMs: Date.now() - start,
+    provider: "gemini",
+    isSimulated: false,
   };
 }
 
@@ -269,63 +354,202 @@ async function runAnthropicAgent(
   const start = Date.now();
   const cleanBase = (baseUrl || "https://api.anthropic.com/v1").replace(/\/$/, "");
   const model = opts.model || opts.integration?.defaultModel || "claude-3-5-sonnet-latest";
+  const toolsByName = new Map((opts.tools ?? []).map((t) => [t.name, t]));
 
-  const res = await fetch(`${cleanBase}/messages`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-api-key": apiKey,
-      "anthropic-version": "2023-06-01",
-    },
-    body: JSON.stringify({
-      model,
-      system: opts.systemPrompt,
-      max_tokens: opts.maxTokens ?? 2048,
-      temperature: opts.temperature ?? 0.7,
-      messages: [{ role: "user", content: opts.userPrompt }],
-    }),
-  });
+  const anthropicTools = (opts.tools ?? []).map((t) => ({
+    name: t.name,
+    description: t.description,
+    input_schema:
+      t.parameters && typeof t.parameters === "object"
+        ? t.parameters
+        : { type: "object", properties: {} },
+  }));
 
-  if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`Anthropic API error (${res.status}): ${errText}`);
+  const messages: AnthropicMessage[] = [{ role: "user", content: opts.userPrompt }];
+  const allToolCalls: ToolCallRecord[] = [];
+  let totalTokens = 0;
+
+  for (let turn = 0; turn < 5; turn++) {
+    const canStream = turn === 4 || anthropicTools.length === 0;
+    const res = await fetchWithRetry(
+      `${cleanBase}/messages`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-api-key": apiKey,
+          "anthropic-version": "2023-06-01",
+        },
+        body: JSON.stringify({
+          model,
+          system: opts.systemPrompt,
+          max_tokens: opts.maxTokens ?? 2048,
+          temperature: opts.temperature ?? 0.7,
+          messages,
+          ...(anthropicTools.length > 0 ? { tools: anthropicTools } : {}),
+          stream: canStream,
+        }),
+      },
+      opts.signal
+    );
+
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(`Anthropic API error (${res.status}): ${errText}`);
+    }
+
+    if (canStream && res.body) {
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let finalText = "";
+      let inputTokens = 0;
+      let outputTokens = 0;
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
+
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed.startsWith("data:")) continue;
+          const payload = trimmed.slice(5).trim();
+          if (!payload || payload === "[DONE]") continue;
+          try {
+            const json = JSON.parse(payload);
+            if (json.type === "content_block_delta" && json.delta?.type === "text_delta") {
+              const deltaText = json.delta.text;
+              if (typeof deltaText === "string" && deltaText.length > 0) {
+                finalText += deltaText;
+                opts.onToken?.(deltaText);
+              }
+            } else if (json.type === "message_start" && json.message?.usage?.input_tokens) {
+              inputTokens = json.message.usage.input_tokens;
+            } else if (json.type === "message_delta" && json.usage?.output_tokens) {
+              outputTokens = json.usage.output_tokens;
+            }
+          } catch {
+            // ignore partial SSE chunk
+          }
+        }
+      }
+
+      totalTokens += inputTokens + outputTokens;
+
+      return {
+        output: finalText,
+        toolCalls: allToolCalls,
+        tokensUsed: totalTokens || Math.ceil(finalText.length / 4),
+        durationMs: Date.now() - start,
+        provider: "anthropic",
+        isSimulated: false,
+      };
+    }
+
+    const data = await res.json();
+    totalTokens += (data.usage?.input_tokens ?? 0) + (data.usage?.output_tokens ?? 0);
+
+    const contentBlocks: AnthropicContentBlock[] = Array.isArray(data.content) ? data.content : [];
+    const toolUses = contentBlocks.filter(
+      (b): b is Extract<AnthropicContentBlock, { type: "tool_use" }> => b.type === "tool_use"
+    );
+
+    if (toolUses.length > 0) {
+      messages.push({ role: "assistant", content: contentBlocks });
+      const toolResults: AnthropicContentBlock[] = [];
+
+      for (const tu of toolUses) {
+        const toolDef = toolsByName.get(tu.name);
+        let result: unknown = { error: `Tool "${tu.name}" not found` };
+        let durationMs = 0;
+
+        if (toolDef) {
+          const exec = await executeTool(toolDef, tu.input ?? {}, opts.signal);
+          result = exec.result;
+          durationMs = exec.durationMs;
+        }
+
+        const record: ToolCallRecord = {
+          id: tu.id || `call_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          name: tu.name,
+          arguments: tu.input ?? {},
+          result,
+          durationMs,
+        };
+        allToolCalls.push(record);
+        opts.onToolCall?.(record);
+
+        toolResults.push({
+          type: "tool_result",
+          tool_use_id: tu.id,
+          content: JSON.stringify(result),
+        });
+      }
+
+      messages.push({ role: "user", content: toolResults });
+      continue;
+    }
+
+    const text = contentBlocks
+      .filter((c): c is Extract<AnthropicContentBlock, { type: "text" }> => c.type === "text")
+      .map((c) => c.text)
+      .join("");
+    if (text) opts.onToken?.(text);
+
+    return {
+      output: text,
+      toolCalls: allToolCalls,
+      tokensUsed: totalTokens || Math.ceil(text.length / 4),
+      durationMs: Date.now() - start,
+      provider: "anthropic",
+      isSimulated: false,
+    };
   }
 
-  const data = await res.json();
-  const text = (data.content ?? [])
-    .filter((c: { type: string }) => c.type === "text")
-    .map((c: { text: string }) => c.text)
-    .join("");
-  if (text) opts.onToken?.(text);
-
   return {
-    output: text,
-    toolCalls: [],
-    tokensUsed: (data.usage?.input_tokens ?? 0) + (data.usage?.output_tokens ?? 0),
+    output: "Max tool-calling iterations reached.",
+    toolCalls: allToolCalls,
+    tokensUsed: totalTokens,
     durationMs: Date.now() - start,
+    provider: "anthropic",
+    isSimulated: false,
   };
 }
 
 export async function runAgentCompletion(opts: RunAgentOptions): Promise<RunAgentResult> {
   const start = Date.now();
-  const baseUrl = (opts.integration?.baseUrl || process.env.AI_BASE_URL || "").replace(/\/$/, "");
-  const apiKey = opts.integration?.apiKey || process.env.AI_API_KEY || "";
-  const provider = opts.integration?.provider || (apiKey ? "openai-compatible" : "mock");
+
+  let integration = opts.integration ?? null;
+  if (!integration && opts.userId) {
+    integration = await prisma.aiIntegration.findFirst({
+      where: { userId: opts.userId, isDefault: true },
+    });
+  }
+
+  const baseUrl = (integration?.baseUrl || process.env.AI_BASE_URL || "").replace(/\/$/, "");
+  const rawStoredKey = integration?.apiKey || process.env.AI_API_KEY || "";
+  const apiKey = rawStoredKey ? decryptSecret(rawStoredKey) : "";
+  const provider = integration?.provider || (apiKey ? "openai-compatible" : "mock");
 
   if (provider === "mock" || !apiKey) {
     return runMockAgent(opts);
   }
 
+  const effectiveOpts: RunAgentOptions = { ...opts, integration };
+
   if (provider === "gemini") {
-    return runGeminiAgent(opts, apiKey, baseUrl);
+    return runGeminiAgent(effectiveOpts, apiKey, baseUrl);
   }
 
   if (provider === "anthropic") {
-    return runAnthropicAgent(opts, apiKey, baseUrl);
+    return runAnthropicAgent(effectiveOpts, apiKey, baseUrl);
   }
 
   if (!baseUrl) {
-    return runMockAgent(opts);
+    return runMockAgent(effectiveOpts);
   }
 
   const toolsByName = new Map((opts.tools ?? []).map((t) => [t.name, t]));
@@ -351,21 +575,26 @@ export async function runAgentCompletion(opts: RunAgentOptions): Promise<RunAgen
 
   for (let turn = 0; turn < 5; turn++) {
     const isFinalStreamCandidate = turn === 4 || openAiTools.length === 0;
-    const res = await fetch(`${baseUrl}/chat/completions`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
+    const res = await fetchWithRetry(
+      `${baseUrl}/chat/completions`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model: opts.model || integration?.defaultModel || "gpt-4o-mini",
+          messages,
+          temperature: opts.temperature ?? 0.7,
+          max_tokens: opts.maxTokens ?? 2048,
+          ...(openAiTools.length > 0 ? { tools: openAiTools, tool_choice: "auto" } : {}),
+          stream: isFinalStreamCandidate,
+          ...(isFinalStreamCandidate ? { stream_options: { include_usage: true } } : {}),
+        }),
       },
-      body: JSON.stringify({
-        model: opts.model || opts.integration?.defaultModel || "gpt-4o-mini",
-        messages,
-        temperature: opts.temperature ?? 0.7,
-        max_tokens: opts.maxTokens ?? 2048,
-        ...(openAiTools.length > 0 ? { tools: openAiTools, tool_choice: "auto" } : {}),
-        stream: isFinalStreamCandidate,
-      }),
-    });
+      opts.signal
+    );
 
     if (!res.ok) {
       const errText = await res.text();
@@ -377,6 +606,7 @@ export async function runAgentCompletion(opts: RunAgentOptions): Promise<RunAgen
       const decoder = new TextDecoder();
       let buffer = "";
       let finalText = "";
+      let streamTokens = 0;
 
       while (true) {
         const { done, value } = await reader.read();
@@ -398,7 +628,7 @@ export async function runAgentCompletion(opts: RunAgentOptions): Promise<RunAgen
               opts.onToken?.(delta);
             }
             if (json.usage?.total_tokens) {
-              totalTokens = json.usage.total_tokens;
+              streamTokens = json.usage.total_tokens;
             }
           } catch {
             // ignore partial SSE chunk
@@ -406,11 +636,15 @@ export async function runAgentCompletion(opts: RunAgentOptions): Promise<RunAgen
         }
       }
 
+      totalTokens += streamTokens;
+
       return {
         output: finalText,
         toolCalls: allToolCalls,
         tokensUsed: totalTokens || Math.ceil(finalText.length / 4),
         durationMs: Date.now() - start,
+        provider,
+        isSimulated: false,
       };
     }
 
@@ -440,7 +674,7 @@ export async function runAgentCompletion(opts: RunAgentOptions): Promise<RunAgen
         let durationMs = 0;
 
         if (toolDef) {
-          const exec = await executeTool(toolDef, parsedArgs);
+          const exec = await executeTool(toolDef, parsedArgs, opts.signal);
           result = exec.result;
           durationMs = exec.durationMs;
         }
@@ -473,6 +707,8 @@ export async function runAgentCompletion(opts: RunAgentOptions): Promise<RunAgen
       toolCalls: allToolCalls,
       tokensUsed: totalTokens || Math.ceil(content.length / 4),
       durationMs: Date.now() - start,
+      provider,
+      isSimulated: false,
     };
   }
 
@@ -481,5 +717,7 @@ export async function runAgentCompletion(opts: RunAgentOptions): Promise<RunAgen
     toolCalls: allToolCalls,
     tokensUsed: totalTokens,
     durationMs: Date.now() - start,
+    provider,
+    isSimulated: false,
   };
 }

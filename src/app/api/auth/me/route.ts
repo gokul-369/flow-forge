@@ -17,10 +17,15 @@ export async function GET() {
   }
   const dbUser = await prisma.user.findUnique({
     where: { id: session.id },
-    select: { email: true, name: true, avatarUrl: true },
+    select: { email: true, name: true, avatarUrl: true, authProvider: true },
   });
   return NextResponse.json({
-    user: dbUser ?? { email: session.email, name: session.name, avatarUrl: null },
+    user: dbUser ?? {
+      email: session.email,
+      name: session.name,
+      avatarUrl: null,
+      authProvider: session.authProvider,
+    },
   });
 }
 
@@ -42,12 +47,17 @@ export async function PATCH(req: Request) {
       ...(parsed.data.name !== undefined ? { name: parsed.data.name } : {}),
       ...(parsed.data.avatarUrl !== undefined ? { avatarUrl: parsed.data.avatarUrl } : {}),
     },
-    select: { id: true, email: true, name: true, avatarUrl: true },
+    select: { id: true, email: true, name: true, avatarUrl: true, authProvider: true },
   });
 
   await setSessionCookie({ id: updated.id, email: updated.email, name: updated.name });
 
   return NextResponse.json({
-    user: { email: updated.email, name: updated.name, avatarUrl: updated.avatarUrl },
+    user: {
+      email: updated.email,
+      name: updated.name,
+      avatarUrl: updated.avatarUrl,
+      authProvider: updated.authProvider,
+    },
   });
 }

@@ -62,7 +62,12 @@ export async function POST(req: Request) {
 
   return NextResponse.json(
     {
-      user: { email: user.email, name: user.name, avatarUrl: user.avatarUrl },
+      user: {
+        email: user.email,
+        name: user.name,
+        avatarUrl: user.avatarUrl,
+        authProvider: user.authProvider,
+      },
     },
     { status: 201 }
   );

@@ -25,61 +25,56 @@ export async function GET(req: Request) {
   const fetchWf = type === "all" || type === "workflows";
   const fetchSb = type === "all" || type === "sandbox";
 
-  const [wfRaw, sbRaw, wfTotal, sbTotal] = await Promise.all([
-    fetchWf
-      ? prisma.workflowRun.findMany({
-          where: wfWhere,
-          include: {
-            workflow: { select: { id: true, name: true } },
-            nodeLogs: { orderBy: { startedAt: "asc" } },
-          },
-          orderBy: { startedAt: "desc" },
-          skip: wfOffset,
-          take: limit + 1,
-        })
-      : Promise.resolve([]),
-    fetchSb
-      ? prisma.sandboxRun.findMany({
-          where: sbWhere,
-          include: {
-            agent: { select: { id: true, name: true, model: true } },
-          },
-          orderBy: { createdAt: "desc" },
-          skip: sbOffset,
-          take: limit + 1,
-        })
-      : Promise.resolve([]),
-    prisma.workflowRun.count({ where: wfWhere }),
-    prisma.sandboxRun.count({ where: sbWhere }),
-  ]);
+  const [wfRaw, sbRaw, wfTotal, sbTotal, wfCompletedCount, sbCompletedCount, wfAgg, sbAgg] =
+    await Promise.all([
+      fetchWf
+        ? prisma.workflowRun.findMany({
+            where: wfWhere,
+            include: {
+              workflow: { select: { id: true, name: true } },
+              nodeLogs: { orderBy: { startedAt: "asc" } },
+            },
+            orderBy: { startedAt: "desc" },
+            skip: wfOffset,
+            take: limit + 1,
+          })
+        : Promise.resolve([]),
+      fetchSb
+        ? prisma.sandboxRun.findMany({
+            where: sbWhere,
+            include: {
+              agent: { select: { id: true, name: true, model: true } },
+            },
+            orderBy: { createdAt: "desc" },
+            skip: sbOffset,
+            take: limit + 1,
+          })
+        : Promise.resolve([]),
+      prisma.workflowRun.count({ where: wfWhere }),
+      prisma.sandboxRun.count({ where: sbWhere }),
+      prisma.workflowRun.count({ where: { ...wfWhere, status: "COMPLETED" } }),
+      prisma.sandboxRun.count({ where: { ...sbWhere, status: "COMPLETED" } }),
+      prisma.workflowRun.aggregate({
+        where: wfWhere,
+        _sum: { durationMs: true, totalTokens: true },
+      }),
+      prisma.sandboxRun.aggregate({
+        where: sbWhere,
+        _sum: { durationMs: true, tokensUsed: true },
+      }),
+    ]);
 
   const wfHasMore = wfRaw.length > limit;
   const sbHasMore = sbRaw.length > limit;
   const workflowRuns = wfHasMore ? wfRaw.slice(0, limit) : wfRaw;
   const sandboxRuns = sbHasMore ? sbRaw.slice(0, limit) : sbRaw;
 
-  const allCompleted = [
-    ...workflowRuns.map((r) => ({
-      status: r.status,
-      durationMs:
-        r.completedAt && r.startedAt
-          ? r.completedAt.getTime() - r.startedAt.getTime()
-          : r.nodeLogs.reduce((acc, n) => acc + (n.durationMs ?? 0), 0),
-      tokens: r.nodeLogs.reduce((acc, n) => acc + (n.tokensUsed ?? 0), 0),
-    })),
-    ...sandboxRuns.map((s) => ({
-      status: s.status,
-      durationMs: s.durationMs ?? 0,
-      tokens: s.tokensUsed ?? 0,
-    })),
-  ];
-
-  const totalRuns = allCompleted.length;
-  const successCount = allCompleted.filter((r) => r.status === "COMPLETED").length;
+  const totalRuns = wfTotal + sbTotal;
+  const successCount = wfCompletedCount + sbCompletedCount;
   const successRate = totalRuns > 0 ? Math.round((successCount / totalRuns) * 100) : 100;
-  const totalDuration = allCompleted.reduce((acc, r) => acc + r.durationMs, 0);
+  const totalDuration = (wfAgg._sum.durationMs ?? 0) + (sbAgg._sum.durationMs ?? 0);
   const avgLatencyMs = totalRuns > 0 ? Math.round(totalDuration / totalRuns) : 0;
-  const totalTokens = allCompleted.reduce((acc, r) => acc + r.tokens, 0);
+  const totalTokens = (wfAgg._sum.totalTokens ?? 0) + (sbAgg._sum.tokensUsed ?? 0);
 
   return NextResponse.json({
     workflowRuns,

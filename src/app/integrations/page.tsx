@@ -13,6 +13,7 @@ import {
   Search,
   Trash2,
   Wrench,
+  X,
 } from "lucide-react";
 import { CustomInput } from "@/components/ui/CustomInput";
 import { CustomSelect, type SelectOption } from "@/components/ui/CustomSelect";
@@ -21,7 +22,7 @@ import { CustomCheckbox } from "@/components/ui/CustomCheckbox";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { InfiniteScrollList } from "@/components/ui/InfiniteScrollList";
-import { SpringFadeIn, SpringTabs } from "@/components/ui/SpringMotion";
+import { SpringCollapse, SpringFadeIn, SpringTabs } from "@/components/ui/SpringMotion";
 import { ProviderBrandIcon } from "@/components/icons/BrandIcons";
 import { APP_CONNECTOR_TILES, findConnectorByToolName } from "@/lib/connectors";
 import { getModelsForProvider } from "@/lib/models";
@@ -124,6 +125,7 @@ export default function IntegrationsPage() {
     '{\n  "type": "object",\n  "properties": {\n    "query": { "type": "string", "description": "Input query" }\n  },\n  "required": ["query"]\n}'
   );
   const [error, setError] = useState<string | null>(null);
+  const [integrationSavedNotice, setIntegrationSavedNotice] = useState<string | null>(null);
 
   const [deleteIntegrationTarget, setDeleteIntegrationTarget] =
     useState<StudioIntegration | null>(null);
@@ -147,6 +149,7 @@ export default function IntegrationsPage() {
   }
 
   async function handleFetchModelsFromKey() {
+    setError(null);
     setFetchingModels(true);
     try {
       const res = await fetch("/api/integrations/models", {
@@ -154,14 +157,23 @@ export default function IntegrationsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ provider, baseUrl, apiKey }),
       });
-      if (res.ok) {
-        const data = await res.json();
-        setLiveModels(data.models ?? null);
-        setModelSource(data.source ?? "curated");
-        if (data.models?.[0]?.value) {
-          setDefaultModel(data.models[0].value);
-        }
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setError(
+          typeof data?.error === "string"
+            ? data.error
+            : "Failed to fetch models from API key."
+        );
+        return;
       }
+      const data = await res.json();
+      setLiveModels(data.models ?? null);
+      setModelSource(data.source ?? "curated");
+      if (data.models?.[0]?.value) {
+        setDefaultModel(data.models[0].value);
+      }
+    } catch {
+      setError("Network error while fetching models.");
     } finally {
       setFetchingModels(false);
     }
@@ -178,28 +190,48 @@ export default function IntegrationsPage() {
         body: JSON.stringify({ name, provider, baseUrl, apiKey, defaultModel, isDefault }),
       });
       if (!res.ok) {
-        setError("Failed to add integration. Check all required fields.");
+        const data = await res.json().catch(() => ({}));
+        setError(
+          typeof data?.error === "string"
+            ? data.error
+            : "Failed to add integration. Check all required fields."
+        );
         return;
       }
       const created: StudioIntegration = await res.json();
       dispatch(addIntegration(created));
       setApiKey("");
+      setIntegrationSavedNotice("Provider saved");
+      setTimeout(() => setIntegrationSavedNotice(null), 2500);
+    } catch {
+      setError("Network error while saving provider.");
     } finally {
       setAddingIntegration(false);
     }
   }
 
   async function confirmDeleteIntegration(item: StudioIntegration) {
+    setError(null);
     setDeletingIntegrationId(item.id);
     try {
       const res = await fetch(`/api/integrations/${item.id}`, { method: "DELETE" });
-      if (res.ok) dispatch(removeIntegration(item.id));
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setError(
+          typeof data?.error === "string" ? data.error : "Failed to delete provider."
+        );
+        return;
+      }
+      dispatch(removeIntegration(item.id));
+    } catch {
+      setError("Network error while deleting provider.");
     } finally {
       setDeletingIntegrationId(null);
     }
   }
 
   async function handleSetDefault(id: string) {
+    setError(null);
     setSettingDefaultId(id);
     try {
       const res = await fetch(`/api/integrations/${id}`, {
@@ -207,7 +239,16 @@ export default function IntegrationsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ isDefault: true }),
       });
-      if (res.ok) dispatch(setDefaultIntegration(id));
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setError(
+          typeof data?.error === "string" ? data.error : "Failed to set default provider."
+        );
+        return;
+      }
+      dispatch(setDefaultIntegration(id));
+    } catch {
+      setError("Network error while updating default provider.");
     } finally {
       setSettingDefaultId(null);
     }
@@ -312,10 +353,20 @@ export default function IntegrationsPage() {
   }
 
   async function confirmDeleteTool(tool: StudioTool) {
+    setError(null);
     setDeletingToolId(tool.id);
     try {
       const res = await fetch(`/api/tools/${tool.id}`, { method: "DELETE" });
-      if (res.ok) dispatch(removeTool(tool.id));
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setError(
+          typeof data?.error === "string" ? data.error : "Failed to delete tool."
+        );
+        return;
+      }
+      dispatch(removeTool(tool.id));
+    } catch {
+      setError("Network error while deleting tool.");
     } finally {
       setDeletingToolId(null);
     }
@@ -352,7 +403,10 @@ export default function IntegrationsPage() {
 
         <SpringTabs
           activeId={activeTab}
-          onChange={(id) => setActiveTab(id as "providers" | "tools")}
+          onChange={(id) => {
+            setError(null);
+            setActiveTab(id as "providers" | "tools");
+          }}
           tabs={[
             {
               id: "providers",
@@ -370,11 +424,13 @@ export default function IntegrationsPage() {
         />
       </div>
 
-      {error && (
-        <div className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
-      )}
+      <SpringCollapse open={Boolean(error)} unmountOnExit innerClassName="pb-6">
+        {error && (
+          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+            {error}
+          </div>
+        )}
+      </SpringCollapse>
 
       <div className="relative overflow-visible">
         {tabTransition((style, tab) => (
@@ -419,7 +475,7 @@ export default function IntegrationsPage() {
                       <div className="flex items-center gap-2">
                         <span className="text-sm font-semibold text-zinc-900 dark:text-white">{item.name}</span>
                         {item.isDefault && (
-                          <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+                          <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-400">
                             Default
                           </span>
                         )}
@@ -441,6 +497,7 @@ export default function IntegrationsPage() {
                         type="button"
                         onClick={() => handleSetDefault(item.id)}
                         disabled={settingDefaultId === item.id}
+                        aria-label={`Set ${item.name} as default provider`}
                         className="rounded-lg border border-[#E4E2DA] px-2.5 py-1.5 text-xs text-zinc-600 hover:bg-zinc-100 disabled:opacity-50 dark:border-[#2C2C38] dark:text-zinc-300 dark:hover:bg-[#22222C]"
                         title="Set as default"
                       >
@@ -455,6 +512,7 @@ export default function IntegrationsPage() {
                       type="button"
                       onClick={() => setDeleteIntegrationTarget(item)}
                       disabled={deletingIntegrationId === item.id}
+                      aria-label={`Delete ${item.name}`}
                       className="rounded-lg border border-[#E4E2DA] p-1.5 text-zinc-400 hover:border-red-300 hover:bg-red-50 hover:text-red-600 disabled:opacity-50 dark:border-[#2C2C38] dark:hover:bg-red-950/30 dark:hover:text-red-400"
                       title="Delete"
                     >
@@ -569,7 +627,7 @@ export default function IntegrationsPage() {
                     type="button"
                     onClick={handleFetchModelsFromKey}
                     disabled={fetchingModels || !apiKey}
-                    className="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-700 hover:underline disabled:opacity-40"
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-700 hover:underline disabled:opacity-40 dark:text-indigo-400"
                   >
                     <RefreshCw className={`h-3 w-3 ${fetchingModels ? "animate-spin" : ""}`} />
                     {fetchingModels ? "Fetching..." : "Fetch from Key"}
@@ -590,18 +648,26 @@ export default function IntegrationsPage() {
                 label="Set as default provider"
               />
 
-              <button
-                type="submit"
-                disabled={addingIntegration}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-indigo-700 disabled:opacity-50"
-              >
-                {addingIntegration ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Plus className="h-4 w-4" />
+              <div className="flex items-center gap-2.5">
+                {integrationSavedNotice && (
+                  <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                    <Check className="h-3.5 w-3.5" />
+                    {integrationSavedNotice}
+                  </span>
                 )}
-                {addingIntegration ? "Saving..." : "Save Provider"}
-              </button>
+                <button
+                  type="submit"
+                  disabled={addingIntegration}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-indigo-700 disabled:opacity-50"
+                >
+                  {addingIntegration ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Plus className="h-4 w-4" />
+                  )}
+                  {addingIntegration ? "Saving..." : "Save Provider"}
+                </button>
+              </div>
             </div>
           </form>
         </div>
@@ -621,12 +687,24 @@ export default function IntegrationsPage() {
                 New Tool
               </button>
             </div>
-            <CustomInput
-              value={toolSearch}
-              onChange={setToolSearch}
-              placeholder="Filter tools by name..."
-              icon={<Search className="h-3.5 w-3.5" />}
-            />
+            <div className="relative">
+              <CustomInput
+                value={toolSearch}
+                onChange={setToolSearch}
+                placeholder="Filter tools by name..."
+                icon={<Search className="h-3.5 w-3.5" />}
+              />
+              {toolSearch && (
+                <button
+                  type="button"
+                  onClick={() => setToolSearch("")}
+                  aria-label="Clear tool search"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-white/[0.06] dark:hover:text-zinc-200"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
             <InfiniteScrollList
               items={tools.filter(
                 (t) =>
@@ -651,7 +729,15 @@ export default function IntegrationsPage() {
                 const hasToken = Boolean(cfg.headers?.Authorization || cfg.headers?.authorization);
                 return (
                   <div
+                    role={t.type !== "BUILTIN" ? "button" : undefined}
+                    tabIndex={t.type !== "BUILTIN" ? 0 : undefined}
                     onClick={() => startEditTool(t)}
+                    onKeyDown={(e) => {
+                      if (t.type !== "BUILTIN" && (e.key === "Enter" || e.key === " ")) {
+                        e.preventDefault();
+                        startEditTool(t);
+                      }
+                    }}
                     className={`canvas-card flex items-center justify-between rounded-2xl p-4 transition ${
                       t.type !== "BUILTIN" ? "cursor-pointer hover:border-indigo-400" : ""
                     } ${
@@ -710,6 +796,7 @@ export default function IntegrationsPage() {
                         </span>
                         <button
                           type="button"
+                          aria-label={`Delete tool ${t.name}`}
                           onClick={(e) => {
                             e.stopPropagation();
                             setDeleteToolTarget(t);
@@ -757,7 +844,7 @@ export default function IntegrationsPage() {
               )}
             </div>
 
-            {!editingToolId && (
+            <SpringCollapse open={!editingToolId}>
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
               <button
                 type="button"
@@ -822,7 +909,7 @@ export default function IntegrationsPage() {
                 );
               })}
               </div>
-            )}
+            </SpringCollapse>
 
             <div className="grid gap-3.5 sm:grid-cols-2">
               <CustomInput

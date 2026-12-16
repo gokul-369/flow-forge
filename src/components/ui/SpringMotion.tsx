@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { animated, useSpring, useTransition } from "@react-spring/web";
 
 export function SpringFadeIn({
@@ -63,6 +63,8 @@ export function SpringModal({
         }}
       >
         <animated.div
+          role="dialog"
+          aria-modal="true"
           style={{
             borderRadius: style.radius.to((r) => `${r}px`),
             transform: style.scale.to((s) => `scale(${s}) translateY(${style.y.get()}px)`),
@@ -118,6 +120,8 @@ export function SpringDrawer({
         }}
       >
         <animated.div
+          role="dialog"
+          aria-modal="true"
           style={{
             transform: style.x.to((x) => `translateX(${x}%) scale(${style.scale.get()})`),
           }}
@@ -208,5 +212,175 @@ export function SpringTabs({
         );
       })}
     </div>
+  );
+}
+
+export interface SpringMotionConfig {
+  mass?: number;
+  tension?: number;
+  friction?: number;
+}
+
+const DEFAULT_HEIGHT_CONFIG: SpringMotionConfig = {
+  mass: 0.85,
+  tension: 280,
+  friction: 26,
+};
+
+/**
+ * Smoothly animates container height whenever its children resize.
+ * Switches to `height: auto` and `overflow: visible` at rest so non-portaled
+ * dropdowns (such as CustomSelect) are never clipped.
+ */
+export function SpringHeight({
+  children,
+  className = "",
+  config = DEFAULT_HEIGHT_CONFIG,
+}: {
+  children: ReactNode;
+  className?: string;
+  config?: SpringMotionConfig;
+}) {
+  const innerRef = useRef<HTMLDivElement | null>(null);
+  const lastHeightRef = useRef<number | null>(null);
+  const [height, setHeight] = useState<number | null>(null);
+  const [isSettled, setIsSettled] = useState(true);
+
+  useLayoutEffect(() => {
+    const el = innerRef.current;
+    if (!el) return;
+
+    const measure = () => {
+      const next = el.getBoundingClientRect().height;
+      if (lastHeightRef.current === null) {
+        lastHeightRef.current = next;
+        setHeight(next);
+        return;
+      }
+      if (Math.abs(next - lastHeightRef.current) > 0.5) {
+        lastHeightRef.current = next;
+        setIsSettled(false);
+        setHeight(next);
+      }
+    };
+
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const springStyle = useSpring({
+    height: height ?? 0,
+    immediate: height === null,
+    config,
+    onRest: () => setIsSettled(true),
+  });
+
+  return (
+    <animated.div
+      style={{
+        height: isSettled || height === null ? "auto" : springStyle.height,
+        overflow: isSettled || height === null ? "visible" : "hidden",
+      }}
+      className={className}
+    >
+      <div ref={innerRef}>{children}</div>
+    </animated.div>
+  );
+}
+
+/**
+ * Smoothly expands and collapses conditional content (height + opacity) using
+ * ResizeObserver + @react-spring/web. Switches to `overflow: visible` and
+ * `height: auto` at rest when open so dropdowns inside are never clipped.
+ */
+export function SpringCollapse({
+  open,
+  children,
+  className = "",
+  innerClassName = "",
+  unmountOnExit = false,
+  animateOpacity = true,
+  config = DEFAULT_HEIGHT_CONFIG,
+}: {
+  open: boolean;
+  children: ReactNode;
+  className?: string;
+  innerClassName?: string;
+  unmountOnExit?: boolean;
+  animateOpacity?: boolean;
+  config?: SpringMotionConfig;
+}) {
+  const innerRef = useRef<HTMLDivElement | null>(null);
+  const hasMountedRef = useRef(false);
+  const [shouldRender, setShouldRender] = useState(open || !unmountOnExit);
+  const [measuredHeight, setMeasuredHeight] = useState<number>(0);
+  const [isSettled, setIsSettled] = useState(true);
+
+  useEffect(() => {
+    if (open && !shouldRender) {
+      setShouldRender(true);
+    }
+  }, [open, shouldRender]);
+
+  useLayoutEffect(() => {
+    if (!shouldRender) return;
+    const el = innerRef.current;
+    if (!el) return;
+
+    const updateHeight = () => {
+      const next = el.getBoundingClientRect().height;
+      setMeasuredHeight((prev) => (Math.abs(prev - next) > 0.5 ? next : prev));
+    };
+
+    updateHeight();
+    const ro = new ResizeObserver(updateHeight);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [shouldRender]);
+
+  useEffect(() => {
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      return;
+    }
+    setIsSettled(false);
+  }, [open]);
+
+  const springStyle = useSpring({
+    height: open ? measuredHeight : 0,
+    opacity: animateOpacity ? (open ? 1 : 0) : 1,
+    immediate: !hasMountedRef.current,
+    config,
+    onRest: () => {
+      setIsSettled(true);
+      if (!open && unmountOnExit) {
+        setShouldRender(false);
+      }
+    },
+  });
+
+  if (!shouldRender) {
+    return null;
+  }
+
+  const settledOpen = open && isSettled;
+
+  return (
+    <animated.div
+      aria-hidden={!open}
+      style={{
+        height: settledOpen ? "auto" : springStyle.height,
+        opacity: animateOpacity ? springStyle.opacity : 1,
+        overflow: settledOpen ? "visible" : "hidden",
+        pointerEvents: open ? "auto" : "none",
+      }}
+      className={className}
+    >
+      <div ref={innerRef} className={innerClassName}>
+        {children}
+      </div>
+    </animated.div>
   );
 }

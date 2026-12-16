@@ -1,13 +1,32 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+
+const templateRequestSchema = z.object({
+  templateId: z.enum(["code-review", "triage-router"]).default("code-review"),
+});
 
 export async function POST(req: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const body = await req.json().catch(() => ({}));
-  const templateId = String(body.templateId ?? "");
+  let rawBody: unknown = {};
+  try {
+    const text = await req.text();
+    if (text.trim()) rawBody = JSON.parse(text);
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON request body" }, { status: 400 });
+  }
+
+  const parsed = templateRequestSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "Validation failed", details: parsed.error.flatten() },
+      { status: 400 }
+    );
+  }
+  const templateId = parsed.data.templateId;
 
   const defaultInt = await prisma.aiIntegration.findFirst({
     where: { userId: user.id },

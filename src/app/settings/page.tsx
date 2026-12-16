@@ -22,7 +22,8 @@ import { useAppDispatch, useAppSelector } from "@/store";
 import { logoutStudio, setUser } from "@/store/studioSlice";
 import { CustomInput } from "@/components/ui/CustomInput";
 import { CustomCheckbox } from "@/components/ui/CustomCheckbox";
-import { SpringFadeIn } from "@/components/ui/SpringMotion";
+import { SpringCollapse, SpringFadeIn } from "@/components/ui/SpringMotion";
+import { GitHubIcon, GoogleIcon } from "@/components/icons/BrandIcons";
 
 export default function SettingsPage() {
   const dispatch = useAppDispatch();
@@ -46,6 +47,7 @@ export default function SettingsPage() {
 
   // Studio preferences
   const [autoLiveRuns, setAutoLiveRuns] = useState(true);
+  const [exportedNotice, setExportedNotice] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -57,8 +59,16 @@ export default function SettingsPage() {
   }, [user]);
 
   useEffect(() => {
-    setDarkMode(document.documentElement.classList.contains("dark"));
+    const syncTheme = () => setDarkMode(document.documentElement.classList.contains("dark"));
+    syncTheme();
     setAutoLiveRuns(localStorage.getItem("ff_pref_live_runs") !== "0");
+
+    const observer = new MutationObserver(syncTheme);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class"],
+    });
+    return () => observer.disconnect();
   }, []);
 
   function updatePref(key: string, val: boolean, setter: (v: boolean) => void) {
@@ -118,6 +128,8 @@ export default function SettingsPage() {
     a.download = `flowforge-workspace-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
+    setExportedNotice(true);
+    setTimeout(() => setExportedNotice(false), 2000);
   }
 
   function applyTheme(nextDark: boolean) {
@@ -130,8 +142,14 @@ export default function SettingsPage() {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
+    reader.onerror = () => {
+      setError("Failed to read the selected image file.");
+    };
     reader.onload = () => {
       const img = new Image();
+      img.onerror = () => {
+        setError("Unsupported or corrupted image file. Please choose a valid PNG or JPEG.");
+      };
       img.onload = () => {
         const size = 160;
         const canvas = document.createElement("canvas");
@@ -209,13 +227,30 @@ export default function SettingsPage() {
 
       {/* Profile Settings */}
       <form onSubmit={handleSaveProfile} className="canvas-card space-y-5 rounded-2xl p-6">
-        <div className="flex items-center justify-between border-b border-[#EFECE6] pb-4 dark:border-[#2C2C38]">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EFECE6] pb-4 dark:border-[#2C2C38]">
           <div className="flex items-center gap-2.5">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-400">
               <User className="h-4 w-4" />
             </span>
             <div>
-              <h2 className="text-sm font-semibold text-zinc-900 dark:text-white">Your Profile</h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm font-semibold text-zinc-900 dark:text-white">Your Profile</h2>
+                {(user?.authProvider === "google" || user?.authProvider === "github") && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
+                    {user.authProvider === "google" ? (
+                      <>
+                        <GoogleIcon className="h-3 w-3 shrink-0" />
+                        Google SSO
+                      </>
+                    ) : (
+                      <>
+                        <GitHubIcon className="h-3 w-3 shrink-0 fill-current" />
+                        GitHub SSO
+                      </>
+                    )}
+                  </span>
+                )}
+              </div>
               <p className="text-xs text-zinc-500 dark:text-zinc-400">
                 Personalize your name and profile photo
               </p>
@@ -238,11 +273,13 @@ export default function SettingsPage() {
           </button>
         </div>
 
-        {error && (
-          <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
-            {error}
-          </div>
-        )}
+        <SpringCollapse open={Boolean(error)} unmountOnExit>
+          {error && (
+            <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+              {error}
+            </div>
+          )}
+        </SpringCollapse>
 
         {/* Avatar Upload */}
         <div className="flex flex-wrap items-center gap-4">
@@ -328,6 +365,7 @@ export default function SettingsPage() {
         <div className="grid gap-3 sm:grid-cols-2">
           <button
             type="button"
+            aria-pressed={!darkMode}
             onClick={() => applyTheme(false)}
             className={`flex items-center gap-3 rounded-xl border p-4 text-left transition ${
               !darkMode
@@ -350,6 +388,7 @@ export default function SettingsPage() {
 
           <button
             type="button"
+            aria-pressed={darkMode}
             onClick={() => applyTheme(true)}
             className={`flex items-center gap-3 rounded-xl border p-4 text-left transition ${
               darkMode
@@ -420,7 +459,7 @@ export default function SettingsPage() {
 
       {/* Security & Change Password */}
       <form onSubmit={handleChangePassword} className="canvas-card space-y-5 rounded-2xl p-6">
-        <div className="flex items-center justify-between border-b border-[#EFECE6] pb-4 dark:border-[#2C2C38]">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EFECE6] pb-4 dark:border-[#2C2C38]">
           <div className="flex items-center gap-2.5">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-400">
               <ShieldCheck className="h-4 w-4" />
@@ -450,17 +489,19 @@ export default function SettingsPage() {
           </button>
         </div>
 
-        {passwordError && (
-          <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
-            {passwordError}
-          </div>
-        )}
+        <SpringCollapse open={Boolean(passwordError)} unmountOnExit>
+          {passwordError && (
+            <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+              {passwordError}
+            </div>
+          )}
+        </SpringCollapse>
 
-        {passwordSaved && (
+        <SpringCollapse open={passwordSaved} unmountOnExit>
           <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
             Your password has been updated successfully.
           </div>
-        )}
+        </SpringCollapse>
 
         <div className="grid gap-4 sm:grid-cols-3">
           <CustomInput
@@ -494,7 +535,7 @@ export default function SettingsPage() {
 
       {/* Studio Execution & Export */}
       <section className="canvas-card space-y-5 rounded-2xl p-6">
-        <div className="flex items-center justify-between border-b border-[#EFECE6] pb-4 dark:border-[#2C2C38]">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EFECE6] pb-4 dark:border-[#2C2C38]">
           <div className="flex items-center gap-2.5">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/15 dark:text-sky-400">
               <SlidersHorizontal className="h-4 w-4" />
@@ -514,8 +555,12 @@ export default function SettingsPage() {
             onClick={handleExportWorkspace}
             className="canvas-subcard inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-medium text-zinc-700 hover:border-indigo-400 dark:text-zinc-200 cursor-pointer"
           >
-            <Download className="h-3.5 w-3.5" />
-            Export JSON
+            {exportedNotice ? (
+              <Check className="h-3.5 w-3.5 text-emerald-500" />
+            ) : (
+              <Download className="h-3.5 w-3.5" />
+            )}
+            {exportedNotice ? "Exported" : "Export JSON"}
           </button>
         </div>
 

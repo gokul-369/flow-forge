@@ -1,6 +1,34 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { validateWorkflowGraph } from "@/lib/engine/validate-graph";
+import { extractWorkflowPrerequisites } from "@/lib/marketplace";
+import type { FlowEdge, FlowNode } from "@/lib/types";
+
+const flowNodeSchema = z.object({
+  id: z.string().min(1),
+  type: z.enum(["trigger", "agent", "condition", "tool", "output"]),
+  position: z.object({ x: z.number(), y: z.number() }),
+  data: z.record(z.string(), z.unknown()),
+});
+
+const flowEdgeSchema = z.object({
+  id: z.string().min(1),
+  source: z.string().min(1),
+  target: z.string().min(1),
+  sourceHandle: z.string().nullable().optional(),
+  targetHandle: z.string().nullable().optional(),
+  label: z.string().optional(),
+});
+
+const patchFlowSchema = z.object({
+  name: z.string().min(1).optional(),
+  description: z.string().nullable().optional(),
+  nodes: z.array(flowNodeSchema).optional(),
+  edges: z.array(flowEdgeSchema).optional(),
+  viewport: z.record(z.string(), z.unknown()).nullable().optional(),
+});
 
 export async function GET(
   _req: Request,
@@ -39,17 +67,44 @@ export async function PATCH(
     return NextResponse.json({ error: "Workflow not found" }, { status: 404 });
   }
 
-  const body = await req.json();
+  let rawBody: unknown;
+  try {
+    rawBody = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON request body" }, { status: 400 });
+  }
+
+  const parsed = patchFlowSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "Validation failed", details: parsed.error.flatten() },
+      { status: 400 }
+    );
+  }
+
+  const body = parsed.data;
+  let recomputedPrerequisites: object | undefined;
+  if (body.nodes !== undefined || body.edges !== undefined) {
+    const nextNodes = (body.nodes ?? existing.nodes) as unknown as FlowNode[];
+    const nextEdges = (body.edges ?? existing.edges) as unknown as FlowEdge[];
+    const validation = validateWorkflowGraph(nextNodes, nextEdges);
+    if (!validation.valid) {
+      return NextResponse.json({ error: validation.error }, { status: 400 });
+    }
+    if (existing.isPublic && body.nodes !== undefined) {
+      recomputedPrerequisites = (await extractWorkflowPrerequisites(nextNodes)) as object;
+    }
+  }
+
   const updated = await prisma.workflow.update({
     where: { id },
     data: {
-      ...(typeof body.name === "string" ? { name: body.name } : {}),
-      ...(typeof body.description === "string" || body.description === null
-        ? { description: body.description }
-        : {}),
-      ...(Array.isArray(body.nodes) ? { nodes: body.nodes as object } : {}),
-      ...(Array.isArray(body.edges) ? { edges: body.edges as object } : {}),
+      ...(body.name !== undefined ? { name: body.name } : {}),
+      ...(body.description !== undefined ? { description: body.description } : {}),
+      ...(body.nodes !== undefined ? { nodes: body.nodes as object } : {}),
+      ...(body.edges !== undefined ? { edges: body.edges as object } : {}),
       ...(body.viewport !== undefined ? { viewport: body.viewport as object } : {}),
+      ...(recomputedPrerequisites !== undefined ? { prerequisites: recomputedPrerequisites } : {}),
     },
   });
   return NextResponse.json(updated);

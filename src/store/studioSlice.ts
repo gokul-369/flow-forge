@@ -5,6 +5,7 @@ export type StudioUser = {
   email: string;
   name: string;
   avatarUrl?: string | null;
+  authProvider?: "email" | "google" | "github" | string;
 };
 
 export type StudioTool = {
@@ -52,10 +53,22 @@ export type StudioAgent = {
   sandboxRuns?: StudioSandboxRun[];
 };
 
+export type MarketplacePrerequisites = {
+  models: string[];
+  tools: Array<{ name: string; type: string }>;
+  webhooks: string[];
+};
+
 export type StudioWorkflow = {
   id: string;
   name: string;
   description: string | null;
+  isPublic?: boolean;
+  templateCategory?: string | null;
+  templateSummary?: string | null;
+  prerequisites?: MarketplacePrerequisites | null;
+  cloneCount?: number;
+  publishedAt?: string | null;
   nodes: Array<{
     id: string;
     type: FlowNodeType;

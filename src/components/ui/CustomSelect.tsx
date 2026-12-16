@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { animated, useTransition } from "@react-spring/web";
 import { Check, ChevronDown } from "lucide-react";
 
@@ -27,6 +27,7 @@ export function CustomSelect({
   label,
   className = "",
 }: CustomSelectProps) {
+  const selectId = useId();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -36,8 +37,15 @@ export function CustomSelect({
         setOpen(false);
       }
     }
+    function handleKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpen(false);
+    }
     document.addEventListener("mousedown", handleOutside);
-    return () => document.removeEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleKey);
+    };
   }, []);
 
   const transitions = useTransition(open, {
@@ -52,13 +60,19 @@ export function CustomSelect({
   return (
     <div ref={ref} className={`space-y-1.5 ${className}`}>
       {label && (
-        <label className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+        <label
+          htmlFor={selectId}
+          className="block text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
+        >
           {label}
         </label>
       )}
       <div className="relative">
         <button
+          id={selectId}
           type="button"
+          aria-haspopup="listbox"
+          aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
           className={`flex w-full items-center justify-between gap-2 rounded-xl border bg-white px-3.5 py-2 text-left text-sm transition-all dark:bg-[#14141A] ${
             open
@@ -83,6 +97,7 @@ export function CustomSelect({
         {transitions((style, isOpen) =>
           isOpen ? (
             <animated.div
+              role="listbox"
               style={{
                 opacity: style.opacity,
                 transform: style.y.to((y) => `translateY(${y}px) scale(${style.scale.get()})`),
@@ -97,6 +112,8 @@ export function CustomSelect({
                 return (
                   <button
                     type="button"
+                    role="option"
+                    aria-selected={isSelected}
                     key={opt.value}
                     onClick={() => {
                       onChange(opt.value);
