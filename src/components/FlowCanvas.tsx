@@ -61,6 +61,7 @@ import { CodeBlock, FormattedOutput } from "@/components/ui/CodeBlock";
 import { useAppDispatch, useAppSelector } from "@/store";
 import {
   addTool,
+  invalidateMarketplace,
   invalidateRuns,
   removeFlow,
   upsertFlow,
@@ -579,8 +580,10 @@ export function FlowCanvas() {
         );
         return;
       }
+      const wasPublic = Boolean(selectedFlow?.isPublic);
       const remaining = flows.filter((f) => f.id !== selectedFlowId);
       dispatch(removeFlow(selectedFlowId));
+      if (wasPublic) dispatch(invalidateMarketplace());
       setIsDirty(false);
       if (remaining[0]) {
         loadFlowIntoCanvas(remaining[0]);
@@ -636,6 +639,7 @@ export function FlowCanvas() {
         return;
       }
       dispatch(upsertFlow(data as StudioWorkflow));
+      dispatch(invalidateMarketplace());
       setPublishModalOpen(false);
     } catch {
       setPublishError("Network error while updating template visibility.");

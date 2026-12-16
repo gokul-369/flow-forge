@@ -59,6 +59,23 @@ export type MarketplacePrerequisites = {
   webhooks: string[];
 };
 
+export type MarketplaceTemplate = {
+  id: string;
+  name: string;
+  description: string | null;
+  templateCategory: string | null;
+  templateSummary: string | null;
+  prerequisites: MarketplacePrerequisites | null;
+  cloneCount: number;
+  publishedAt: string | null;
+  nodeCount: number;
+  nodeTypes: string[];
+  author: {
+    name: string;
+    avatarUrl: string | null;
+  };
+};
+
 export type StudioWorkflow = {
   id: string;
   name: string;
@@ -145,6 +162,10 @@ interface StudioState {
   sbHasMore: boolean;
   wfTotal: number | null;
   sbTotal: number | null;
+  marketplaceTemplates: MarketplaceTemplate[];
+  marketplaceHydrated: boolean;
+  marketplaceStatus: "idle" | "loading" | "ready" | "error";
+  marketplaceError: string | null;
   metrics: StudioMetrics;
   status: "idle" | "loading" | "ready" | "error";
   initialized: boolean;
@@ -164,10 +185,45 @@ const initialState: StudioState = {
   sbHasMore: true,
   wfTotal: null,
   sbTotal: null,
+  marketplaceTemplates: [],
+  marketplaceHydrated: false,
+  marketplaceStatus: "idle",
+  marketplaceError: null,
   metrics: { totalRuns: 0, successRate: 100, avgLatencyMs: 0, totalTokens: 0 },
   status: "idle",
   initialized: false,
 };
+
+export const fetchMarketplaceTemplates = createAsyncThunk<
+  MarketplaceTemplate[],
+  { force?: boolean } | undefined,
+  { rejectValue: string }
+>(
+  "studio/fetchMarketplace",
+  async (_arg, { rejectWithValue }) => {
+    try {
+      const res = await fetch("/api/marketplace");
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return rejectWithValue(
+          typeof data?.error === "string"
+            ? data.error
+            : `Failed to load marketplace (${res.status}).`
+        );
+      }
+      return Array.isArray(data?.templates) ? (data.templates as MarketplaceTemplate[]) : [];
+    } catch {
+      return rejectWithValue("Network error while loading marketplace templates.");
+    }
+  },
+  {
+    condition: (arg, { getState }) => {
+      if (arg?.force) return true;
+      const state = getState() as { studio: StudioState };
+      return !state.studio.marketplaceHydrated && state.studio.marketplaceStatus !== "loading";
+    },
+  }
+);
 
 export const fetchStudioData = createAsyncThunk(
   "studio/fetchAll",
@@ -212,6 +268,10 @@ const studioSlice = createSlice({
       state.sbHasMore = true;
       state.wfTotal = null;
       state.sbTotal = null;
+      state.marketplaceTemplates = [];
+      state.marketplaceHydrated = false;
+      state.marketplaceStatus = "idle";
+      state.marketplaceError = null;
       state.initialized = false;
       state.status = "idle";
     },
@@ -331,6 +391,15 @@ const studioSlice = createSlice({
     invalidateRuns(state) {
       state.runsHydrated = false;
     },
+    invalidateMarketplace(state) {
+      state.marketplaceHydrated = false;
+    },
+    incrementTemplateCloneCount(state, action: PayloadAction<string>) {
+      const target = state.marketplaceTemplates.find((t) => t.id === action.payload);
+      if (target) {
+        target.cloneCount += 1;
+      }
+    },
   },
   extraReducers: (builder) => {
     builder
@@ -364,6 +433,21 @@ const studioSlice = createSlice({
         } else {
           state.status = "error";
         }
+      })
+      .addCase(fetchMarketplaceTemplates.pending, (state) => {
+        state.marketplaceStatus = "loading";
+        state.marketplaceError = null;
+      })
+      .addCase(fetchMarketplaceTemplates.fulfilled, (state, action) => {
+        state.marketplaceTemplates = action.payload;
+        state.marketplaceHydrated = true;
+        state.marketplaceStatus = "ready";
+        state.marketplaceError = null;
+      })
+      .addCase(fetchMarketplaceTemplates.rejected, (state, action) => {
+        state.marketplaceStatus = "error";
+        state.marketplaceError =
+          action.payload ?? "Network error while loading marketplace templates.";
       });
   },
 });
@@ -385,6 +469,8 @@ export const {
   appendWorkflowRuns,
   appendSandboxRuns,
   invalidateRuns,
+  invalidateMarketplace,
+  incrementTemplateCloneCount,
 } = studioSlice.actions;
 
 export default studioSlice.reducer;

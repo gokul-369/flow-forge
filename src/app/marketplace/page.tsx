@@ -11,6 +11,7 @@ import {
   Globe,
   Loader2,
   Play,
+  RefreshCw,
   Search,
   Sparkles,
   Store,
@@ -19,12 +20,14 @@ import {
   Wrench,
   X,
 } from "lucide-react";
-import { useAppDispatch } from "@/store";
+import { useAppDispatch, useAppSelector } from "@/store";
 import {
+  fetchMarketplaceTemplates,
+  incrementTemplateCloneCount,
   upsertAgent,
   upsertFlow,
   upsertTool,
-  type MarketplacePrerequisites,
+  type MarketplaceTemplate,
   type StudioAgent,
   type StudioTool,
   type StudioWorkflow,
@@ -32,23 +35,6 @@ import {
 import { SpringCollapse, SpringDrawer, SpringFadeIn } from "@/components/ui/SpringMotion";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { AgentModelIcon } from "@/components/icons/BrandIcons";
-
-export type MarketplaceTemplate = {
-  id: string;
-  name: string;
-  description: string | null;
-  templateCategory: string | null;
-  templateSummary: string | null;
-  prerequisites: MarketplacePrerequisites | null;
-  cloneCount: number;
-  publishedAt: string | null;
-  nodeCount: number;
-  nodeTypes: string[];
-  author: {
-    name: string;
-    avatarUrl: string | null;
-  };
-};
 
 const CATEGORIES = [
   "All",
@@ -89,10 +75,14 @@ function nodeTypeMeta(type: string) {
 export default function MarketplacePage() {
   const router = useRouter();
   const dispatch = useAppDispatch();
+  const {
+    marketplaceTemplates: templates,
+    marketplaceHydrated,
+    marketplaceStatus,
+    marketplaceError: error,
+  } = useAppSelector((s) => s.studio);
+  const loading = !marketplaceHydrated && marketplaceStatus !== "error";
 
-  const [templates, setTemplates] = useState<MarketplaceTemplate[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [previewTemplate, setPreviewTemplate] = useState<MarketplaceTemplate | null>(null);
@@ -100,38 +90,10 @@ export default function MarketplacePage() {
   const [cloneError, setCloneError] = useState<string | null>(null);
 
   useEffect(() => {
-    let active = true;
-    async function loadMarketplace() {
-      setLoading(true);
-      setError(null);
-      try {
-        const res = await fetch("/api/marketplace");
-        if (!res.ok) {
-          const data = await res.json().catch(() => ({}));
-          if (active) {
-            setError(
-              typeof data?.error === "string"
-                ? data.error
-                : `Failed to load marketplace (${res.status}).`
-            );
-          }
-          return;
-        }
-        const data = await res.json();
-        if (active) {
-          setTemplates(Array.isArray(data?.templates) ? data.templates : []);
-        }
-      } catch {
-        if (active) setError("Network error while loading marketplace templates.");
-      } finally {
-        if (active) setLoading(false);
-      }
+    if (!marketplaceHydrated && marketplaceStatus !== "loading") {
+      void dispatch(fetchMarketplaceTemplates());
     }
-    loadMarketplace();
-    return () => {
-      active = false;
-    };
-  }, []);
+  }, [marketplaceHydrated, marketplaceStatus, dispatch]);
 
   const filteredTemplates = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -186,6 +148,7 @@ export default function MarketplacePage() {
         dispatch(upsertAgent(agent));
       }
       if (clonedFlow) {
+        dispatch(incrementTemplateCloneCount(template.id));
         dispatch(upsertFlow(clonedFlow));
         const needsWebhookSetup = clonedTools.some((t) =>
           JSON.stringify(t.config ?? {}).includes("<REPLACE_WITH_YOUR_KEY>")
@@ -219,12 +182,26 @@ export default function MarketplacePage() {
           </p>
         </div>
 
-        <div className="canvas-subcard inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold text-zinc-700 dark:text-zinc-200">
-          <Store className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
-          <span>
-            {filteredTemplates.length}{" "}
-            {filteredTemplates.length === 1 ? "Template" : "Templates"}
-          </span>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => dispatch(fetchMarketplaceTemplates({ force: true }))}
+            disabled={marketplaceStatus === "loading"}
+            className="canvas-subcard inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:border-indigo-400 disabled:opacity-60 dark:text-zinc-200"
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${marketplaceStatus === "loading" ? "animate-spin" : ""}`}
+            />
+            Refresh
+          </button>
+
+          <div className="canvas-subcard inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold text-zinc-700 dark:text-zinc-200">
+            <Store className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+            <span>
+              {filteredTemplates.length}{" "}
+              {filteredTemplates.length === 1 ? "Template" : "Templates"}
+            </span>
+          </div>
         </div>
       </div>
 
