@@ -164,6 +164,9 @@ interface StudioState {
   sbTotal: number | null;
   marketplaceTemplates: MarketplaceTemplate[];
   marketplaceHydrated: boolean;
+  marketplaceHasMore: boolean;
+  marketplaceTotal: number | null;
+  marketplaceLoadingMore: boolean;
   marketplaceStatus: "idle" | "loading" | "ready" | "error";
   marketplaceError: string | null;
   metrics: StudioMetrics;
@@ -187,6 +190,9 @@ const initialState: StudioState = {
   sbTotal: null,
   marketplaceTemplates: [],
   marketplaceHydrated: false,
+  marketplaceHasMore: false,
+  marketplaceTotal: null,
+  marketplaceLoadingMore: false,
   marketplaceStatus: "idle",
   marketplaceError: null,
   metrics: { totalRuns: 0, successRate: 100, avgLatencyMs: 0, totalTokens: 0 },
@@ -195,14 +201,14 @@ const initialState: StudioState = {
 };
 
 export const fetchMarketplaceTemplates = createAsyncThunk<
-  MarketplaceTemplate[],
+  { templates: MarketplaceTemplate[]; hasMore: boolean; total: number | null },
   { force?: boolean } | undefined,
   { rejectValue: string }
 >(
   "studio/fetchMarketplace",
   async (_arg, { rejectWithValue }) => {
     try {
-      const res = await fetch("/api/marketplace");
+      const res = await fetch("/api/marketplace?limit=12&offset=0");
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         return rejectWithValue(
@@ -211,7 +217,11 @@ export const fetchMarketplaceTemplates = createAsyncThunk<
             : `Failed to load marketplace (${res.status}).`
         );
       }
-      return Array.isArray(data?.templates) ? (data.templates as MarketplaceTemplate[]) : [];
+      return {
+        templates: Array.isArray(data?.templates) ? (data.templates as MarketplaceTemplate[]) : [],
+        hasMore: Boolean(data?.pagination?.hasMore),
+        total: typeof data?.pagination?.total === "number" ? data.pagination.total : null,
+      };
     } catch {
       return rejectWithValue("Network error while loading marketplace templates.");
     }
@@ -221,6 +231,46 @@ export const fetchMarketplaceTemplates = createAsyncThunk<
       if (arg?.force) return true;
       const state = getState() as { studio: StudioState };
       return !state.studio.marketplaceHydrated && state.studio.marketplaceStatus !== "loading";
+    },
+  }
+);
+
+export const fetchMoreMarketplaceTemplates = createAsyncThunk<
+  { templates: MarketplaceTemplate[]; hasMore: boolean; total: number | null },
+  void,
+  { rejectValue: string }
+>(
+  "studio/fetchMoreMarketplace",
+  async (_arg, { getState, rejectWithValue }) => {
+    const state = getState() as { studio: StudioState };
+    const offset = state.studio.marketplaceTemplates.length;
+    try {
+      const res = await fetch(`/api/marketplace?limit=12&offset=${offset}`);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return rejectWithValue(
+          typeof data?.error === "string"
+            ? data.error
+            : `Failed to load more templates (${res.status}).`
+        );
+      }
+      return {
+        templates: Array.isArray(data?.templates) ? (data.templates as MarketplaceTemplate[]) : [],
+        hasMore: Boolean(data?.pagination?.hasMore),
+        total: typeof data?.pagination?.total === "number" ? data.pagination.total : null,
+      };
+    } catch {
+      return rejectWithValue("Network error while loading more templates.");
+    }
+  },
+  {
+    condition: (_arg, { getState }) => {
+      const state = getState() as { studio: StudioState };
+      return (
+        state.studio.marketplaceHasMore &&
+        !state.studio.marketplaceLoadingMore &&
+        state.studio.marketplaceStatus !== "loading"
+      );
     },
   }
 );
@@ -270,6 +320,9 @@ const studioSlice = createSlice({
       state.sbTotal = null;
       state.marketplaceTemplates = [];
       state.marketplaceHydrated = false;
+      state.marketplaceHasMore = false;
+      state.marketplaceTotal = null;
+      state.marketplaceLoadingMore = false;
       state.marketplaceStatus = "idle";
       state.marketplaceError = null;
       state.initialized = false;
@@ -439,7 +492,9 @@ const studioSlice = createSlice({
         state.marketplaceError = null;
       })
       .addCase(fetchMarketplaceTemplates.fulfilled, (state, action) => {
-        state.marketplaceTemplates = action.payload;
+        state.marketplaceTemplates = action.payload.templates;
+        state.marketplaceHasMore = action.payload.hasMore;
+        state.marketplaceTotal = action.payload.total;
         state.marketplaceHydrated = true;
         state.marketplaceStatus = "ready";
         state.marketplaceError = null;
@@ -448,6 +503,23 @@ const studioSlice = createSlice({
         state.marketplaceStatus = "error";
         state.marketplaceError =
           action.payload ?? "Network error while loading marketplace templates.";
+      })
+      .addCase(fetchMoreMarketplaceTemplates.pending, (state) => {
+        state.marketplaceLoadingMore = true;
+      })
+      .addCase(fetchMoreMarketplaceTemplates.fulfilled, (state, action) => {
+        const seen = new Set(state.marketplaceTemplates.map((t) => t.id));
+        state.marketplaceTemplates.push(
+          ...action.payload.templates.filter((t) => !seen.has(t.id))
+        );
+        state.marketplaceHasMore = action.payload.hasMore;
+        state.marketplaceTotal = action.payload.total;
+        state.marketplaceLoadingMore = false;
+      })
+      .addCase(fetchMoreMarketplaceTemplates.rejected, (state, action) => {
+        state.marketplaceLoadingMore = false;
+        state.marketplaceError =
+          action.payload ?? "Network error while loading more templates.";
       });
   },
 });

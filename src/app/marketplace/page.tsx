@@ -23,6 +23,7 @@ import {
 import { useAppDispatch, useAppSelector } from "@/store";
 import {
   fetchMarketplaceTemplates,
+  fetchMoreMarketplaceTemplates,
   incrementTemplateCloneCount,
   upsertAgent,
   upsertFlow,
@@ -34,6 +35,7 @@ import {
 } from "@/store/studioSlice";
 import { SpringCollapse, SpringDrawer, SpringFadeIn } from "@/components/ui/SpringMotion";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { InfiniteScrollList } from "@/components/ui/InfiniteScrollList";
 import { AgentModelIcon } from "@/components/icons/BrandIcons";
 
 const CATEGORIES = [
@@ -78,6 +80,9 @@ export default function MarketplacePage() {
   const {
     marketplaceTemplates: templates,
     marketplaceHydrated,
+    marketplaceHasMore,
+    marketplaceTotal,
+    marketplaceLoadingMore,
     marketplaceStatus,
     marketplaceError: error,
   } = useAppSelector((s) => s.studio);
@@ -198,8 +203,16 @@ export default function MarketplacePage() {
           <div className="canvas-subcard inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold text-zinc-700 dark:text-zinc-200">
             <Store className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
             <span>
-              {filteredTemplates.length}{" "}
-              {filteredTemplates.length === 1 ? "Template" : "Templates"}
+              {(() => {
+                const displayCount =
+                  !searchQuery.trim() &&
+                  selectedCategory === "All" &&
+                  marketplaceTotal !== null &&
+                  marketplaceTotal > 0
+                    ? marketplaceTotal
+                    : filteredTemplates.length;
+                return `${displayCount} ${displayCount === 1 ? "Template" : "Templates"}`;
+              })()}
             </span>
           </div>
         </div>
@@ -259,40 +272,45 @@ export default function MarketplacePage() {
       </SpringCollapse>
 
       {/* Template Grid */}
-      {loading ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {Array.from({ length: 6 }).map((_, idx) => (
-            <div key={idx} className="canvas-card space-y-4 rounded-2xl p-5">
-              <div className="flex items-center justify-between">
-                <Skeleton className="h-5 w-20 rounded-full" />
-                <Skeleton className="h-4 w-16" />
-              </div>
-              <div className="space-y-2">
-                <Skeleton className="h-5 w-3/4" />
-                <Skeleton className="h-3 w-1/3" />
-              </div>
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-8 w-full rounded-xl" />
+      <InfiniteScrollList
+        items={filteredTemplates}
+        keyExtractor={(template) => template.id}
+        loading={loading}
+        hasMore={marketplaceHasMore}
+        loadingMore={marketplaceLoadingMore}
+        onLoadMore={() => void dispatch(fetchMoreMarketplaceTemplates())}
+        skeletonCount={6}
+        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+        renderSkeleton={(idx) => (
+          <div key={`sk-${idx}`} className="canvas-card space-y-4 rounded-2xl p-5">
+            <div className="flex items-center justify-between">
+              <Skeleton className="h-5 w-20 rounded-full" />
+              <Skeleton className="h-4 w-16" />
             </div>
-          ))}
-        </div>
-      ) : filteredTemplates.length === 0 ? (
-        <div className="canvas-card flex flex-col items-center justify-center rounded-2xl px-6 py-16 text-center">
-          <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-indigo-200 bg-indigo-50 text-indigo-600 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-400">
-            <Globe className="h-6 w-6" />
-          </span>
-          <h2 className="mt-4 text-base font-semibold text-zinc-900 dark:text-white">
-            No matching public templates
-          </h2>
-          <p className="mt-1 max-w-md text-xs text-zinc-500 dark:text-zinc-400">
-            {templates.length === 0
-              ? "No workflows have been published yet. Open any workflow in Flow Canvas and toggle it to Public Template to share it here."
-              : "Try clearing your search query or switching to a different category."}
-          </p>
-        </div>
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredTemplates.map((template) => {
+            <div className="space-y-2">
+              <Skeleton className="h-5 w-3/4" />
+              <Skeleton className="h-3 w-1/3" />
+            </div>
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-8 w-full rounded-xl" />
+          </div>
+        )}
+        emptyState={
+          <div className="canvas-card flex flex-col items-center justify-center rounded-2xl px-6 py-16 text-center">
+            <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-indigo-200 bg-indigo-50 text-indigo-600 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-400">
+              <Globe className="h-6 w-6" />
+            </span>
+            <h2 className="mt-4 text-base font-semibold text-zinc-900 dark:text-white">
+              No matching public templates
+            </h2>
+            <p className="mt-1 max-w-md text-xs text-zinc-500 dark:text-zinc-400">
+              {templates.length === 0
+                ? "No workflows have been published yet. Open any workflow in Flow Canvas and toggle it to Public Template to share it here."
+                : "Try clearing your search query or switching to a different category."}
+            </p>
+          </div>
+        }
+        renderItem={(template) => {
             const category = template.templateCategory || "General";
             const summary =
               template.templateSummary || template.description || "No description provided.";
@@ -428,9 +446,8 @@ export default function MarketplacePage() {
                 </div>
               </article>
             );
-          })}
-        </div>
-      )}
+        }}
+      />
 
       {/* Detail Preview Drawer */}
       <SpringDrawer
