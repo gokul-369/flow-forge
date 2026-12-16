@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Outfit, Space_Grotesk, JetBrains_Mono } from "next/font/google";
 import { AppShell } from "@/components/AppShell";
 import { StoreProvider } from "@/store/StoreProvider";
+import { getSessionUserFromCookie } from "@/lib/auth";
 import "./globals.css";
 
 const outfit = Outfit({
@@ -29,18 +30,23 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const sessionUser = await getSessionUserFromCookie();
+  const initialUser = sessionUser
+    ? { email: sessionUser.email, name: sessionUser.name, avatarUrl: null }
+    : null;
+
   return (
     <html
       lang="en"
       className={`${outfit.variable} ${spaceGrotesk.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full text-zinc-900 selection:bg-indigo-500/20">
-        <StoreProvider>
+      <body className="min-h-full text-zinc-900 dark:text-zinc-100 selection:bg-indigo-500/20">
+        <StoreProvider initialUser={initialUser}>
           <AppShell>{children}</AppShell>
         </StoreProvider>
       </body>

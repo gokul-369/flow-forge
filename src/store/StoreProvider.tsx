@@ -1,22 +1,45 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Provider } from "react-redux";
 import { store } from "./index";
-import { fetchStudioData } from "./studioSlice";
+import { fetchStudioData, setUser, type StudioUser } from "./studioSlice";
 
-function StudioBootstrap({ children }: { children: React.ReactNode }) {
+function StudioBootstrap({
+  initialUser,
+  children,
+}: {
+  initialUser: StudioUser | null;
+  children: React.ReactNode;
+}) {
+  const hydratedRef = useRef(false);
+  if (!hydratedRef.current) {
+    hydratedRef.current = true;
+    const state = store.getState().studio;
+    if (!state.authChecked) {
+      store.dispatch(setUser(initialUser));
+    }
+  }
+
   useEffect(() => {
-    store.dispatch(fetchStudioData());
-  }, []);
+    if (initialUser) {
+      store.dispatch(fetchStudioData());
+    }
+  }, [initialUser]);
 
   return <>{children}</>;
 }
 
-export function StoreProvider({ children }: { children: React.ReactNode }) {
+export function StoreProvider({
+  initialUser = null,
+  children,
+}: {
+  initialUser?: StudioUser | null;
+  children: React.ReactNode;
+}) {
   return (
     <Provider store={store}>
-      <StudioBootstrap>{children}</StudioBootstrap>
+      <StudioBootstrap initialUser={initialUser}>{children}</StudioBootstrap>
     </Provider>
   );
 }
