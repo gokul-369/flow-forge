@@ -21,11 +21,12 @@ function StudioBootstrap({
     }
   }
 
+  const initialEmail = initialUser?.email ?? null;
   useEffect(() => {
-    if (initialUser) {
+    if (initialEmail && !store.getState().studio.initialized) {
       store.dispatch(fetchStudioData());
     }
-  }, [initialUser]);
+  }, [initialEmail]);
 
   return <>{children}</>;
 }

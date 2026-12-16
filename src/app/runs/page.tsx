@@ -21,7 +21,7 @@ import {
   X,
   XCircle,
 } from "lucide-react";
-import { useAppSelector } from "@/store";
+import { useAppDispatch, useAppSelector } from "@/store";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { SpringFadeIn, SpringTabs } from "@/components/ui/SpringMotion";
 import { AgentModelIcon } from "@/components/icons/BrandIcons";
@@ -29,7 +29,13 @@ import { FormattedOutput, parsePayload } from "@/components/ui/CodeBlock";
 import { InfiniteScrollList } from "@/components/ui/InfiniteScrollList";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { findConnectorByToolName } from "@/lib/connectors";
-import type { StudioAgentSandboxLog, StudioWorkflowRun } from "@/store/studioSlice";
+import {
+  appendSandboxRuns,
+  appendWorkflowRuns,
+  setRunsPage,
+  type StudioAgentSandboxLog,
+  type StudioWorkflowRun,
+} from "@/store/studioSlice";
 
 const NODE_VISUAL_META: Record<
   string,
@@ -139,26 +145,62 @@ function RunsContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const filterFlowId = searchParams.get("flowId");
-  const { workflowRuns, sandboxRuns, flows, agents, tools } = useAppSelector((s) => s.studio);
-  const [tab, setTab] = useState<"workflows" | "sandbox">("workflows");
-  const [liveWorkflowRuns, setLiveWorkflowRuns] = useState<StudioWorkflowRun[] | null>(null);
-  const [liveSandboxRuns, setLiveSandboxRuns] = useState<StudioAgentSandboxLog[] | null>(null);
-  const [wfHasMore, setWfHasMore] = useState(true);
-  const [sbHasMore, setSbHasMore] = useState(true);
+  const requestedTab = searchParams.get("tab");
+  const requestedRunId = searchParams.get("runId");
+  const dispatch = useAppDispatch();
+  const {
+    workflowRuns,
+    sandboxRuns,
+    runsHydrated,
+    wfHasMore: reduxWfHasMore,
+    sbHasMore: reduxSbHasMore,
+    wfTotal: reduxWfTotal,
+    sbTotal: reduxSbTotal,
+    flows,
+    agents,
+    tools,
+    initialized,
+  } = useAppSelector((s) => s.studio);
+  const [tab, setTab] = useState<"workflows" | "sandbox">(
+    requestedTab === "sandbox" ? "sandbox" : "workflows"
+  );
+  const [filteredWorkflowRuns, setFilteredWorkflowRuns] = useState<StudioWorkflowRun[] | null>(null);
+  const [filteredWfHasMore, setFilteredWfHasMore] = useState(true);
+  const [filteredWfTotal, setFilteredWfTotal] = useState<number | null>(null);
   const [wfLoadingMore, setWfLoadingMore] = useState(false);
   const [sbLoadingMore, setSbLoadingMore] = useState(false);
-  const [wfTotal, setWfTotal] = useState<number | null>(null);
-  const [sbTotal, setSbTotal] = useState<number | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [liveWatch, setLiveWatch] = useState(true);
+
+  const wfHasMore = filterFlowId ? filteredWfHasMore : reduxWfHasMore;
+  const sbHasMore = reduxSbHasMore;
+  const wfTotal = filterFlowId ? filteredWfTotal : reduxWfTotal;
+  const sbTotal = reduxSbTotal;
+  const liveWorkflowRuns = filterFlowId ? filteredWorkflowRuns : runsHydrated ? workflowRuns : null;
+  const liveSandboxRuns = runsHydrated ? sandboxRuns : null;
 
   useEffect(() => {
     setLiveWatch(localStorage.getItem("ff_pref_live_runs") !== "0");
   }, []);
 
-  const [selectedWorkflowRunId, setSelectedWorkflowRunId] = useState<string | null>(null);
+  const [selectedWorkflowRunId, setSelectedWorkflowRunId] = useState<string | null>(
+    requestedTab !== "sandbox" ? requestedRunId : null
+  );
   const [selectedNodeStepId, setSelectedNodeStepId] = useState<string | null>(null);
-  const [selectedSandboxRunId, setSelectedSandboxRunId] = useState<string | null>(null);
+  const [selectedSandboxRunId, setSelectedSandboxRunId] = useState<string | null>(
+    requestedTab === "sandbox" ? requestedRunId : null
+  );
+
+  useEffect(() => {
+    if (requestedTab === "sandbox") {
+      setTab("sandbox");
+      if (requestedRunId) setSelectedSandboxRunId(requestedRunId);
+    } else if (requestedRunId) {
+      setTab("workflows");
+      setSelectedWorkflowRunId(requestedRunId);
+    }
+  }, [requestedTab, requestedRunId]);
 
   const allWfList = liveWorkflowRuns ?? workflowRuns;
   const hasRunning = allWfList.some((r) => r.status === "RUNNING");
@@ -168,45 +210,59 @@ function RunsContent() {
       const qs = new URLSearchParams({ limit: "15", wfOffset: "0", sbOffset: "0" });
       if (filterFlowId) qs.set("workflowId", filterFlowId);
       const res = await fetch(`/api/runs?${qs.toString()}`, { cache: "no-store" });
-      if (!res.ok) return;
+      if (!res.ok) {
+        setFetchError(`Failed to load runs (${res.status}).`);
+        return;
+      }
+      setFetchError(null);
       const data = await res.json();
       const firstWf: StudioWorkflowRun[] = data.workflowRuns ?? [];
       const firstSb: StudioAgentSandboxLog[] = data.sandboxRuns ?? [];
-      setLiveWorkflowRuns((prev) => {
-        if (!prev || prev.length <= 15) return firstWf;
-        const firstIds = new Set(firstWf.map((r) => r.id));
-        return [...firstWf, ...prev.filter((r) => !firstIds.has(r.id))];
-      });
-      setLiveSandboxRuns((prev) => {
-        if (!prev || prev.length <= 15) return firstSb;
-        const firstIds = new Set(firstSb.map((r) => r.id));
-        return [...firstSb, ...prev.filter((r) => !firstIds.has(r.id))];
-      });
-      if (data.pagination) {
-        setWfHasMore((prev) => (prev ? Boolean(data.pagination.wfHasMore) : false));
-        setSbHasMore((prev) => (prev ? Boolean(data.pagination.sbHasMore) : false));
-        setWfTotal(typeof data.pagination.wfTotal === "number" ? data.pagination.wfTotal : null);
-        setSbTotal(typeof data.pagination.sbTotal === "number" ? data.pagination.sbTotal : null);
+      if (filterFlowId) {
+        setFilteredWorkflowRuns((prev) => {
+          if (!prev || prev.length <= 15) return firstWf;
+          const firstIds = new Set(firstWf.map((r) => r.id));
+          return [...firstWf, ...prev.filter((r) => !firstIds.has(r.id))];
+        });
+        if (data.pagination) {
+          setFilteredWfHasMore(Boolean(data.pagination.wfHasMore));
+          setFilteredWfTotal(typeof data.pagination.wfTotal === "number" ? data.pagination.wfTotal : null);
+        }
+      } else {
+        dispatch(
+          setRunsPage({
+            workflowRuns: firstWf,
+            sandboxRuns: firstSb,
+            wfHasMore: data.pagination ? Boolean(data.pagination.wfHasMore) : undefined,
+            sbHasMore: data.pagination ? Boolean(data.pagination.sbHasMore) : undefined,
+            wfTotal:
+              typeof data.pagination?.wfTotal === "number" ? data.pagination.wfTotal : undefined,
+            sbTotal:
+              typeof data.pagination?.sbTotal === "number" ? data.pagination.sbTotal : undefined,
+          })
+        );
       }
     } catch {
-      // ignore transient poll error
+      setFetchError("Unable to reach the runs API. Check your connection and retry.");
     }
-  }, [filterFlowId]);
+  }, [filterFlowId, dispatch]);
 
   useEffect(() => {
-    setWfHasMore(true);
-    setSbHasMore(true);
-    setLiveWorkflowRuns(null);
-    void fetchFirstPage();
-  }, [filterFlowId, fetchFirstPage]);
+    if (filterFlowId) {
+      setFilteredWfHasMore(true);
+      setFilteredWorkflowRuns(null);
+      void fetchFirstPage();
+    } else if (!runsHydrated) {
+      void fetchFirstPage();
+    }
+  }, [filterFlowId, runsHydrated, fetchFirstPage]);
 
-  // Real-time auto-polling for in-progress runs (every 1.5s while RUNNING, 4s while Live Watch is on)
+  // Real-time auto-polling ONLY when a run is actively RUNNING
   useEffect(() => {
-    if (!liveWatch && !hasRunning) return;
-    const intervalMs = hasRunning ? 1500 : 4000;
+    if (!liveWatch || !hasRunning) return;
     const timer = setInterval(() => {
       void fetchFirstPage();
-    }, intervalMs);
+    }, 2000);
     return () => clearInterval(timer);
   }, [liveWatch, hasRunning, fetchFirstPage]);
 
@@ -227,23 +283,38 @@ function RunsContent() {
       });
       if (filterFlowId) qs.set("workflowId", filterFlowId);
       const res = await fetch(`/api/runs?${qs.toString()}`, { cache: "no-store" });
-      if (res.ok) {
-        const data = await res.json();
-        const nextItems: StudioWorkflowRun[] = data.workflowRuns ?? [];
-        setLiveWorkflowRuns((prev) => {
-          const base = prev ?? workflowRuns;
+      if (!res.ok) {
+        setFetchError(`Failed to load more workflow runs (${res.status}).`);
+        return;
+      }
+      const data = await res.json();
+      const nextItems: StudioWorkflowRun[] = data.workflowRuns ?? [];
+      const nextHasMore = Boolean(data.pagination?.wfHasMore) && nextItems.length > 0;
+      const nextTotal =
+        typeof data.pagination?.wfTotal === "number" ? data.pagination.wfTotal : undefined;
+      if (filterFlowId) {
+        setFilteredWorkflowRuns((prev) => {
+          const base = prev ?? [];
           const seen = new Set(base.map((r) => r.id));
           return [...base, ...nextItems.filter((r) => !seen.has(r.id))];
         });
-        setWfHasMore(Boolean(data.pagination?.wfHasMore) && nextItems.length > 0);
-        if (typeof data.pagination?.wfTotal === "number") {
-          setWfTotal(data.pagination.wfTotal);
-        }
+        setFilteredWfHasMore(nextHasMore);
+        if (nextTotal !== undefined) setFilteredWfTotal(nextTotal);
+      } else {
+        dispatch(
+          appendWorkflowRuns({
+            items: nextItems,
+            wfHasMore: nextHasMore,
+            wfTotal: nextTotal,
+          })
+        );
       }
+    } catch {
+      setFetchError("Network error while loading more workflow runs.");
     } finally {
       setWfLoadingMore(false);
     }
-  }, [wfLoadingMore, wfHasMore, wfList.length, filterFlowId, workflowRuns]);
+  }, [wfLoadingMore, wfHasMore, wfList.length, filterFlowId, dispatch]);
 
   const loadMoreSandbox = useCallback(async () => {
     if (sbLoadingMore || !sbHasMore) return;
@@ -255,23 +326,26 @@ function RunsContent() {
         sbOffset: String(sbList.length),
       });
       const res = await fetch(`/api/runs?${qs.toString()}`, { cache: "no-store" });
-      if (res.ok) {
-        const data = await res.json();
-        const nextItems: StudioAgentSandboxLog[] = data.sandboxRuns ?? [];
-        setLiveSandboxRuns((prev) => {
-          const base = prev ?? sandboxRuns;
-          const seen = new Set(base.map((r) => r.id));
-          return [...base, ...nextItems.filter((r) => !seen.has(r.id))];
-        });
-        setSbHasMore(Boolean(data.pagination?.sbHasMore) && nextItems.length > 0);
-        if (typeof data.pagination?.sbTotal === "number") {
-          setSbTotal(data.pagination.sbTotal);
-        }
+      if (!res.ok) {
+        setFetchError(`Failed to load more sandbox runs (${res.status}).`);
+        return;
       }
+      const data = await res.json();
+      const nextItems: StudioAgentSandboxLog[] = data.sandboxRuns ?? [];
+      dispatch(
+        appendSandboxRuns({
+          items: nextItems,
+          sbHasMore: Boolean(data.pagination?.sbHasMore) && nextItems.length > 0,
+          sbTotal:
+            typeof data.pagination?.sbTotal === "number" ? data.pagination.sbTotal : undefined,
+        })
+      );
+    } catch {
+      setFetchError("Network error while loading more sandbox runs.");
     } finally {
       setSbLoadingMore(false);
     }
-  }, [sbLoadingMore, sbHasMore, sbList.length, sandboxRuns]);
+  }, [sbLoadingMore, sbHasMore, sbList.length, dispatch]);
   const filteredFlowName = filterFlowId
     ? flows.find((f) => f.id === filterFlowId)?.name ?? "Selected Flow"
     : null;
@@ -389,16 +463,6 @@ function RunsContent() {
               },
             ]}
           />
-          {filterFlowId && (
-            <button
-              type="button"
-              onClick={() => router.replace("/runs")}
-              className="canvas-card inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium text-indigo-600 hover:border-indigo-400 dark:text-indigo-400"
-            >
-              <X className="h-3.5 w-3.5" />
-              Reset Filter
-            </button>
-          )}
           <button
             type="button"
             onClick={() => setLiveWatch((v) => !v)}
@@ -428,6 +492,19 @@ function RunsContent() {
         </div>
       </div>
 
+      {fetchError && (
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+          <span>{fetchError}</span>
+          <button
+            type="button"
+            onClick={handleRefresh}
+            className="shrink-0 font-semibold underline hover:opacity-80"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
       {/* Master-Detail Split Layout */}
       {tabTransition((style, currentTab) => (
         <animated.div
@@ -438,7 +515,19 @@ function RunsContent() {
           className="flex min-h-0 flex-1 flex-col gap-5 lg:flex-row lg:overflow-hidden"
         >
           {currentTab === "workflows" ? (
-            wfList.length === 0 ? (
+            !initialized || (liveWorkflowRuns === null && wfList.length === 0) ? (
+              <div className="canvas-card flex flex-1 flex-col gap-3 rounded-2xl p-6">
+                {[0, 1, 2, 3].map((i) => (
+                  <div key={i} className="canvas-subcard space-y-2.5 rounded-xl p-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <Skeleton className="h-4 w-36" />
+                      <Skeleton className="h-4 w-20 rounded-full" />
+                    </div>
+                    <Skeleton className="h-3 w-48" />
+                  </div>
+                ))}
+              </div>
+            ) : wfList.length === 0 ? (
               <div className="canvas-card flex flex-1 flex-col items-center justify-center rounded-2xl p-12 text-center">
                 <Activity className="mb-3 h-8 w-8 text-zinc-400" />
                 <p className="text-sm font-medium text-zinc-700 dark:text-zinc-200">
@@ -468,7 +557,7 @@ function RunsContent() {
                       className="space-y-2"
                       endMessage={wfList.length > 5 ? "All runs loaded" : undefined}
                       renderSkeleton={() => (
-                        <div className="rounded-xl border border-[#E4E2DA] bg-white p-3.5 dark:border-[#2C2C38] dark:bg-[#14141A] space-y-2.5">
+                        <div className="canvas-subcard space-y-2.5 rounded-xl p-3.5">
                           <div className="flex items-center justify-between gap-2">
                             <Skeleton className="h-4 w-36" />
                             <Skeleton className="h-4 w-20 rounded-full" />
@@ -496,8 +585,8 @@ function RunsContent() {
                             }}
                             className={`relative w-full rounded-xl border p-3.5 text-left transition-all ${
                               active
-                                ? "border-indigo-500/60 bg-white shadow-xs dark:border-indigo-500/60 dark:bg-[#191A22]"
-                                : "border-[#E4E2DA] bg-white hover:border-indigo-400 dark:border-[#2C2C38] dark:bg-[#14141A] dark:hover:border-indigo-500/60"
+                                ? "canvas-card border-indigo-500/60 shadow-xs"
+                                : "canvas-subcard hover:border-indigo-400 dark:hover:border-indigo-500/60"
                             }`}
                           >
                             {active && (
@@ -727,13 +816,25 @@ function RunsContent() {
                         }
                         value={activeNodeStep.output}
                         error={activeNodeStep.error}
-                        maxHeight="flex-1"
+                        maxHeight="max-h-[420px] lg:max-h-none lg:flex-1"
                       />
                     )}
                   </section>
                 )}
               </>
             )
+          ) : !initialized || (liveSandboxRuns === null && sbList.length === 0) ? (
+            <div className="canvas-card flex flex-1 flex-col gap-3 rounded-2xl p-6">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="canvas-subcard space-y-2 rounded-xl p-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <Skeleton className="h-4 w-32" />
+                    <Skeleton className="h-3.5 w-3.5 rounded-full" />
+                  </div>
+                  <Skeleton className="h-3 w-48" />
+                </div>
+              ))}
+            </div>
           ) : sbList.length === 0 ? (
             <div className="canvas-card flex flex-1 flex-col items-center justify-center rounded-2xl p-12 text-center">
               <Bot className="mb-3 h-8 w-8 text-zinc-400" />
@@ -762,7 +863,7 @@ function RunsContent() {
                     className="space-y-2"
                     endMessage={sbList.length > 5 ? "All sandbox runs loaded" : undefined}
                     renderSkeleton={() => (
-                      <div className="rounded-xl border border-[#E4E2DA] bg-white p-3.5 dark:border-[#2C2C38] dark:bg-[#14141A] space-y-2">
+                      <div className="canvas-subcard space-y-2 rounded-xl p-3.5">
                         <div className="flex items-center justify-between gap-2">
                           <Skeleton className="h-4 w-32" />
                           <Skeleton className="h-3.5 w-3.5 rounded-full" />
@@ -779,8 +880,8 @@ function RunsContent() {
                           onClick={() => setSelectedSandboxRunId(run.id)}
                           className={`relative w-full rounded-xl border p-3.5 text-left transition-all ${
                             active
-                              ? "border-indigo-500/60 bg-white shadow-xs dark:border-indigo-500/60 dark:bg-[#191A22]"
-                              : "border-[#E4E2DA] bg-white hover:border-indigo-400 dark:border-[#2C2C38] dark:bg-[#14141A] dark:hover:border-indigo-500/60"
+                              ? "canvas-card border-indigo-500/60 shadow-xs"
+                              : "canvas-subcard hover:border-indigo-400 dark:hover:border-indigo-500/60"
                           }`}
                         >
                           {active && (

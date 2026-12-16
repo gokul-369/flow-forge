@@ -7,7 +7,9 @@ import { maskApiKey } from "@/lib/crypto";
 export async function GET() {
   const [, user] = await Promise.all([ensureSeeded(), getCurrentUser()]);
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const res = NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    res.cookies.delete("ff_session");
+    return res;
   }
 
   const wfWhere = { workflow: { userId: user.id } };

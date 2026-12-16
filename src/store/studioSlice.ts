@@ -34,6 +34,7 @@ export type StudioSandboxRun = {
   toolCalls: ToolCallRecord[] | null;
   tokensUsed: number | null;
   durationMs: number | null;
+  isSimulated?: boolean;
   status: string;
   createdAt: string;
 };
@@ -85,6 +86,8 @@ export type StudioWorkflowRun = {
   input: unknown;
   output: unknown;
   error: string | null;
+  totalTokens?: number | null;
+  durationMs?: number | null;
   startedAt: string;
   completedAt: string | null;
   workflow?: { id: string; name: string };
@@ -95,8 +98,10 @@ export type StudioWorkflowRun = {
     status: string;
     durationMs: number | null;
     tokensUsed: number | null;
+    input?: unknown;
     output: unknown;
     error: string | null;
+    isSimulated?: boolean;
   }>;
 };
 
@@ -107,6 +112,7 @@ export type StudioAgentSandboxLog = {
   output: string | null;
   tokensUsed: number | null;
   durationMs: number | null;
+  isSimulated?: boolean;
   status: string;
   createdAt: string;
   agent?: { id: string; name: string; model: string };
@@ -121,6 +127,11 @@ interface StudioState {
   integrations: StudioIntegration[];
   workflowRuns: StudioWorkflowRun[];
   sandboxRuns: StudioAgentSandboxLog[];
+  runsHydrated: boolean;
+  wfHasMore: boolean;
+  sbHasMore: boolean;
+  wfTotal: number | null;
+  sbTotal: number | null;
   metrics: StudioMetrics;
   status: "idle" | "loading" | "ready" | "error";
   initialized: boolean;
@@ -135,6 +146,11 @@ const initialState: StudioState = {
   integrations: [],
   workflowRuns: [],
   sandboxRuns: [],
+  runsHydrated: false,
+  wfHasMore: true,
+  sbHasMore: true,
+  wfTotal: null,
+  sbTotal: null,
   metrics: { totalRuns: 0, successRate: 100, avgLatencyMs: 0, totalTokens: 0 },
   status: "idle",
   initialized: false,
@@ -176,6 +192,13 @@ const studioSlice = createSlice({
       state.flows = [];
       state.tools = [];
       state.integrations = [];
+      state.workflowRuns = [];
+      state.sandboxRuns = [];
+      state.runsHydrated = false;
+      state.wfHasMore = true;
+      state.sbHasMore = true;
+      state.wfTotal = null;
+      state.sbTotal = null;
       state.initialized = false;
       state.status = "idle";
     },
@@ -230,6 +253,71 @@ const studioSlice = createSlice({
     removeTool(state, action: PayloadAction<string>) {
       state.tools = state.tools.filter((t) => t.id !== action.payload);
     },
+    setRunsPage(
+      state,
+      action: PayloadAction<{
+        workflowRuns: StudioWorkflowRun[];
+        sandboxRuns: StudioAgentSandboxLog[];
+        wfHasMore?: boolean;
+        sbHasMore?: boolean;
+        wfTotal?: number | null;
+        sbTotal?: number | null;
+      }>
+    ) {
+      const { workflowRuns, sandboxRuns, wfHasMore, sbHasMore, wfTotal, sbTotal } = action.payload;
+      if (state.workflowRuns.length <= 15) {
+        state.workflowRuns = workflowRuns;
+      } else {
+        const firstIds = new Set(workflowRuns.map((r) => r.id));
+        state.workflowRuns = [
+          ...workflowRuns,
+          ...state.workflowRuns.filter((r) => !firstIds.has(r.id)),
+        ];
+      }
+      if (state.sandboxRuns.length <= 15) {
+        state.sandboxRuns = sandboxRuns;
+      } else {
+        const firstIds = new Set(sandboxRuns.map((r) => r.id));
+        state.sandboxRuns = [
+          ...sandboxRuns,
+          ...state.sandboxRuns.filter((r) => !firstIds.has(r.id)),
+        ];
+      }
+      if (typeof wfHasMore === "boolean") state.wfHasMore = wfHasMore;
+      if (typeof sbHasMore === "boolean") state.sbHasMore = sbHasMore;
+      if (wfTotal !== undefined) state.wfTotal = wfTotal;
+      if (sbTotal !== undefined) state.sbTotal = sbTotal;
+      state.runsHydrated = true;
+    },
+    appendWorkflowRuns(
+      state,
+      action: PayloadAction<{
+        items: StudioWorkflowRun[];
+        wfHasMore: boolean;
+        wfTotal?: number | null;
+      }>
+    ) {
+      const seen = new Set(state.workflowRuns.map((r) => r.id));
+      state.workflowRuns.push(...action.payload.items.filter((r) => !seen.has(r.id)));
+      state.wfHasMore = action.payload.wfHasMore;
+      if (action.payload.wfTotal !== undefined) state.wfTotal = action.payload.wfTotal;
+    },
+    appendSandboxRuns(
+      state,
+      action: PayloadAction<{
+        items: StudioAgentSandboxLog[];
+        sbHasMore: boolean;
+        sbTotal?: number | null;
+      }>
+    ) {
+      const seen = new Set(state.sandboxRuns.map((r) => r.id));
+      state.sandboxRuns.push(...action.payload.items.filter((r) => !seen.has(r.id)));
+      state.sbHasMore = action.payload.sbHasMore;
+      if (action.payload.sbTotal !== undefined) state.sbTotal = action.payload.sbTotal;
+    },
+    invalidateRuns(state) {
+      state.runsHydrated = false;
+    },
   },
   extraReducers: (builder) => {
     builder
@@ -280,6 +368,10 @@ export const {
   addTool,
   upsertTool,
   removeTool,
+  setRunsPage,
+  appendWorkflowRuns,
+  appendSandboxRuns,
+  invalidateRuns,
 } = studioSlice.actions;
 
 export default studioSlice.reducer;

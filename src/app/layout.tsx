@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Outfit, Space_Grotesk, JetBrains_Mono } from "next/font/google";
 import { AppShell } from "@/components/AppShell";
 import { StoreProvider } from "@/store/StoreProvider";
-import { getSessionUserFromCookie } from "@/lib/auth";
+import { getCurrentUser } from "@/lib/auth";
 import "./globals.css";
 
 const outfit = Outfit({
@@ -35,9 +35,13 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const sessionUser = await getSessionUserFromCookie();
+  const sessionUser = await getCurrentUser();
   const initialUser = sessionUser
-    ? { email: sessionUser.email, name: sessionUser.name, avatarUrl: null }
+    ? {
+        email: sessionUser.email,
+        name: sessionUser.name,
+        avatarUrl: sessionUser.avatarUrl ?? null,
+      }
     : null;
 
   return (

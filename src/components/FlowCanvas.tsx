@@ -55,6 +55,7 @@ import { CodeBlock, FormattedOutput } from "@/components/ui/CodeBlock";
 import { useAppDispatch, useAppSelector } from "@/store";
 import {
   addTool,
+  invalidateRuns,
   removeFlow,
   upsertFlow,
   type StudioWorkflow,
@@ -160,12 +161,16 @@ export function FlowCanvas() {
   } | null>(null);
   const [confirmDeleteFlow, setConfirmDeleteFlow] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [isDirty, setIsDirty] = useState(false);
+  const [pendingSwitchFlowId, setPendingSwitchFlowId] = useState<string | null>(null);
+  const [flowError, setFlowError] = useState<string | null>(null);
 
   // Runner state
   const [runInput, setRunInput] = useState(
     "Design a rollout plan for an internal AI code review assistant."
   );
   const [running, setRunning] = useState(false);
+  const [runError, setRunError] = useState<string | null>(null);
   const [runtimeByNode, setRuntimeByNode] = useState<Record<string, NodeRuntimeState>>({});
   const [finalRunOutput, setFinalRunOutput] = useState<string>("");
 
@@ -179,6 +184,9 @@ export function FlowCanvas() {
       setSelectedNodeId(null);
       setRuntimeByNode({});
       setFinalRunOutput("");
+      setRunError(null);
+      setFlowError(null);
+      setIsDirty(false);
 
       setNodes(
         (flow.nodes ?? []).map((n) => ({
@@ -250,6 +258,7 @@ export function FlowCanvas() {
 
   const onConnect = useCallback(
     (connection: Connection) => {
+      setIsDirty(true);
       setEdges((eds) =>
         addEdge(
           {
@@ -300,6 +309,7 @@ export function FlowCanvas() {
     setNodes((nds) => [...nds, newNode]);
     setSelectedNodeId(id);
     setActiveDockPortal("inspector");
+    setIsDirty(true);
   }
 
   async function addConnectorNode(tile: AppConnectorTile) {
@@ -349,6 +359,7 @@ export function FlowCanvas() {
       setNodes((nds) => [...nds, newNode]);
       setSelectedNodeId(id);
       setActiveDockPortal("inspector");
+      setIsDirty(true);
     } finally {
       setAddingConnector(null);
     }
@@ -365,21 +376,24 @@ export function FlowCanvas() {
     };
     setNodes((nds) => [...nds, cloned]);
     setSelectedNodeId(id);
+    setIsDirty(true);
   }
 
   function deleteNodeById(nodeId: string) {
     setNodes((nds) => nds.filter((n) => n.id !== nodeId));
     setEdges((eds) => eds.filter((e) => e.source !== nodeId && e.target !== nodeId));
+    setIsDirty(true);
     if (selectedNodeId === nodeId) {
       setSelectedNodeId(null);
       if (activeDockPortal === "inspector") setActiveDockPortal(null);
     }
   }
 
-  async function handleSaveFlow() {
-    if (!selectedFlowId) return;
+  async function handleSaveFlow(overrideName?: string): Promise<boolean> {
+    if (!selectedFlowId) return false;
     setSaving(true);
     setSaveNotice(null);
+    setFlowError(null);
 
     try {
       const payloadNodes = nodes.map((n) => ({
@@ -409,18 +423,31 @@ export function FlowCanvas() {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name: flowName,
+          name: overrideName ?? flowName,
           nodes: payloadNodes,
           edges: payloadEdges,
         }),
       });
 
-      if (res.ok) {
-        const updated: StudioWorkflow = await res.json();
-        dispatch(upsertFlow(updated));
-        setSaveNotice("Saved");
-        setTimeout(() => setSaveNotice(null), 2000);
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setFlowError(
+          typeof data?.error === "string"
+            ? data.error
+            : `Failed to save workflow (${res.status}).`
+        );
+        return false;
       }
+
+      const updated: StudioWorkflow = await res.json();
+      dispatch(upsertFlow(updated));
+      setIsDirty(false);
+      setSaveNotice("Saved");
+      setTimeout(() => setSaveNotice(null), 2000);
+      return true;
+    } catch {
+      setFlowError("Network error while saving workflow.");
+      return false;
     } finally {
       setSaving(false);
     }
@@ -428,17 +455,27 @@ export function FlowCanvas() {
 
   async function handleCreateFlow() {
     setCreatingFlow(true);
+    setFlowError(null);
     try {
       const res = await fetch("/api/flows", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: `Workflow ${flows.length + 1}` }),
       });
-      if (res.ok) {
-        const created: StudioWorkflow = await res.json();
-        dispatch(upsertFlow(created));
-        loadFlowIntoCanvas(created);
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setFlowError(
+          typeof data?.error === "string"
+            ? data.error
+            : `Failed to create workflow (${res.status}).`
+        );
+        return;
       }
+      const created: StudioWorkflow = await res.json();
+      dispatch(upsertFlow(created));
+      loadFlowIntoCanvas(created);
+    } catch {
+      setFlowError("Network error while creating workflow.");
     } finally {
       setCreatingFlow(false);
     }
@@ -447,27 +484,65 @@ export function FlowCanvas() {
   async function confirmDeleteCurrentFlow() {
     if (!selectedFlowId) return;
     setDeletingFlow(true);
+    setFlowError(null);
     try {
       const res = await fetch(`/api/flows/${selectedFlowId}`, { method: "DELETE" });
-      if (res.ok) {
-        const remaining = flows.filter((f) => f.id !== selectedFlowId);
-        dispatch(removeFlow(selectedFlowId));
-        if (remaining[0]) {
-          loadFlowIntoCanvas(remaining[0]);
-        } else {
-          setSelectedFlowId(null);
-          setNodes([]);
-          setEdges([]);
-        }
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setFlowError(
+          typeof data?.error === "string"
+            ? data.error
+            : `Failed to delete workflow (${res.status}).`
+        );
+        return;
       }
+      const remaining = flows.filter((f) => f.id !== selectedFlowId);
+      dispatch(removeFlow(selectedFlowId));
+      setIsDirty(false);
+      if (remaining[0]) {
+        loadFlowIntoCanvas(remaining[0]);
+      } else {
+        setSelectedFlowId(null);
+        setNodes([]);
+        setEdges([]);
+      }
+    } catch {
+      setFlowError("Network error while deleting workflow.");
     } finally {
       setDeletingFlow(false);
     }
   }
 
+  function validateFlowBeforeRun(): string | null {
+    if (nodes.length === 0) {
+      return "Add at least a Trigger node and an Agent or Tool node before running.";
+    }
+    const hasTrigger = nodes.some((n) => n.type === "trigger");
+    if (!hasTrigger) {
+      return "Workflow must include at least one Trigger node.";
+    }
+    const missingAgent = nodes.find((n) => n.type === "agent" && !n.data?.agentId);
+    if (missingAgent) {
+      return `Agent node "${String(missingAgent.data?.label ?? missingAgent.id)}" has no assigned agent. Select one in the Inspector.`;
+    }
+    const missingTool = nodes.find((n) => n.type === "tool" && !n.data?.toolId);
+    if (missingTool) {
+      return `Tool node "${String(missingTool.data?.label ?? missingTool.id)}" has no assigned tool. Select one in the Inspector.`;
+    }
+    return null;
+  }
+
   async function handleRunFlow() {
     if (!selectedFlowId || running) return;
-    await handleSaveFlow();
+    const validationErr = validateFlowBeforeRun();
+    if (validationErr) {
+      setRunError(validationErr);
+      return;
+    }
+    setRunError(null);
+    const saved = await handleSaveFlow();
+    if (!saved) return;
+
     setRunning(true);
     setFinalRunOutput("");
     setRuntimeByNode({});
@@ -514,14 +589,28 @@ export function FlowCanvas() {
               [evt.nodeId]: { status: "error", output: "", error: evt.error },
             }));
           } else if (evt.type === "run:complete") {
-            setFinalRunOutput(
-              typeof evt.output === "string"
-                ? evt.output
-                : JSON.stringify(evt.output, null, 2)
-            );
+            if (evt.status === "FAILED") {
+              const errMsg =
+                typeof evt.output === "string"
+                  ? evt.output
+                  : typeof (evt.output as { error?: unknown } | null)?.error === "string"
+                  ? (evt.output as { error: string }).error
+                  : JSON.stringify(evt.output);
+              setRunError(errMsg || "Workflow execution failed.");
+            } else {
+              setFinalRunOutput(
+                typeof evt.output === "string"
+                  ? evt.output
+                  : JSON.stringify(evt.output, null, 2)
+              );
+            }
+            fetchSelectedFlowRuns(selectedFlowId);
+            dispatch(invalidateRuns());
           }
         }
       );
+    } catch (err) {
+      setRunError(err instanceof Error ? err.message : String(err));
     } finally {
       setRunning(false);
     }
@@ -540,6 +629,7 @@ export function FlowCanvas() {
 
   function updateSelectedNodeData(patch: Record<string, unknown>) {
     if (!selectedNodeId) return;
+    setIsDirty(true);
     setNodes((nds) =>
       nds.map((n) => (n.id === selectedNodeId ? { ...n, data: { ...n.data, ...patch } } : n))
     );
@@ -617,7 +707,7 @@ console.log(data.output);`;
   }, [flowRunsList, workflowRuns, selectedFlowId]);
 
   return (
-    <div className="relative flex flex-1 p-3 pl-0">
+    <div className="relative flex flex-1 p-3 lg:pl-0">
       <div className="canvas-surface relative flex-1 overflow-hidden rounded-2xl">
         {/* Top-Left Floating Flow Switcher Pill */}
         <div className="canvas-card absolute top-3.5 left-3.5 z-20 flex flex-wrap items-center gap-2 rounded-2xl p-1.5 shadow-md">
@@ -626,14 +716,20 @@ console.log(data.output);`;
               <div className="w-52">
                 <CustomInput
                   value={flowName}
-                  onChange={setFlowName}
+                  onChange={(val) => {
+                    setFlowName(val);
+                    setIsDirty(true);
+                  }}
                   placeholder="Workflow name"
                 />
               </div>
               <button
                 type="button"
-                onClick={() => setEditingFlowName(false)}
-                title="Done renaming"
+                onClick={() => {
+                  setEditingFlowName(false);
+                  handleSaveFlow();
+                }}
+                title="Done renaming & save"
                 className="inline-flex h-9 items-center gap-1 rounded-xl bg-indigo-600 px-2.5 text-xs font-medium text-white transition hover:bg-indigo-700"
               >
                 <Check className="h-3.5 w-3.5" />
@@ -646,6 +742,11 @@ console.log(data.output);`;
                 <CustomSelect
                   value={selectedFlowId ?? ""}
                   onChange={(val) => {
+                    if (val === selectedFlowId) return;
+                    if (isDirty) {
+                      setPendingSwitchFlowId(val);
+                      return;
+                    }
                     const found = flows.find((f) => f.id === val);
                     if (found) loadFlowIntoCanvas(found);
                   }}
@@ -657,6 +758,11 @@ console.log(data.output);`;
                   placeholder="Select flow..."
                 />
               </div>
+              {isDirty && (
+                <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300">
+                  Unsaved
+                </span>
+              )}
               <button
                 type="button"
                 onClick={() => setEditingFlowName(true)}
@@ -686,8 +792,21 @@ console.log(data.output);`;
           </button>
         </div>
 
+        {flowError && (
+          <div className="absolute top-20 left-3.5 z-20 flex max-w-md items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs text-red-700 shadow-md dark:border-red-500/30 dark:bg-red-950/80 dark:text-red-300">
+            <span>{flowError}</span>
+            <button
+              type="button"
+              onClick={() => setFlowError(null)}
+              className="shrink-0 font-semibold underline"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
         {/* Full-Bleed Artist Canvas */}
-        <div className="h-full min-h-[calc(100vh-24px)] w-full">
+        <div className="h-[calc(100vh-76px)] w-full lg:h-[calc(100vh-24px)]">
           {!initialized ? (
             <div className="h-full p-16">
               <Skeleton className="h-full w-full rounded-2xl" />
@@ -701,6 +820,9 @@ console.log(data.output);`;
               nodeTypes={nodeTypes}
               onNodesChange={onNodesChange}
               onEdgesChange={onEdgesChange}
+              onNodeDragStop={() => setIsDirty(true)}
+              onNodesDelete={() => setIsDirty(true)}
+              onEdgesDelete={() => setIsDirty(true)}
               onConnect={onConnect}
               onNodeClick={(_e, node) => {
                 setSelectedNodeId(node.id);
@@ -732,8 +854,48 @@ console.log(data.output);`;
                 size={1.6}
               />
               <Controls position="bottom-left" />
-              <MiniMap position="bottom-right" nodeColor="#4f46e5" maskColor="rgba(120, 120, 130, 0.14)" />
+              <MiniMap
+                position="bottom-right"
+                className="hidden sm:block"
+                nodeColor="#4f46e5"
+                maskColor="rgba(120, 120, 130, 0.14)"
+              />
             </ReactFlow>
+          )}
+
+          {initialized && flows.length === 0 && (
+            <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6">
+              <div className="canvas-card pointer-events-auto flex max-w-sm flex-col items-center gap-3 rounded-2xl p-6 text-center shadow-xl">
+                <div className="canvas-subcard flex h-12 w-12 items-center justify-center rounded-2xl text-indigo-600 dark:text-indigo-400">
+                  <GitFork className="h-6 w-6" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-semibold text-zinc-900 dark:text-white">
+                    Create Your First Workflow
+                  </h2>
+                  <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                    Wire triggers, AI agents, conditional routers, and HTTP tools into a visual DAG.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={handleCreateFlow}
+                    disabled={creatingFlow}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-medium text-white transition hover:bg-indigo-700 disabled:opacity-50"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Create Workflow
+                  </button>
+                  <Link
+                    href="/"
+                    className="canvas-subcard rounded-xl px-3.5 py-2 text-xs font-medium text-zinc-700 transition hover:border-indigo-400 dark:text-zinc-200"
+                  >
+                    Deploy Blueprint
+                  </Link>
+                </div>
+              </div>
+            </div>
           )}
         </div>
 
@@ -1020,6 +1182,12 @@ console.log(data.output);`;
                       )}
                     </button>
 
+                    {runError && (
+                      <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+                        {runError}
+                      </div>
+                    )}
+
                     <div className="canvas-subcard flex-1 overflow-y-auto rounded-xl p-3.5">
                       <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                         Final Workflow Output
@@ -1160,6 +1328,8 @@ console.log(data.output);`;
           <button
             type="button"
             onClick={() => setActiveDockPortal((p) => (p === "nodes" ? null : "nodes"))}
+            aria-label="Add Node"
+            aria-pressed={activeDockPortal === "nodes"}
             title="Add Node"
             className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium transition ${
               activeDockPortal === "nodes"
@@ -1174,6 +1344,8 @@ console.log(data.output);`;
           <button
             type="button"
             onClick={() => setActiveDockPortal((p) => (p === "runner" ? null : "runner"))}
+            aria-label="Run Workflow"
+            aria-pressed={activeDockPortal === "runner"}
             title="Run Workflow"
             className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium transition ${
               activeDockPortal === "runner"
@@ -1200,6 +1372,8 @@ console.log(data.output);`;
               }
             }}
             disabled={nodes.length === 0}
+            aria-label="Node Inspector"
+            aria-pressed={activeDockPortal === "inspector"}
             title="Node Inspector"
             className={`rounded-xl p-2 transition disabled:opacity-40 ${
               activeDockPortal === "inspector"
@@ -1214,6 +1388,8 @@ console.log(data.output);`;
             type="button"
             onClick={() => setActiveDockPortal((p) => (p === "api" ? null : "api"))}
             disabled={!selectedFlowId}
+            aria-label="REST and SSE API"
+            aria-pressed={activeDockPortal === "api"}
             title="REST & SSE API"
             className={`rounded-xl p-2 transition disabled:opacity-40 ${
               activeDockPortal === "api"
@@ -1235,6 +1411,8 @@ console.log(data.output);`;
               }
             }}
             disabled={!selectedFlowId}
+            aria-label="Flow Runs"
+            aria-pressed={activeDockPortal === "runs"}
             title="Flow Runs"
             className={`rounded-xl p-2 transition disabled:opacity-40 ${
               activeDockPortal === "runs"
@@ -1249,10 +1427,15 @@ console.log(data.output);`;
 
           <button
             type="button"
-            onClick={handleSaveFlow}
+            onClick={() => handleSaveFlow()}
             disabled={saving}
+            aria-label="Save Workflow"
             title="Save Workflow"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-medium text-white transition hover:bg-indigo-700 disabled:opacity-50"
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium text-white transition disabled:opacity-50 ${
+              isDirty
+                ? "bg-indigo-600 ring-2 ring-indigo-500/35 hover:bg-indigo-700"
+                : "bg-indigo-600 hover:bg-indigo-700"
+            }`}
           >
             {saving ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1268,8 +1451,9 @@ console.log(data.output);`;
             type="button"
             onClick={() => setConfirmDeleteFlow(true)}
             disabled={!selectedFlowId || deletingFlow}
+            aria-label="Delete Workflow"
             title="Delete Workflow"
-            className="rounded-xl p-2 text-zinc-500 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-40"
+            className="rounded-xl p-2 text-zinc-500 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-40 dark:text-zinc-400 dark:hover:bg-red-500/15 dark:hover:text-red-400"
           >
             {deletingFlow ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -1318,6 +1502,22 @@ console.log(data.output);`;
         confirmLabel="Delete Workflow"
         onConfirm={confirmDeleteCurrentFlow}
         onCancel={() => setConfirmDeleteFlow(false)}
+      />
+
+      {/* Discard Unsaved Workflow Edits Confirmation */}
+      <ConfirmDialog
+        open={Boolean(pendingSwitchFlowId)}
+        title="Discard unsaved workflow edits?"
+        description="You have unsaved changes on the current workflow. Switching flows will discard them."
+        confirmLabel="Discard & Switch"
+        onConfirm={() => {
+          if (pendingSwitchFlowId) {
+            const found = flows.find((f) => f.id === pendingSwitchFlowId);
+            if (found) loadFlowIntoCanvas(found);
+          }
+          setPendingSwitchFlowId(null);
+        }}
+        onCancel={() => setPendingSwitchFlowId(null)}
       />
     </div>
   );
