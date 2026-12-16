@@ -34,10 +34,11 @@ export async function loginOrRegisterOAuthUser(params: {
     });
   } else {
     const updateData: { avatarUrl?: string; authProvider?: string } = {};
-    if (!user.avatarUrl && params.avatarUrl) {
+    const hasCustomUploadedPhoto = Boolean(user.avatarUrl?.startsWith("data:"));
+    if (params.avatarUrl && !hasCustomUploadedPhoto && user.avatarUrl !== params.avatarUrl) {
       updateData.avatarUrl = params.avatarUrl;
     }
-    if (!user.passwordHash && user.authProvider === "email") {
+    if (!user.passwordHash && user.authProvider !== params.provider) {
       updateData.authProvider = params.provider;
     }
     if (Object.keys(updateData).length > 0) {
