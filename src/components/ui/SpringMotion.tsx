@@ -316,11 +316,14 @@ export function SpringCollapse({
   const hasMountedRef = useRef(false);
   const [shouldRender, setShouldRender] = useState(open || !unmountOnExit);
   const [measuredHeight, setMeasuredHeight] = useState<number>(0);
-  const [isSettled, setIsSettled] = useState(true);
+  const [settledOpen, setSettledOpen] = useState(open);
 
   useEffect(() => {
     if (open && !shouldRender) {
       setShouldRender(true);
+    }
+    if (!open) {
+      setSettledOpen(false);
     }
   }, [open, shouldRender]);
 
@@ -341,21 +344,21 @@ export function SpringCollapse({
   }, [shouldRender]);
 
   useEffect(() => {
-    if (!hasMountedRef.current) {
-      hasMountedRef.current = true;
-      return;
-    }
-    setIsSettled(false);
-  }, [open]);
+    hasMountedRef.current = true;
+  }, []);
 
   const springStyle = useSpring({
     height: open ? measuredHeight : 0,
     opacity: animateOpacity ? (open ? 1 : 0) : 1,
     immediate: !hasMountedRef.current,
     config,
+    onStart: () => {
+      setSettledOpen(false);
+    },
     onRest: () => {
-      setIsSettled(true);
-      if (!open && unmountOnExit) {
+      if (open) {
+        setSettledOpen(true);
+      } else if (unmountOnExit) {
         setShouldRender(false);
       }
     },
@@ -365,15 +368,15 @@ export function SpringCollapse({
     return null;
   }
 
-  const settledOpen = open && isSettled;
+  const isAtRestOpen = open && settledOpen;
 
   return (
     <animated.div
       aria-hidden={!open}
       style={{
-        height: settledOpen ? "auto" : springStyle.height,
+        height: isAtRestOpen ? "auto" : springStyle.height,
         opacity: animateOpacity ? springStyle.opacity : 1,
-        overflow: settledOpen ? "visible" : "hidden",
+        overflow: isAtRestOpen ? "visible" : "hidden",
         pointerEvents: open ? "auto" : "none",
       }}
       className={className}
