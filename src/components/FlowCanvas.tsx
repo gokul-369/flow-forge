@@ -29,6 +29,7 @@ import {
   Globe,
   Loader2,
   Lock,
+  ShieldCheck,
   Pencil,
   Play,
   PlayCircle,
@@ -1852,10 +1853,19 @@ console.log(data.output);`;
                     ))}
                   </div>
                 )}
-                <p className="pt-1 text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">
-                  Publishing shares this workflow&apos;s graph, agent prompts, and tool schemas.
-                  Your AI provider API keys and webhook secret headers are never shared.
-                </p>
+                <div className="mt-2.5 flex items-start gap-2.5 rounded-xl border border-emerald-200/80 bg-emerald-50/70 px-3 py-2.5 text-[11px] text-emerald-900 dark:border-emerald-500/25 dark:bg-emerald-500/10 dark:text-emerald-200">
+                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                  <div className="space-y-0.5 leading-relaxed">
+                    <p className="font-semibold text-emerald-950 dark:text-emerald-100">
+                      Your API keys &amp; secrets stay 100% private
+                    </p>
+                    <p className="text-emerald-800/90 dark:text-emerald-200/85">
+                      Others only receive the workflow layout, agent prompts, and tool schemas. Your
+                      AI provider API keys and webhook secret headers are automatically stripped and
+                      never shared.
+                    </p>
+                  </div>
+                </div>
               </div>
             </div>
           </SpringCollapse>
