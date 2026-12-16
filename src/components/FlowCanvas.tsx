@@ -26,7 +26,9 @@ import {
   Code2,
   Copy,
   GitFork,
+  Globe,
   Loader2,
+  Lock,
   Pencil,
   Play,
   PlayCircle,
@@ -36,6 +38,7 @@ import {
   SlidersHorizontal,
   TerminalSquare,
   Trash2,
+  Webhook,
   Wrench,
   X,
   XCircle,
@@ -49,6 +52,8 @@ import { CustomSelect } from "@/components/ui/CustomSelect";
 import { CustomTextarea } from "@/components/ui/CustomTextarea";
 import { ContextMenu } from "@/components/ui/ContextMenu";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { SpringModal } from "@/components/ui/SpringMotion";
+import { AgentModelIcon } from "@/components/icons/BrandIcons";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { InfiniteScrollList } from "@/components/ui/InfiniteScrollList";
 import { CodeBlock, FormattedOutput } from "@/components/ui/CodeBlock";
@@ -127,10 +132,21 @@ const NODE_CATALOG: Array<{
   },
 ];
 
+const TEMPLATE_CATEGORIES = [
+  "Engineering",
+  "Support",
+  "Research",
+  "Marketing",
+  "Operations",
+  "General",
+] as const;
+
 export function FlowCanvas() {
   const dispatch = useAppDispatch();
   const searchParams = useSearchParams();
-  const { flows, agents, tools, workflowRuns, initialized } = useAppSelector((s) => s.studio);
+  const { flows, agents, tools, integrations, workflowRuns, initialized } = useAppSelector(
+    (s) => s.studio
+  );
 
   const [selectedFlowId, setSelectedFlowId] = useState<string | null>(null);
   const [flowName, setFlowName] = useState("");
@@ -165,6 +181,15 @@ export function FlowCanvas() {
   const [pendingSwitchFlowId, setPendingSwitchFlowId] = useState<string | null>(null);
   const [flowError, setFlowError] = useState<string | null>(null);
 
+  // Public Template modal & irreversible warning state
+  const [publishModalOpen, setPublishModalOpen] = useState(false);
+  const [draftIsPublic, setDraftIsPublic] = useState(false);
+  const [draftCategory, setDraftCategory] = useState<string>("General");
+  const [draftSummary, setDraftSummary] = useState("");
+  const [publishing, setPublishing] = useState(false);
+  const [publishError, setPublishError] = useState<string | null>(null);
+  const [confirmMakePrivate, setConfirmMakePrivate] = useState(false);
+
   // Runner state
   const [runInput, setRunInput] = useState(
     "Design a rollout plan for an internal AI code review assistant."
@@ -176,6 +201,58 @@ export function FlowCanvas() {
 
   const agentMap = useMemo(() => new Map(agents.map((a) => [a.id, a])), [agents]);
   const toolMap = useMemo(() => new Map(tools.map((t) => [t.id, t])), [tools]);
+  const selectedFlow = useMemo(
+    () => flows.find((f) => f.id === selectedFlowId) ?? null,
+    [flows, selectedFlowId]
+  );
+
+  const derivedPrerequisites = useMemo(() => {
+    const models = new Set<string>();
+    const toolEntries = new Map<string, { name: string; type: string }>();
+    const webhooks = new Set<string>();
+
+    for (const node of nodes) {
+      const data = node.data as FlowNodeData | undefined;
+      if (node.type === "agent" && data?.agentId) {
+        const agent = agentMap.get(data.agentId);
+        if (agent) {
+          const integration = integrations.find((i) => i.id === agent.integrationId);
+          const prov = (integration?.provider || "").toLowerCase();
+          const mod = (agent.model || "").toLowerCase();
+          const label =
+            prov === "gemini" || mod.includes("gemini")
+              ? "Gemini"
+              : prov === "anthropic" || mod.includes("claude")
+              ? "Anthropic"
+              : prov === "mock" || mod.includes("simulator") || mod.includes("mock")
+              ? "FlowForge Simulator"
+              : prov === "openai-compatible" || prov === "openai" || /^(gpt|o1|o3|o4)/.test(mod)
+              ? "OpenAI"
+              : integration?.provider || "AI Provider";
+          models.add(label);
+          for (const attached of agent.tools ?? []) {
+            const t = attached.tool;
+            if (t) {
+              toolEntries.set(t.name, { name: t.name, type: t.type });
+              if (t.type === "HTTP_WEBHOOK") webhooks.add(t.name);
+            }
+          }
+        }
+      } else if (node.type === "tool" && data?.toolId) {
+        const t = toolMap.get(data.toolId);
+        if (t) {
+          toolEntries.set(t.name, { name: t.name, type: t.type });
+          if (t.type === "HTTP_WEBHOOK") webhooks.add(t.name);
+        }
+      }
+    }
+
+    return {
+      models: Array.from(models),
+      tools: Array.from(toolEntries.values()),
+      webhooks: Array.from(webhooks),
+    };
+  }, [nodes, agentMap, toolMap]);
 
   const loadFlowIntoCanvas = useCallback(
     (flow: StudioWorkflow) => {
@@ -511,6 +588,62 @@ export function FlowCanvas() {
     } finally {
       setDeletingFlow(false);
     }
+  }
+
+  function openPublishModal() {
+    if (!selectedFlow) return;
+    setDraftIsPublic(Boolean(selectedFlow.isPublic));
+    setDraftCategory(selectedFlow.templateCategory || "General");
+    setDraftSummary(selectedFlow.templateSummary ?? selectedFlow.description ?? "");
+    setPublishError(null);
+    setPublishModalOpen(true);
+  }
+
+  async function executePublish(targetIsPublic: boolean) {
+    if (!selectedFlowId) return;
+    setPublishing(true);
+    setPublishError(null);
+    try {
+      if (isDirty) {
+        const saved = await handleSaveFlow();
+        if (!saved) {
+          setPublishError("Save your workflow changes before updating visibility.");
+          return;
+        }
+      }
+      const res = await fetch(`/api/flows/${selectedFlowId}/publish`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          isPublic: targetIsPublic,
+          templateCategory: draftCategory,
+          templateSummary: draftSummary.trim() || undefined,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setPublishError(
+          typeof data?.error === "string"
+            ? data.error
+            : `Failed to update template visibility (${res.status}).`
+        );
+        return;
+      }
+      dispatch(upsertFlow(data as StudioWorkflow));
+      setPublishModalOpen(false);
+    } catch {
+      setPublishError("Network error while updating template visibility.");
+    } finally {
+      setPublishing(false);
+    }
+  }
+
+  function handlePublishSubmit() {
+    if (selectedFlow?.isPublic && !draftIsPublic) {
+      setConfirmMakePrivate(true);
+      return;
+    }
+    executePublish(draftIsPublic);
   }
 
   function validateFlowBeforeRun(): string | null {
@@ -1423,6 +1556,28 @@ console.log(data.output);`;
             <Activity className="h-4 w-4" />
           </button>
 
+          <button
+            type="button"
+            onClick={openPublishModal}
+            disabled={!selectedFlowId}
+            aria-label={selectedFlow?.isPublic ? "Public Template Settings" : "Template Visibility"}
+            title={selectedFlow?.isPublic ? "Public Template — Click to manage" : "Private Flow — Click to publish as template"}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-medium transition disabled:opacity-40 ${
+              selectedFlow?.isPublic
+                ? "border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-500/25"
+                : "canvas-subcard text-zinc-600 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-white"
+            }`}
+          >
+            {selectedFlow?.isPublic ? (
+              <Globe className="h-3.5 w-3.5 shrink-0" />
+            ) : (
+              <Lock className="h-3.5 w-3.5 shrink-0" />
+            )}
+            <span className="hidden md:inline">
+              {selectedFlow?.isPublic ? "Public Template" : "Private"}
+            </span>
+          </button>
+
           <div className="mx-1 h-5 w-px bg-zinc-200 dark:bg-zinc-700" />
 
           <button
@@ -1498,10 +1653,177 @@ console.log(data.output);`;
       <ConfirmDialog
         open={confirmDeleteFlow}
         title={`Delete workflow "${flowName}"?`}
-        description="This permanently removes the workflow graph and its execution logs."
+        description={
+          selectedFlow?.isPublic
+            ? "This permanently removes the workflow graph, its execution logs, and removes it from the Marketplace. People may have already cloned this template, and their existing copies cannot be undone."
+            : "This permanently removes the workflow graph and its execution logs."
+        }
         confirmLabel="Delete Workflow"
         onConfirm={confirmDeleteCurrentFlow}
         onCancel={() => setConfirmDeleteFlow(false)}
+      />
+
+      {/* Template Visibility & Publish Modal */}
+      <SpringModal
+        open={publishModalOpen}
+        onClose={() => !publishing && setPublishModalOpen(false)}
+        maxWidth="max-w-lg"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h3 className="text-base font-semibold text-zinc-900 dark:text-white">
+              Template Visibility
+            </h3>
+            <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+              Control whether other FlowForge users can discover and clone this workflow in the Marketplace.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => !publishing && setPublishModalOpen(false)}
+            className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-white/[0.06] dark:hover:text-zinc-200"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="mt-4 space-y-4">
+          {publishError && (
+            <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+              {publishError}
+            </div>
+          )}
+
+          {/* Two-card tactile visibility selector */}
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => setDraftIsPublic(false)}
+              className={`flex flex-col items-start gap-1.5 rounded-xl border p-3.5 text-left transition ${
+                !draftIsPublic
+                  ? "border-indigo-600 bg-indigo-50/70 ring-1 ring-indigo-600/20 dark:border-indigo-400 dark:bg-indigo-500/15"
+                  : "border-[#E4E2DA] bg-white hover:border-zinc-300 dark:border-[#2C2C38] dark:bg-[#14141A] dark:hover:border-zinc-700"
+              }`}
+            >
+              <div className="flex items-center gap-2 text-xs font-semibold text-zinc-900 dark:text-white">
+                <Lock className="h-3.5 w-3.5 text-zinc-600 dark:text-zinc-300" />
+                Private Flow
+              </div>
+              <p className="text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">
+                Only visible in your personal workspace.
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setDraftIsPublic(true)}
+              className={`flex flex-col items-start gap-1.5 rounded-xl border p-3.5 text-left transition ${
+                draftIsPublic
+                  ? "border-emerald-600 bg-emerald-50/70 ring-1 ring-emerald-600/20 dark:border-emerald-400 dark:bg-emerald-500/15"
+                  : "border-[#E4E2DA] bg-white hover:border-zinc-300 dark:border-[#2C2C38] dark:bg-[#14141A] dark:hover:border-zinc-700"
+              }`}
+            >
+              <div className="flex items-center gap-2 text-xs font-semibold text-zinc-900 dark:text-white">
+                <Globe className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                Public Template
+              </div>
+              <p className="text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">
+                Listed in the Marketplace for anyone to clone.
+              </p>
+            </button>
+          </div>
+
+          {draftIsPublic && (
+            <div className="space-y-3.5 rounded-xl border border-[#EFECE6] bg-[#FAF9F5] p-3.5 dark:border-[#2C2C38] dark:bg-[#111116]">
+              <CustomSelect
+                label="Category"
+                value={draftCategory}
+                onChange={setDraftCategory}
+                options={TEMPLATE_CATEGORIES.map((c) => ({ value: c, label: c }))}
+              />
+
+              <CustomTextarea
+                label="Template Summary"
+                value={draftSummary}
+                onChange={setDraftSummary}
+                rows={3}
+                placeholder="Describe what this workflow does and what users can expect..."
+              />
+
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                  Prerequisites Preview
+                </div>
+                {derivedPrerequisites.models.length === 0 &&
+                derivedPrerequisites.tools.length === 0 ? (
+                  <p className="text-xs text-zinc-400">
+                    No external AI providers or tools required.
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-1.5">
+                    {derivedPrerequisites.models.map((m) => (
+                      <span
+                        key={`model-${m}`}
+                        className="inline-flex items-center gap-1 rounded-full border border-[#E4E2DA] bg-white px-2 py-0.5 text-[11px] font-medium text-zinc-700 dark:border-[#2C2C38] dark:bg-[#191922] dark:text-zinc-200"
+                      >
+                        <AgentModelIcon model={m} className="h-3 w-3 shrink-0" />
+                        {m}
+                      </span>
+                    ))}
+                    {derivedPrerequisites.tools.map((t) => (
+                      <span
+                        key={`tool-${t.name}`}
+                        className="inline-flex items-center gap-1 rounded-full border border-[#E4E2DA] bg-white px-2 py-0.5 text-[11px] font-medium text-zinc-700 dark:border-[#2C2C38] dark:bg-[#191922] dark:text-zinc-200"
+                      >
+                        {t.type === "HTTP_WEBHOOK" ? (
+                          <Webhook className="h-3 w-3 shrink-0 text-amber-600 dark:text-amber-400" />
+                        ) : (
+                          <Wrench className="h-3 w-3 shrink-0 text-sky-600 dark:text-sky-400" />
+                        )}
+                        {t.name}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          <div className="flex items-center justify-end gap-2.5 pt-2">
+            <button
+              type="button"
+              disabled={publishing}
+              onClick={() => setPublishModalOpen(false)}
+              className="rounded-xl border border-[#E4E2DA] bg-white px-4 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-50 dark:border-[#2C2C38] dark:bg-[#14141A] dark:text-zinc-200 dark:hover:bg-white/[0.06]"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={publishing}
+              onClick={handlePublishSubmit}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-50"
+            >
+              {publishing && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              {draftIsPublic
+                ? selectedFlow?.isPublic
+                  ? "Save Template"
+                  : "Publish Template"
+                : "Save Visibility"}
+            </button>
+          </div>
+        </div>
+      </SpringModal>
+
+      {/* Irreversible Warning when switching Public -> Private */}
+      <ConfirmDialog
+        open={confirmMakePrivate}
+        variant="warning"
+        title="Make this template private?"
+        description="People may have already used or cloned this template, and their existing copies cannot be undone. Making it private only removes it from the Marketplace for new users."
+        confirmLabel="Make Private"
+        onConfirm={() => executePublish(false)}
+        onCancel={() => setConfirmMakePrivate(false)}
       />
 
       {/* Discard Unsaved Workflow Edits Confirmation */}
