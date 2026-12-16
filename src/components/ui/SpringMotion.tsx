@@ -126,7 +126,7 @@ export function SpringDrawer({
             transform: style.x.to((x) => `translateX(${x}%) scale(${style.scale.get()})`),
           }}
           className={`canvas-card flex h-full w-full ${width} flex-col overflow-y-auto ${
-            side === "right" ? "border-l" : "border-r"
+            side === "right" ? "rounded-l-3xl border-l" : "rounded-r-3xl border-r"
           } p-6 shadow-2xl`}
         >
           {children}
