@@ -187,7 +187,17 @@ export default function MarketplacePage() {
       }
       if (clonedFlow) {
         dispatch(upsertFlow(clonedFlow));
-        router.push(`/flows?flowId=${clonedFlow.id}`);
+        const needsWebhookSetup = clonedTools.some((t) =>
+          JSON.stringify(t.config ?? {}).includes("<REPLACE_WITH_YOUR_KEY>")
+        );
+        const qs = new URLSearchParams({
+          flowId: clonedFlow.id,
+          cloned: "1",
+          clonedAgents: String(clonedAgents.length),
+          clonedTools: String(clonedTools.length),
+        });
+        if (needsWebhookSetup) qs.set("needsWebhookSetup", "1");
+        router.push(`/flows?${qs.toString()}`);
       }
     } catch {
       setCloneError("Network error while cloning template.");

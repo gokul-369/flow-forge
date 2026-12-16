@@ -196,6 +196,11 @@ export function FlowCanvas() {
   );
   const [running, setRunning] = useState(false);
   const [runError, setRunError] = useState<string | null>(null);
+  const [cloneBannerDismissed, setCloneBannerDismissed] = useState(false);
+  const isJustCloned = searchParams.get("cloned") === "1" && !cloneBannerDismissed;
+  const clonedAgentsCount = Number(searchParams.get("clonedAgents") || 0);
+  const clonedToolsCount = Number(searchParams.get("clonedTools") || 0);
+  const needsWebhookSetup = searchParams.get("needsWebhookSetup") === "1";
   const [runtimeByNode, setRuntimeByNode] = useState<Record<string, NodeRuntimeState>>({});
   const [finalRunOutput, setFinalRunOutput] = useState<string>("");
 
@@ -940,6 +945,56 @@ console.log(data.output);`;
               >
                 Dismiss
               </button>
+            </div>
+          )}
+        </SpringCollapse>
+
+        <SpringCollapse
+          open={isJustCloned}
+          unmountOnExit
+          className="absolute top-20 right-3.5 z-20 max-w-md"
+        >
+          {isJustCloned && (
+            <div
+              className={`rounded-2xl border px-4 py-3 text-xs shadow-lg backdrop-blur-md ${
+                needsWebhookSetup
+                  ? "border-amber-200 bg-amber-50/95 text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/90 dark:text-amber-200"
+                  : "border-emerald-200 bg-emerald-50/95 text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-950/90 dark:text-emerald-200"
+              }`}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="space-y-1">
+                  <p className="font-semibold">
+                    Template cloned into your workspace
+                    {clonedAgentsCount > 0 || clonedToolsCount > 0
+                      ? ` (${clonedAgentsCount} agent${clonedAgentsCount === 1 ? "" : "s"}, ${clonedToolsCount} tool${clonedToolsCount === 1 ? "" : "s"})`
+                      : ""}
+                  </p>
+                  <p className="leading-relaxed opacity-90">
+                    {needsWebhookSetup
+                      ? "Webhook secret headers were stripped for security. Update your API keys in AI & Tools before running this flow."
+                      : "All referenced agents and tools were copied to your workspace. You can customize prompts or run the flow right away."}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-3 pt-1 font-semibold">
+                    {needsWebhookSetup && (
+                      <Link href="/integrations" className="underline hover:opacity-80">
+                        Configure AI &amp; Tools →
+                      </Link>
+                    )}
+                    <Link href="/agents" className="underline hover:opacity-80">
+                      Review Cloned Agents →
+                    </Link>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCloneBannerDismissed(true)}
+                  aria-label="Dismiss clone notice"
+                  className="shrink-0 rounded-md p-1 opacity-70 hover:opacity-100"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </div>
           )}
         </SpringCollapse>
@@ -1797,6 +1852,10 @@ console.log(data.output);`;
                     ))}
                   </div>
                 )}
+                <p className="pt-1 text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">
+                  Publishing shares this workflow&apos;s graph, agent prompts, and tool schemas.
+                  Your AI provider API keys and webhook secret headers are never shared.
+                </p>
               </div>
             </div>
           </SpringCollapse>
