@@ -44,6 +44,13 @@ export default async function RootLayout({
         name: sessionUser.name,
         avatarUrl: sessionUser.avatarUrl ?? null,
         isAdmin: isAdminEmail(sessionUser.email),
+        plan: sessionUser.plan ?? "free",
+        planInterval: sessionUser.planInterval ?? "monthly",
+        subscriptionStatus: sessionUser.subscriptionStatus ?? "active",
+        paymentProvider: sessionUser.paymentProvider ?? null,
+        planCurrentPeriodEnd: sessionUser.planCurrentPeriodEnd
+          ? sessionUser.planCurrentPeriodEnd.toISOString()
+          : null,
       }
     : null;
 
@@ -53,10 +60,12 @@ export default async function RootLayout({
       suppressHydrationWarning
       className={`${outfit.variable} ${spaceGrotesk.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full text-zinc-900 dark:text-zinc-100 selection:bg-indigo-500/20">
+      <head>
         <Script id="ff-theme-init" strategy="beforeInteractive">
           {`try{if(localStorage.getItem("ff_theme")==="dark"){document.documentElement.classList.add("dark");}else{document.documentElement.classList.remove("dark");}}catch(e){}`}
         </Script>
+      </head>
+      <body className="min-h-full text-zinc-900 dark:text-zinc-100 selection:bg-indigo-500/20">
         <StoreProvider initialUser={initialUser}>
           <AppShell>{children}</AppShell>
         </StoreProvider>

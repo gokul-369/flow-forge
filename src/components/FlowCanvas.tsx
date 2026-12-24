@@ -959,15 +959,25 @@ console.log(data.output);`;
           className="absolute top-20 left-3.5 z-20 max-w-md"
         >
           {flowError && (
-            <div className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs text-red-700 shadow-md dark:border-red-500/30 dark:bg-red-950/80 dark:text-red-300">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs text-red-700 shadow-md dark:border-red-500/30 dark:bg-red-950/80 dark:text-red-300">
               <span>{flowError}</span>
-              <button
-                type="button"
-                onClick={() => setFlowError(null)}
-                className="shrink-0 font-semibold underline"
-              >
-                Dismiss
-              </button>
+              <div className="flex shrink-0 items-center gap-2.5">
+                {/upgrade to pro|free plan|limit/i.test(flowError) && (
+                  <Link
+                    href="/settings#billing"
+                    className="rounded-lg bg-indigo-600 px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-indigo-700"
+                  >
+                    Upgrade to Pro →
+                  </Link>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setFlowError(null)}
+                  className="font-semibold underline"
+                >
+                  Dismiss
+                </button>
+              </div>
             </div>
           )}
         </SpringCollapse>
@@ -1780,8 +1790,16 @@ console.log(data.output);`;
         <div className="mt-4">
           <SpringCollapse open={Boolean(publishError)} unmountOnExit innerClassName="pb-4">
             {publishError && (
-              <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
-                {publishError}
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+                <span>{publishError}</span>
+                {/upgrade to pro|free plan|limit/i.test(publishError) && (
+                  <Link
+                    href="/settings#billing"
+                    className="shrink-0 rounded-lg bg-indigo-600 px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-indigo-700"
+                  >
+                    Upgrade to Pro →
+                  </Link>
+                )}
               </div>
             )}
           </SpringCollapse>

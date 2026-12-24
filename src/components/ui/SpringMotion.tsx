@@ -327,17 +327,17 @@ export function SpringCollapse({
   config?: SpringMotionConfig;
 }) {
   const innerRef = useRef<HTMLDivElement | null>(null);
-  const hasMountedRef = useRef(false);
+  const [hasMounted, setHasMounted] = useState(false);
   const [shouldRender, setShouldRender] = useState(open || !unmountOnExit);
   const [measuredHeight, setMeasuredHeight] = useState<number>(0);
   const [settledOpen, setSettledOpen] = useState(open);
 
   useEffect(() => {
     if (open && !shouldRender) {
-      setShouldRender(true);
+      queueMicrotask(() => setShouldRender(true));
     }
     if (!open) {
-      setSettledOpen(false);
+      queueMicrotask(() => setSettledOpen(false));
     }
   }, [open, shouldRender]);
 
@@ -358,13 +358,13 @@ export function SpringCollapse({
   }, [shouldRender]);
 
   useEffect(() => {
-    hasMountedRef.current = true;
+    queueMicrotask(() => setHasMounted(true));
   }, []);
 
   const springStyle = useSpring({
     height: open ? measuredHeight : 0,
     opacity: animateOpacity ? (open ? 1 : 0) : 1,
-    immediate: !hasMountedRef.current,
+    immediate: !hasMounted,
     config,
     onStart: () => {
       setSettledOpen(false);
@@ -399,5 +399,104 @@ export function SpringCollapse({
         {children}
       </div>
     </animated.div>
+  );
+}
+
+export interface SegmentedOption<T extends string> {
+  value: T;
+  label: ReactNode;
+}
+
+export function SpringSegmentedToggle<T extends string>({
+  options,
+  value,
+  onChange,
+  className = "",
+  buttonClassName = "",
+}: {
+  options: SegmentedOption<T>[];
+  value: T;
+  onChange: (value: T) => void;
+  className?: string;
+  buttonClassName?: string;
+}) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const btnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const hasMeasuredRef = useRef(false);
+  const valueRef = useRef(value);
+  const lastWidthRef = useRef<number>(0);
+  const [pillReady, setPillReady] = useState(false);
+
+  const [spring, api] = useSpring(() => ({
+    x: 0,
+    width: 0,
+    config: { mass: 0.8, tension: 320, friction: 28 },
+  }));
+
+  useLayoutEffect(() => {
+    valueRef.current = value;
+    const btn = btnRefs.current[value];
+    if (!btn) return;
+    api.start({
+      x: btn.offsetLeft,
+      width: btn.offsetWidth,
+      immediate: !hasMeasuredRef.current,
+    });
+    hasMeasuredRef.current = true;
+    queueMicrotask(() => setPillReady(true));
+  }, [value, options.length, api]);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container || typeof ResizeObserver === "undefined") return;
+    lastWidthRef.current = container.offsetWidth;
+    const ro = new ResizeObserver(() => {
+      const nextWidth = container.offsetWidth;
+      if (Math.abs(nextWidth - lastWidthRef.current) < 1) return;
+      lastWidthRef.current = nextWidth;
+      const btn = btnRefs.current[valueRef.current];
+      if (!btn) return;
+      api.start({ x: btn.offsetLeft, width: btn.offsetWidth, immediate: true });
+    });
+    ro.observe(container);
+    return () => ro.disconnect();
+  }, [api]);
+
+  return (
+    <div
+      ref={containerRef}
+      className={`relative inline-flex items-center gap-1 rounded-full border p-1 ${className}`}
+    >
+      {pillReady && (
+        <animated.span
+          aria-hidden="true"
+          style={{
+            width: spring.width,
+            transform: spring.x.to((x) => `translate3d(${x}px, 0, 0)`),
+          }}
+          className="pointer-events-none absolute top-1 bottom-1 left-0 rounded-full bg-[#4f46e5] shadow-sm dark:bg-[#6366f1]"
+        />
+      )}
+      {options.map((opt) => {
+        const active = opt.value === value;
+        return (
+          <button
+            key={opt.value}
+            ref={(el) => {
+              btnRefs.current[opt.value] = el;
+            }}
+            type="button"
+            onClick={() => onChange(opt.value)}
+            className={`relative z-10 cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors duration-150 ${
+              active
+                ? "text-white"
+                : "text-[#52525b] hover:text-[#18181b] dark:text-[#a1a1aa] dark:hover:text-[#f4f4f5]"
+            } ${buttonClassName}`}
+          >
+            {opt.label}
+          </button>
+        );
+      })}
+    </div>
   );
 }

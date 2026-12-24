@@ -238,6 +238,84 @@ export async function executeTool(
       };
     }
 
+    if (tool.type === "MCP_SERVER") {
+      const cfg = (tool.config ?? {}) as {
+        url?: string;
+        toolName?: string;
+        headers?: Record<string, string>;
+      };
+      if (!cfg.url) {
+        throw new Error(`MCP_SERVER tool "${tool.name}" is missing config.url`);
+      }
+      await assertSafeExternalUrl(cfg.url);
+
+      const normalizedHeaders: Record<string, string> = { ...(cfg.headers ?? {}) };
+      if (normalizedHeaders.Authorization && !normalizedHeaders.Authorization.includes(" ")) {
+        normalizedHeaders.Authorization = `Bearer ${normalizedHeaders.Authorization}`;
+      }
+
+      const rpcBody = {
+        jsonrpc: "2.0",
+        id: Date.now(),
+        method: "tools/call",
+        params: {
+          name: cfg.toolName || tool.name,
+          arguments: args,
+        },
+      };
+
+      const res = await fetch(cfg.url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json, text/event-stream",
+          "User-Agent": "FlowForge-MCP/1.0",
+          ...normalizedHeaders,
+        },
+        body: JSON.stringify(rpcBody),
+        signal: combineTimeoutSignal(signal, 15000),
+      });
+
+      const rawText = await res.text();
+      if (!res.ok) {
+        throw new Error(`MCP server returned HTTP ${res.status}: ${rawText.slice(0, 300)}`);
+      }
+
+      let rpcPayload: Record<string, unknown> | null = null;
+      const contentType = res.headers.get("content-type") ?? "";
+      if (contentType.includes("text/event-stream") || rawText.startsWith("event:") || rawText.startsWith("data:")) {
+        const dataLines = rawText
+          .split("\n")
+          .filter((l) => l.startsWith("data:"))
+          .map((l) => l.slice(5).trim())
+          .filter(Boolean);
+        for (let i = dataLines.length - 1; i >= 0; i--) {
+          try {
+            rpcPayload = JSON.parse(dataLines[i]) as Record<string, unknown>;
+            break;
+          } catch {
+            // continue searching
+          }
+        }
+      } else {
+        try {
+          rpcPayload = JSON.parse(rawText) as Record<string, unknown>;
+        } catch {
+          return { result: { status: res.status, data: rawText }, durationMs: Date.now() - start };
+        }
+      }
+
+      if (rpcPayload?.error) {
+        const errObj = rpcPayload.error as { message?: string };
+        throw new Error(errObj?.message || "MCP tools/call returned an error");
+      }
+
+      return {
+        result: { status: res.status, data: rpcPayload?.result ?? rpcPayload ?? rawText },
+        durationMs: Date.now() - start,
+      };
+    }
+
     throw new Error(`Unsupported tool type: ${tool.type}`);
   } catch (err) {
     return {

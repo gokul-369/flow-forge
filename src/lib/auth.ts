@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { cookies, headers } from "next/headers";
 import { SignJWT, jwtVerify } from "jose";
 import { prisma } from "@/lib/db";
+import { normalizePlan } from "@/lib/plans";
 
 const SESSION_COOKIE = "ff_session";
 
@@ -98,10 +99,32 @@ export async function getCurrentUser() {
   const userId = await verifyJwt(token);
   if (!userId) return null;
 
-  return prisma.user.findUnique({
+  const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { id: true, email: true, name: true, avatarUrl: true, authProvider: true },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      avatarUrl: true,
+      authProvider: true,
+      plan: true,
+      planInterval: true,
+      subscriptionStatus: true,
+      paymentProvider: true,
+      planCurrentPeriodEnd: true,
+    },
   });
+  if (!user) return null;
+  const isExpiredCanceling =
+    user.subscriptionStatus === "canceling" &&
+    user.planCurrentPeriodEnd !== null &&
+    user.planCurrentPeriodEnd.getTime() < Date.now();
+
+  return {
+    ...user,
+    plan: normalizePlan(isExpiredCanceling ? "free" : user.plan, user.email),
+    subscriptionStatus: isExpiredCanceling ? "canceled" : user.subscriptionStatus,
+  };
 }
 
 export async function setSessionCookie(user: {

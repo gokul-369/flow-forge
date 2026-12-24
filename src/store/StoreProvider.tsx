@@ -1,35 +1,9 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
 import { Provider } from "react-redux";
-import { store } from "./index";
+import { makeStore, type AppStore } from "./index";
 import { fetchStudioData, setUser, type StudioUser } from "./studioSlice";
-
-function StudioBootstrap({
-  initialUser,
-  children,
-}: {
-  initialUser: StudioUser | null;
-  children: React.ReactNode;
-}) {
-  const hydratedRef = useRef(false);
-  if (!hydratedRef.current) {
-    hydratedRef.current = true;
-    const state = store.getState().studio;
-    if (!state.authChecked) {
-      store.dispatch(setUser(initialUser));
-    }
-  }
-
-  const initialEmail = initialUser?.email ?? null;
-  useEffect(() => {
-    if (initialEmail && !store.getState().studio.initialized) {
-      store.dispatch(fetchStudioData());
-    }
-  }, [initialEmail]);
-
-  return <>{children}</>;
-}
 
 export function StoreProvider({
   initialUser = null,
@@ -38,9 +12,18 @@ export function StoreProvider({
   initialUser?: StudioUser | null;
   children: React.ReactNode;
 }) {
-  return (
-    <Provider store={store}>
-      <StudioBootstrap initialUser={initialUser}>{children}</StudioBootstrap>
-    </Provider>
-  );
+  const [store] = useState<AppStore>(() => {
+    const s = makeStore();
+    s.dispatch(setUser(initialUser));
+    return s;
+  });
+
+  const initialEmail = initialUser?.email ?? null;
+  useEffect(() => {
+    if (initialEmail && !store.getState().studio.initialized) {
+      store.dispatch(fetchStudioData());
+    }
+  }, [initialEmail, store]);
+
+  return <Provider store={store}>{children}</Provider>;
 }

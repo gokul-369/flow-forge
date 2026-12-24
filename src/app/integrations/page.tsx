@@ -130,6 +130,12 @@ export default function IntegrationsPage() {
 
   // Tool form
   const [editingToolId, setEditingToolId] = useState<string | null>(null);
+  const [toolType, setToolType] = useState<"HTTP_WEBHOOK" | "MCP_SERVER">("HTTP_WEBHOOK");
+  const [mcpToolName, setMcpToolName] = useState("");
+  const [discoveringMcp, setDiscoveringMcp] = useState(false);
+  const [discoveredMcpTools, setDiscoveredMcpTools] = useState<
+    { name: string; description?: string; inputSchema?: Record<string, unknown> }[]
+  >([]);
   const [toolSearch, setToolSearch] = useState("");
   const [toolSavedNotice, setToolSavedNotice] = useState<string | null>(null);
   const [toolName, setToolName] = useState("");
@@ -272,6 +278,9 @@ export default function IntegrationsPage() {
 
   function resetToolForm() {
     setEditingToolId(null);
+    setToolType("HTTP_WEBHOOK");
+    setMcpToolName("");
+    setDiscoveredMcpTools([]);
     setToolName("");
     setToolDesc("");
     setToolMethod("POST");
@@ -287,16 +296,50 @@ export default function IntegrationsPage() {
     const cfg = (tool.config ?? {}) as {
       url?: string;
       method?: string;
+      toolName?: string;
       headers?: Record<string, string>;
     };
     setError(null);
     setEditingToolId(tool.id);
+    setToolType(tool.type === "MCP_SERVER" ? "MCP_SERVER" : "HTTP_WEBHOOK");
+    setMcpToolName(cfg.toolName ?? tool.name);
+    setDiscoveredMcpTools([]);
     setToolName(tool.name);
     setToolDesc(tool.description);
     setToolMethod((cfg.method ?? "POST").toUpperCase());
     setToolUrl(cfg.url ?? "");
     setToolAuthHeader(cfg.headers?.Authorization ?? cfg.headers?.authorization ?? "");
     setToolParams(JSON.stringify(tool.parameters ?? { type: "object", properties: {} }, null, 2));
+  }
+
+  async function handleDiscoverMcpTools() {
+    if (!toolUrl.trim()) {
+      setError("Enter the MCP Server URL first.");
+      return;
+    }
+    setError(null);
+    setDiscoveringMcp(true);
+    try {
+      const res = await fetch("/api/tools/mcp-discover", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: toolUrl.trim(), authHeader: toolAuthHeader.trim() || undefined }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(typeof data?.error === "string" ? data.error : "Failed to fetch MCP tools.");
+        return;
+      }
+      const list = Array.isArray(data.tools) ? data.tools : [];
+      setDiscoveredMcpTools(list);
+      if (list.length === 0) {
+        setError("Connected to MCP server, but tools/list returned 0 tools.");
+      }
+    } catch {
+      setError("Network error while connecting to MCP server.");
+    } finally {
+      setDiscoveringMcp(false);
+    }
   }
 
   async function handleAddTool(e: React.FormEvent) {
@@ -327,11 +370,18 @@ export default function IntegrationsPage() {
         name: toolName.trim(),
         description: toolDesc.trim(),
         parameters: parsedParams,
-        config: {
-          url: toolUrl.trim(),
-          method: toolMethod,
-          ...(Object.keys(nextHeaders).length > 0 ? { headers: nextHeaders } : {}),
-        },
+        config:
+          toolType === "MCP_SERVER"
+            ? {
+                url: toolUrl.trim(),
+                toolName: (mcpToolName || toolName).trim(),
+                ...(Object.keys(nextHeaders).length > 0 ? { headers: nextHeaders } : {}),
+              }
+            : {
+                url: toolUrl.trim(),
+                method: toolMethod,
+                ...(Object.keys(nextHeaders).length > 0 ? { headers: nextHeaders } : {}),
+              },
       };
 
       if (editingToolId) {
@@ -352,7 +402,7 @@ export default function IntegrationsPage() {
         const res = await fetch("/api/tools", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ...payload, type: "HTTP_WEBHOOK" }),
+          body: JSON.stringify({ ...payload, type: toolType }),
         });
 
         if (!res.ok) {
@@ -783,7 +833,7 @@ export default function IntegrationsPage() {
                             {t.name}
                           </code>
                           <span className="canvas-subcard rounded-full px-2 py-0.5 text-[10px] text-zinc-600 dark:text-zinc-300">
-                            {t.type === "BUILTIN" ? "Built-in" : "HTTP"}
+                            {t.type === "BUILTIN" ? "Built-in" : t.type === "MCP_SERVER" ? "MCP" : "HTTP"}
                           </span>
                           {t.type !== "BUILTIN" && (
                             <span
@@ -861,6 +911,31 @@ export default function IntegrationsPage() {
             </div>
 
             <SpringCollapse open={!editingToolId}>
+              <div className="mb-3 inline-flex rounded-xl border border-[#E4E2DA] bg-[#F7F6F2] p-1 dark:border-[#2C2C38] dark:bg-[#14141A]">
+                <button
+                  type="button"
+                  onClick={() => setToolType("HTTP_WEBHOOK")}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                    toolType === "HTTP_WEBHOOK"
+                      ? "bg-indigo-600 text-white"
+                      : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"
+                  }`}
+                >
+                  HTTP Webhook
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setToolType("MCP_SERVER")}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                    toolType === "MCP_SERVER"
+                      ? "bg-indigo-600 text-white"
+                      : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"
+                  }`}
+                >
+                  MCP Server
+                </button>
+              </div>
+              {toolType === "HTTP_WEBHOOK" && (
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
               <button
                 type="button"
@@ -925,6 +1000,47 @@ export default function IntegrationsPage() {
                 );
               })}
               </div>
+              )}
+              {toolType === "MCP_SERVER" && (
+                <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-3.5 text-xs dark:border-indigo-500/30 dark:bg-indigo-500/10">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold text-indigo-900 dark:text-indigo-200">
+                      Remote MCP Server (Streamable HTTP / JSON-RPC)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleDiscoverMcpTools}
+                      disabled={discoveringMcp}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+                    >
+                      {discoveringMcp && <Loader2 className="h-3 w-3 animate-spin" />}
+                      <span>{discoveringMcp ? "Fetching…" : "Discover MCP Tools"}</span>
+                    </button>
+                  </div>
+                  {discoveredMcpTools.length > 0 && (
+                    <div className="mt-2.5 flex flex-wrap gap-1.5">
+                      {discoveredMcpTools.map((mt) => (
+                        <button
+                          key={mt.name}
+                          type="button"
+                          onClick={() => {
+                            const safeName = mt.name.replace(/[^a-zA-Z0-9_]/g, "_");
+                            setToolName(safeName);
+                            setMcpToolName(mt.name);
+                            setToolDesc(mt.description || `Calls MCP tool ${mt.name}`);
+                            if (mt.inputSchema) {
+                              setToolParams(JSON.stringify(mt.inputSchema, null, 2));
+                            }
+                          }}
+                          className="rounded-lg border border-indigo-300 bg-white px-2.5 py-1 font-mono text-[11px] text-indigo-700 hover:bg-indigo-50 dark:border-indigo-500/40 dark:bg-[#14141A] dark:text-indigo-300"
+                        >
+                          {mt.name}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </SpringCollapse>
 
             <div className="grid gap-3.5 sm:grid-cols-2">
@@ -933,18 +1049,28 @@ export default function IntegrationsPage() {
                 required
                 value={toolName}
                 onChange={setToolName}
-                placeholder="send_slack_message"
+                placeholder={toolType === "MCP_SERVER" ? "search_issues" : "send_slack_message"}
                 mono
               />
-              <CustomSelect
-                label="HTTP Method"
-                value={toolMethod}
-                onChange={setToolMethod}
-                options={[
-                  { value: "POST", label: "POST" },
-                  { value: "GET", label: "GET" },
-                ]}
-              />
+              {toolType === "MCP_SERVER" ? (
+                <CustomInput
+                  label="MCP Remote Tool Name"
+                  value={mcpToolName}
+                  onChange={setMcpToolName}
+                  placeholder="Defaults to Tool Name"
+                  mono
+                />
+              ) : (
+                <CustomSelect
+                  label="HTTP Method"
+                  value={toolMethod}
+                  onChange={setToolMethod}
+                  options={[
+                    { value: "POST", label: "POST" },
+                    { value: "GET", label: "GET" },
+                  ]}
+                />
+              )}
             </div>
             <CustomInput
               label="Description"
@@ -955,11 +1081,15 @@ export default function IntegrationsPage() {
             />
             <div className="grid gap-3.5 sm:grid-cols-2">
               <CustomInput
-                label="Webhook / API URL"
+                label={toolType === "MCP_SERVER" ? "MCP Server Endpoint URL" : "Webhook / API URL"}
                 required
                 value={toolUrl}
                 onChange={setToolUrl}
-                placeholder="https://hooks.slack.com/services/..."
+                placeholder={
+                  toolType === "MCP_SERVER"
+                    ? "https://mcp.example.com/mcp"
+                    : "https://hooks.slack.com/services/..."
+                }
                 mono
               />
               <CustomInput

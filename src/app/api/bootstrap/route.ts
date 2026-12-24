@@ -113,6 +113,13 @@ export async function GET() {
       avatarUrl: user.avatarUrl ?? null,
       authProvider: user.authProvider,
       isAdmin: isAdminEmail(user.email),
+      plan: user.plan,
+      planInterval: user.planInterval,
+      subscriptionStatus: user.subscriptionStatus,
+      paymentProvider: user.paymentProvider,
+      planCurrentPeriodEnd: user.planCurrentPeriodEnd
+        ? user.planCurrentPeriodEnd.toISOString()
+        : null,
     },
     agents: agents.map(({ userId: _u, ...rest }) => rest),
     flows: flows.map(({ userId: _u, ...rest }) => rest),

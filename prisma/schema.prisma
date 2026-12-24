@@ -8,14 +8,21 @@ datasource db {
 }
 
 model User {
-  id           String          @id @default(cuid())
-  email        String          @unique
-  name         String
-  avatarUrl    String?
-  passwordHash String
-  authProvider String          @default("email") // email | google | github
-  createdAt    DateTime        @default(now())
-  updatedAt    DateTime        @updatedAt
+  id                   String          @id @default(cuid())
+  email                String          @unique
+  name                 String
+  avatarUrl            String?
+  passwordHash         String
+  authProvider         String          @default("email") // email | google | github
+  plan                 String          @default("free") // free | pro | team
+  planInterval         String          @default("monthly") // monthly | yearly
+  subscriptionStatus   String          @default("active") // active | canceled | past_due
+  paymentProvider      String?         // lemonsqueezy | dodopayments | razorpay | demo
+  externalCustomerId   String?
+  externalSubId        String?
+  planCurrentPeriodEnd DateTime?
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
 
   integrations   AiIntegration[]
   agents         Agent[]

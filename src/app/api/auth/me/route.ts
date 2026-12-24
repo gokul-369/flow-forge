@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { getCurrentUser, setSessionCookie } from "@/lib/auth";
 import { ensureSeeded } from "@/lib/seed";
+import { isAdminEmail } from "@/lib/admin";
 
 function isSafeAvatarUrl(val: string): boolean {
   if (val === "") return true;
@@ -33,16 +34,20 @@ export async function GET() {
   if (!session) {
     return NextResponse.json({ user: null });
   }
-  const dbUser = await prisma.user.findUnique({
-    where: { id: session.id },
-    select: { email: true, name: true, avatarUrl: true, authProvider: true },
-  });
   return NextResponse.json({
-    user: dbUser ?? {
+    user: {
       email: session.email,
       name: session.name,
-      avatarUrl: null,
+      avatarUrl: session.avatarUrl,
       authProvider: session.authProvider,
+      isAdmin: isAdminEmail(session.email),
+      plan: session.plan,
+      planInterval: session.planInterval,
+      subscriptionStatus: session.subscriptionStatus,
+      paymentProvider: session.paymentProvider,
+      planCurrentPeriodEnd: session.planCurrentPeriodEnd
+        ? session.planCurrentPeriodEnd.toISOString()
+        : null,
     },
   });
 }

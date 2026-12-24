@@ -13,7 +13,7 @@ const createToolSchema = z.object({
     .max(120)
     .regex(/^[a-zA-Z0-9_]+$/, "Tool name must be alphanumeric/underscores"),
   description: z.string().trim().min(1).max(2000),
-  type: z.enum(["BUILTIN", "HTTP_WEBHOOK"]).default("HTTP_WEBHOOK"),
+  type: z.enum(["BUILTIN", "HTTP_WEBHOOK", "MCP_SERVER"]).default("HTTP_WEBHOOK"),
   parameters: z.record(z.string(), z.unknown()).default({
     type: "object",
     properties: {},

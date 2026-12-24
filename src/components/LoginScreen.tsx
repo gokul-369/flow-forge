@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { animated, useSpring } from "@react-spring/web";
 import {
   ArrowLeft,
@@ -139,7 +141,6 @@ function SpatialDagFlank() {
         style={{ transformStyle: "preserve-3d" }}
       >
         <div className="w-[218px] overflow-hidden rounded-2xl border border-[#e5e7eb] bg-white/90 shadow-[0_10px_30px_-8px_rgba(24,24,27,0.1)] backdrop-blur-md dark:border-[#2c2d3a] dark:bg-[#181920]/90 dark:shadow-[0_16px_40px_-10px_rgba(0,0,0,0.6)]">
-          <div className="h-[3px] w-full bg-emerald-500" />
           <div className="p-3.5">
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-50 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-wider text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
@@ -162,7 +163,6 @@ function SpatialDagFlank() {
         </div>
 
         <div className="ml-10 w-[224px] overflow-hidden rounded-2xl border border-[#e5e7eb] bg-white/90 shadow-[0_10px_30px_-8px_rgba(24,24,27,0.1)] backdrop-blur-md dark:border-[#2c2d3a] dark:bg-[#181920]/90 dark:shadow-[0_16px_40px_-10px_rgba(0,0,0,0.6)]">
-          <div className="h-[3px] w-full bg-indigo-600" />
           <div className="p-3.5">
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 rounded-md bg-indigo-50 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-wider text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
@@ -193,7 +193,6 @@ function SpatialDagFlank() {
         style={{ transformStyle: "preserve-3d" }}
       >
         <div className="w-[220px] overflow-hidden rounded-2xl border border-[#e5e7eb] bg-white/90 shadow-[0_10px_30px_-8px_rgba(24,24,27,0.1)] backdrop-blur-md dark:border-[#2c2d3a] dark:bg-[#181920]/90 dark:shadow-[0_16px_40px_-10px_rgba(0,0,0,0.6)]">
-          <div className="h-[3px] w-full bg-amber-500" />
           <div className="p-3.5">
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 rounded-md bg-amber-50 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-wider text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
@@ -216,7 +215,6 @@ function SpatialDagFlank() {
         </div>
 
         <div className="mr-8 w-[222px] overflow-hidden rounded-2xl border border-[#e5e7eb] bg-white/90 shadow-[0_10px_30px_-8px_rgba(24,24,27,0.1)] backdrop-blur-md dark:border-[#2c2d3a] dark:bg-[#181920]/90 dark:shadow-[0_16px_40px_-10px_rgba(0,0,0,0.6)]">
-          <div className="h-[3px] w-full bg-violet-500" />
           <div className="p-3.5">
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 rounded-md bg-violet-50 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-wider text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">
@@ -242,11 +240,13 @@ function SpatialDagFlank() {
   );
 }
 
-export function LoginScreen() {
+function LoginScreenInner() {
   const dispatch = useAppDispatch();
+  const searchParams = useSearchParams();
+  const initialModeParam = searchParams.get("mode") === "register" ? "register" : "login";
   const cardRef = useRef<HTMLDivElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
-  const [mode, setMode] = useState<AuthMode>("login");
+  const [mode, setMode] = useState<AuthMode>(initialModeParam);
   const [isDark, setIsDark] = useState(false);
   const [contentHeight, setContentHeight] = useState<number | null>(null);
 
@@ -261,10 +261,7 @@ export function LoginScreen() {
   const [devCodeHint, setDevCodeHint] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(() => {
-    if (typeof window === "undefined") return null;
-    return new URLSearchParams(window.location.search).get("authError");
-  });
+  const [error, setError] = useState<string | null>(() => searchParams.get("authError"));
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -547,7 +544,7 @@ export function LoginScreen() {
 
       {/* Top Floating Minimal Navigation Bar */}
       <header className="relative z-20 flex h-16 w-full items-center justify-between px-5 sm:px-8">
-        <div className="flex items-center gap-2.5">
+        <Link href="/" className="flex items-center gap-2.5 transition hover:opacity-85">
           <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-white shadow-sm ring-1 ring-[#e5e7eb] dark:bg-[#181920] dark:ring-[#2c2d3a]">
             <FlowForgeLogo className="h-5 w-5" />
           </div>
@@ -557,7 +554,7 @@ export function LoginScreen() {
           <span className="hidden rounded-md border border-indigo-500/25 bg-indigo-500/10 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-widest text-indigo-700 sm:inline-block dark:border-indigo-400/25 dark:bg-indigo-500/15 dark:text-indigo-300">
             Studio
           </span>
-        </div>
+        </Link>
 
         <div className="flex items-center gap-2.5">
           <div className="hidden items-center gap-2 rounded-full border border-[#e5e7eb] bg-white/85 px-3 py-1 text-[11px] font-medium text-[#52525b] backdrop-blur-md sm:flex dark:border-[#2c2d3a] dark:bg-[#181920]/85 dark:text-[#a1a1aa]">
@@ -907,5 +904,13 @@ export function LoginScreen() {
         </SpringFadeIn>
       </main>
     </div>
+  );
+}
+
+export function LoginScreen() {
+  return (
+    <Suspense fallback={<div className="min-h-screen w-full bg-[#eef0f4] dark:bg-[#0f1014]" />}>
+      <LoginScreenInner />
+    </Suspense>
   );
 }

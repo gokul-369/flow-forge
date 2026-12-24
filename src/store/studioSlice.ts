@@ -7,6 +7,11 @@ export type StudioUser = {
   avatarUrl?: string | null;
   authProvider?: "email" | "google" | "github" | string;
   isAdmin?: boolean;
+  plan?: "free" | "pro" | "team" | string;
+  planInterval?: "monthly" | "yearly" | string;
+  subscriptionStatus?: string;
+  paymentProvider?: string | null;
+  planCurrentPeriodEnd?: string | null;
 };
 
 export type StudioTool = {

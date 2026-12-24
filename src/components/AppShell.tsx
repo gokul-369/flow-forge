@@ -25,7 +25,10 @@ import {
 import { useAppDispatch, useAppSelector } from "@/store";
 import { logoutStudio } from "@/store/studioSlice";
 import { LoginScreen } from "@/components/LoginScreen";
+import { LandingPage } from "@/components/marketing/LandingPage";
 import { ProductTour } from "@/components/onboarding/ProductTour";
+
+const STANDALONE_PUBLIC_PATHS = new Set(["/pricing", "/privacy", "/terms", "/refund"]);
 import { AgentModelIcon, FlowForgeLogo, GitHubIcon, GoogleIcon } from "@/components/icons/BrandIcons";
 
 const navItems = [
@@ -184,6 +187,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   if (!authChecked) {
+    if (pathname === "/") {
+      return <LandingPage />;
+    }
+    if (STANDALONE_PUBLIC_PATHS.has(pathname)) {
+      return <>{children}</>;
+    }
     return (
       <div className="flex min-h-screen items-center justify-center">
         <div className="flex items-center gap-3 text-sm text-zinc-500">
@@ -194,7 +203,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
+  if (STANDALONE_PUBLIC_PATHS.has(pathname)) {
+    return <>{children}</>;
+  }
+
   if (!user) {
+    if (pathname === "/") {
+      return <LandingPage />;
+    }
     return <LoginScreen />;
   }
 
@@ -396,6 +412,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <img
                 src={user.avatarUrl}
                 alt={user.name}
+                referrerPolicy="no-referrer"
                 className="h-7 w-7 shrink-0 rounded-lg object-cover"
               />
             ) : (

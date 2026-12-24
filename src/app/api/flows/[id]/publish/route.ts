@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { getPlanLimits } from "@/lib/plans";
 import { validateWorkflowGraph } from "@/lib/engine/validate-graph";
 import { extractWorkflowPrerequisites } from "@/lib/marketplace";
 import type { FlowEdge, FlowNode } from "@/lib/types";
@@ -43,6 +44,17 @@ export async function POST(
   const { isPublic, templateCategory, templateSummary } = parsed.data;
 
   if (isPublic) {
+    const limits = getPlanLimits(user.plan, user.email);
+    if (!limits.canPublishTemplates) {
+      return NextResponse.json(
+        {
+          error: "Publishing templates to the Marketplace requires a Pro plan.",
+          code: "PLAN_LIMIT_REACHED",
+          upgradeUrl: "/settings?tab=billing",
+        },
+        { status: 402 }
+      );
+    }
     const nodes = existing.nodes as unknown as FlowNode[];
     const edges = existing.edges as unknown as FlowEdge[];
     const validation = validateWorkflowGraph(nodes, edges);

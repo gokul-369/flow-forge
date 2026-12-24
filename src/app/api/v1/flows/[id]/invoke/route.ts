@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { prisma } from "@/lib/db";
+import { getPlanLimits } from "@/lib/plans";
 import { executeWorkflowDag } from "@/lib/engine/dag-runner";
 import type { SseEvent } from "@/lib/types";
 
@@ -19,6 +21,24 @@ export async function POST(
   const auth = req.headers.get("authorization") ?? "";
   if (auth !== `Bearer ${expectedKey}`) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const wf = await prisma.workflow.findUnique({
+    where: { id },
+    select: { user: { select: { email: true, plan: true } } },
+  });
+  if (!wf) {
+    return NextResponse.json({ error: "Workflow not found" }, { status: 404 });
+  }
+  const limits = getPlanLimits(wf.user?.plan, wf.user?.email);
+  if (!limits.canUseRestApiInvoke) {
+    return NextResponse.json(
+      {
+        error: "REST API workflow invocation requires a Pro plan.",
+        code: "PLAN_LIMIT_REACHED",
+      },
+      { status: 402 }
+    );
   }
 
   const url = new URL(req.url);

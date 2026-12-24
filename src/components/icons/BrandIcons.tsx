@@ -13,15 +13,15 @@ export function ProviderBrandIcon({
   name?: string;
   className?: string;
 }) {
-  const lower = name.toLowerCase();
+  const lower = `${provider} ${name}`.toLowerCase();
 
   let slug = "openai";
   let monochrome = true;
 
-  if (provider === "gemini" || lower.includes("gemini")) {
+  if (lower.includes("gemini")) {
     slug = "gemini-color";
     monochrome = false;
-  } else if (provider === "anthropic" || lower.includes("claude") || lower.includes("anthropic")) {
+  } else if (lower.includes("anthropic") || lower.includes("claude")) {
     slug = "claude-color";
     monochrome = false;
   } else if (lower.includes("deepseek")) {
