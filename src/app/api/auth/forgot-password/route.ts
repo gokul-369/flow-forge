@@ -2,6 +2,10 @@ import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { signPasswordResetToken } from "@/lib/auth";
+import { escapeHtml } from "@/lib/email";
+
+const GENERIC_RESET_MESSAGE =
+  "If an account exists for that email, a 6-digit reset code has been issued.";
 
 export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}));
@@ -20,9 +24,17 @@ export async function POST(req: Request) {
   });
 
   if (!user) {
+    // Issue an indistinguishable opaque token with an unmatchable nonce hash
+    // so callers cannot enumerate whether an email address is registered.
+    const dummyToken = await signPasswordResetToken({
+      id: "nonexistent",
+      email,
+      code: crypto.randomBytes(16).toString("hex"),
+    });
     return NextResponse.json({
       ok: true,
-      message: "If an account exists for that email, a 6-digit reset code has been issued.",
+      resetToken: dummyToken,
+      message: GENERIC_RESET_MESSAGE,
     });
   }
 
@@ -49,13 +61,13 @@ export async function POST(req: Request) {
           from: fromEmail,
           to: [user.email],
           subject: "FlowForge Password Reset Code",
-          html: `<p>Hi ${user.name},</p><p>Your FlowForge password reset code is <strong>${code}</strong>. It expires in 15 minutes.</p>`,
+          html: `<p>Hi ${escapeHtml(user.name)},</p><p>Your FlowForge password reset code is <strong>${code}</strong>. It expires in 15 minutes.</p>`,
         }),
       });
       return NextResponse.json({
         ok: true,
         resetToken,
-        message: "A 6-digit reset code has been sent to your email.",
+        message: GENERIC_RESET_MESSAGE,
       });
     } catch {
       // Fall through to local response if email relay fails
@@ -65,7 +77,7 @@ export async function POST(req: Request) {
   return NextResponse.json({
     ok: true,
     resetToken,
-    devCode: process.env.NODE_ENV !== "production" || !resendKey ? code : undefined,
-    message: "Reset code generated. Enter the 6-digit code below to set a new password.",
+    ...(process.env.NODE_ENV !== "production" ? { devCode: code } : {}),
+    message: GENERIC_RESET_MESSAGE,
   });
 }

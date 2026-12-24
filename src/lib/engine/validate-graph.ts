@@ -1,4 +1,21 @@
+import { z } from "zod";
 import type { FlowEdge, FlowNode } from "@/lib/types";
+
+export const flowNodeSchema = z.object({
+  id: z.string().min(1),
+  type: z.enum(["trigger", "agent", "condition", "tool", "output"]),
+  position: z.object({ x: z.number(), y: z.number() }),
+  data: z.record(z.string(), z.unknown()),
+});
+
+export const flowEdgeSchema = z.object({
+  id: z.string().min(1),
+  source: z.string().min(1),
+  target: z.string().min(1),
+  sourceHandle: z.string().nullable().optional(),
+  targetHandle: z.string().nullable().optional(),
+  label: z.string().optional(),
+});
 
 const VALID_NODE_TYPES = new Set(["trigger", "agent", "condition", "tool", "output"]);
 

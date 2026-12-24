@@ -29,7 +29,12 @@ export function CustomSelect({
 }: CustomSelectProps) {
   const selectId = useId();
   const [open, setOpen] = useState(false);
+  const [placement, setPlacement] = useState<{ openUp: boolean; maxHeight: number }>({
+    openUp: false,
+    maxHeight: 240,
+  });
   const ref = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     function handleOutside(e: MouseEvent) {
@@ -48,10 +53,27 @@ export function CustomSelect({
     };
   }, []);
 
+  const handleToggle = () => {
+    if (!open && triggerRef.current) {
+      const rect = triggerRef.current.getBoundingClientRect();
+      const edge = 12;
+      const spaceBelow = window.innerHeight - rect.bottom - edge;
+      const spaceAbove = rect.top - edge;
+      const openUp = spaceBelow < 220 && spaceAbove > spaceBelow;
+      const available = openUp ? spaceAbove : spaceBelow;
+      setPlacement({
+        openUp,
+        maxHeight: Math.max(120, Math.min(240, Math.floor(available - 6))),
+      });
+    }
+    setOpen((o) => !o);
+  };
+
+  const yOffset = placement.openUp ? 6 : -6;
   const transitions = useTransition(open, {
-    from: { opacity: 0, y: -6, scale: 0.96 },
+    from: { opacity: 0, y: yOffset, scale: 0.96 },
     enter: { opacity: 1, y: 0, scale: 1 },
-    leave: { opacity: 0, y: -4, scale: 0.97 },
+    leave: { opacity: 0, y: yOffset * 0.65, scale: 0.97 },
     config: { tension: 360, friction: 26 },
   });
 
@@ -69,11 +91,12 @@ export function CustomSelect({
       )}
       <div className="relative">
         <button
+          ref={triggerRef}
           id={selectId}
           type="button"
           aria-haspopup="listbox"
           aria-expanded={open}
-          onClick={() => setOpen((o) => !o)}
+          onClick={handleToggle}
           className={`flex w-full items-center justify-between gap-2 rounded-xl border bg-white px-3.5 py-2 text-left text-sm transition-all dark:bg-[#14141A] ${
             open
               ? "border-indigo-600 ring-2 ring-indigo-600/15 dark:border-indigo-500"
@@ -100,9 +123,12 @@ export function CustomSelect({
               role="listbox"
               style={{
                 opacity: style.opacity,
+                maxHeight: placement.maxHeight,
                 transform: style.y.to((y) => `translateY(${y}px) scale(${style.scale.get()})`),
               }}
-              className="canvas-card absolute top-full left-0 right-0 z-50 mt-1.5 max-h-60 overflow-y-auto rounded-xl p-1.5 shadow-xl"
+              className={`canvas-card absolute left-0 right-0 z-50 overflow-y-auto rounded-xl p-1.5 shadow-xl ${
+                placement.openUp ? "bottom-full mb-1.5" : "top-full mt-1.5"
+              }`}
             >
             {options.length === 0 ? (
               <div className="px-3 py-2 text-xs text-zinc-400">No options</div>
@@ -122,7 +148,7 @@ export function CustomSelect({
                     className={`flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm transition ${
                       isSelected
                         ? "bg-indigo-50 font-medium text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-200"
-                        : "text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-white/[0.05]"
+                        : "text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-white/[0.06] dark:hover:text-white"
                     }`}
                   >
                     <div className="min-w-0">

@@ -887,6 +887,7 @@ export function AgentStudio() {
           )}
           <button
             type="button"
+            data-tour="agents-new"
             onClick={() => handleCreateAgent()}
             disabled={creatingAgent}
             className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-medium text-white shadow-xs transition hover:bg-indigo-700 disabled:opacity-60"

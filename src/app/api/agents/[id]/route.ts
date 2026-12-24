@@ -4,11 +4,11 @@ import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 
 const updateAgentSchema = z.object({
-  name: z.string().min(1).optional(),
-  description: z.string().nullable().optional(),
+  name: z.string().trim().min(1).max(120).optional(),
+  description: z.string().trim().max(2000).nullable().optional(),
   integrationId: z.string().nullable().optional(),
-  model: z.string().min(1).optional(),
-  systemPrompt: z.string().min(1).optional(),
+  model: z.string().trim().min(1).max(120).optional(),
+  systemPrompt: z.string().trim().min(1).max(20000).optional(),
   temperature: z.number().min(0).max(2).optional(),
   maxTokens: z.number().int().min(64).max(32000).optional(),
   toolIds: z.array(z.string()).optional(),

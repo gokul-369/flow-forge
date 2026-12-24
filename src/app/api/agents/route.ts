@@ -5,11 +5,11 @@ import { ensureSeeded } from "@/lib/seed";
 import { getCurrentUser } from "@/lib/auth";
 
 const createAgentSchema = z.object({
-  name: z.string().min(1),
-  description: z.string().optional(),
+  name: z.string().trim().min(1).max(120),
+  description: z.string().trim().max(2000).optional(),
   integrationId: z.string().nullable().optional(),
-  model: z.string().min(1).default("gpt-4o-mini"),
-  systemPrompt: z.string().min(1),
+  model: z.string().trim().min(1).max(120).default("gpt-4o-mini"),
+  systemPrompt: z.string().trim().min(1).max(20000),
   temperature: z.number().min(0).max(2).default(0.7),
   maxTokens: z.number().int().min(64).max(32000).default(2048),
   toolIds: z.array(z.string()).default([]),

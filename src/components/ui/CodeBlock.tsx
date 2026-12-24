@@ -537,7 +537,7 @@ function HttpToolVisualCard({
 
           <div className="rounded-xl border border-[#E4E2DA] bg-white/80 p-3 space-y-2 dark:border-[#2C2C38] dark:bg-[#16171F]">
             {typeof d.body === "string" && d.body && <FormattedMarkdown text={d.body} />}
-            {typeof d.html_url === "string" && (
+            {typeof d.html_url === "string" && isUrl(d.html_url) && (
               <a
                 href={d.html_url}
                 target="_blank"

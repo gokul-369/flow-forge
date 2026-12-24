@@ -175,6 +175,14 @@ export async function executeWorkflowDag(params: {
     const defaultUpstreamText = activeUpstreamIds
       .map((id) => {
         const v = outputs[id];
+        if (
+          v &&
+          typeof v === "object" &&
+          "evaluatedInput" in (v as Record<string, unknown>) &&
+          typeof (v as Record<string, unknown>).evaluatedInput === "string"
+        ) {
+          return (v as Record<string, unknown>).evaluatedInput as string;
+        }
         return typeof v === "string" ? v : JSON.stringify(v);
       })
       .join("\n\n");
@@ -309,6 +317,14 @@ export async function executeWorkflowDag(params: {
         });
 
         const exec = await executeTool(tool, parsedArgs, params.signal);
+        if (
+          exec.result &&
+          typeof exec.result === "object" &&
+          "error" in (exec.result as Record<string, unknown>) &&
+          typeof (exec.result as Record<string, unknown>).error === "string"
+        ) {
+          throw new Error((exec.result as Record<string, unknown>).error as string);
+        }
         nodeOutput = exec.result;
       } else if (node.type === "output") {
         const rendered = node.data.promptTemplate

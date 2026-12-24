@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   ReactFlow,
   Background,
@@ -145,7 +145,9 @@ const TEMPLATE_CATEGORIES = [
 
 export function FlowCanvas() {
   const dispatch = useAppDispatch();
+  const router = useRouter();
   const searchParams = useSearchParams();
+  const lastSyncedUrlFlowIdRef = useRef<string | null>(null);
   const { flows, agents, tools, integrations, workflowRuns, initialized } = useAppSelector(
     (s) => s.studio
   );
@@ -311,10 +313,13 @@ export function FlowCanvas() {
   useEffect(() => {
     if (!initialized || flows.length === 0) return;
     const requestedId = searchParams.get("flowId");
-    if (requestedId) {
+    if (requestedId && requestedId !== lastSyncedUrlFlowIdRef.current) {
       const target = flows.find((f) => f.id === requestedId);
-      if (target && target.id !== selectedFlowId) {
-        loadFlowIntoCanvas(target);
+      if (target) {
+        lastSyncedUrlFlowIdRef.current = requestedId;
+        if (target.id !== selectedFlowId) {
+          loadFlowIntoCanvas(target);
+        }
         return;
       }
     }
@@ -557,7 +562,9 @@ export function FlowCanvas() {
       }
       const created: StudioWorkflow = await res.json();
       dispatch(upsertFlow(created));
+      lastSyncedUrlFlowIdRef.current = created.id;
       loadFlowIntoCanvas(created);
+      router.replace(`/flows?flowId=${encodeURIComponent(created.id)}`, { scroll: false });
     } catch {
       setFlowError("Network error while creating workflow.");
     } finally {
@@ -586,11 +593,15 @@ export function FlowCanvas() {
       if (wasPublic) dispatch(invalidateMarketplace());
       setIsDirty(false);
       if (remaining[0]) {
+        lastSyncedUrlFlowIdRef.current = remaining[0].id;
         loadFlowIntoCanvas(remaining[0]);
+        router.replace(`/flows?flowId=${encodeURIComponent(remaining[0].id)}`, { scroll: false });
       } else {
+        lastSyncedUrlFlowIdRef.current = null;
         setSelectedFlowId(null);
         setNodes([]);
         setEdges([]);
+        router.replace("/flows", { scroll: false });
       }
     } catch {
       setFlowError("Network error while deleting workflow.");
@@ -891,7 +902,13 @@ console.log(data.output);`;
                       return;
                     }
                     const found = flows.find((f) => f.id === val);
-                    if (found) loadFlowIntoCanvas(found);
+                    if (found) {
+                      lastSyncedUrlFlowIdRef.current = found.id;
+                      loadFlowIntoCanvas(found);
+                      router.replace(`/flows?flowId=${encodeURIComponent(found.id)}`, {
+                        scroll: false,
+                      });
+                    }
                   }}
                   options={flows.map((f) => ({
                     value: f.id,
@@ -921,6 +938,7 @@ console.log(data.output);`;
           <div className="h-5 w-px bg-zinc-200 dark:bg-zinc-700" />
           <button
             type="button"
+            data-tour="flows-new"
             onClick={handleCreateFlow}
             disabled={creatingFlow}
             title="Create New Flow"
@@ -1530,6 +1548,7 @@ console.log(data.output);`;
         <div className="canvas-card absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-2xl p-1.5 shadow-lg">
           <button
             type="button"
+            data-tour="flows-add-node"
             onClick={() => setActiveDockPortal((p) => (p === "nodes" ? null : "nodes"))}
             aria-label="Add Node"
             aria-pressed={activeDockPortal === "nodes"}
@@ -1537,7 +1556,7 @@ console.log(data.output);`;
             className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium transition ${
               activeDockPortal === "nodes"
                 ? "bg-indigo-600 text-white"
-                : "text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-200 dark:hover:bg-white/[0.06]"
+                : "text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-200 dark:hover:bg-white/[0.06] dark:hover:text-white"
             }`}
           >
             <Plus className="h-4 w-4" />
@@ -1546,6 +1565,7 @@ console.log(data.output);`;
 
           <button
             type="button"
+            data-tour="flows-run"
             onClick={() => setActiveDockPortal((p) => (p === "runner" ? null : "runner"))}
             aria-label="Run Workflow"
             aria-pressed={activeDockPortal === "runner"}
@@ -1581,7 +1601,7 @@ console.log(data.output);`;
             className={`rounded-xl p-2 transition disabled:opacity-40 ${
               activeDockPortal === "inspector"
                 ? "bg-indigo-600 text-white"
-                : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-white/[0.06]"
+                : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-white/[0.06] dark:hover:text-white"
             }`}
           >
             <SlidersHorizontal className="h-4 w-4" />
@@ -1597,7 +1617,7 @@ console.log(data.output);`;
             className={`rounded-xl p-2 transition disabled:opacity-40 ${
               activeDockPortal === "api"
                 ? "bg-sky-600 text-white"
-                : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-white/[0.06]"
+                : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-white/[0.06] dark:hover:text-white"
             }`}
           >
             <Code2 className="h-4 w-4" />
@@ -1620,7 +1640,7 @@ console.log(data.output);`;
             className={`rounded-xl p-2 transition disabled:opacity-40 ${
               activeDockPortal === "runs"
                 ? "bg-indigo-600 text-white"
-                : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-white/[0.06]"
+                : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-white/[0.06] dark:hover:text-white"
             }`}
           >
             <Activity className="h-4 w-4" />

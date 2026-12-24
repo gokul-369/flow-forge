@@ -24,8 +24,24 @@ export function ProviderBrandIcon({
   } else if (provider === "anthropic" || lower.includes("claude") || lower.includes("anthropic")) {
     slug = "claude-color";
     monochrome = false;
+  } else if (lower.includes("deepseek")) {
+    slug = "deepseek-color";
+    monochrome = false;
+  } else if (lower.includes("grok") || lower.includes("xai")) {
+    slug = "grok";
   } else if (lower.includes("groq")) {
-    slug = "groq";
+    // Official Groq brand mark in Groq orange-red (#F55036)
+    return (
+      <svg
+        viewBox="0 0 24 24"
+        fill="#F55036"
+        className={className}
+        aria-label={name || "Groq"}
+        role="img"
+      >
+        <path d="M12.036 2c-3.853-.035-7 3-7.036 6.781-.035 3.782 3.055 6.872 6.908 6.907h2.42v-2.566h-2.292c-2.407.028-4.38-1.866-4.408-4.23-.029-2.362 1.901-4.298 4.308-4.326h.1c2.407 0 4.358 1.915 4.365 4.278v6.305c0 2.342-1.944 4.25-4.323 4.279a4.375 4.375 0 01-3.033-1.252l-1.851 1.818A7 7 0 0012.029 22h.092c3.803-.056 6.858-3.083 6.879-6.816v-6.5C18.907 4.963 15.817 2 12.036 2z" />
+      </svg>
+    );
   } else if (lower.includes("openrouter")) {
     slug = "openrouter";
   } else if (lower.includes("ollama")) {
@@ -60,6 +76,12 @@ export function AgentModelIcon({
   }
   if (lower.includes("gpt") || lower.includes("o3") || lower.includes("o1")) {
     return <ProviderBrandIcon provider="openai-compatible" name="OpenAI" className={className} />;
+  }
+  if (lower.includes("deepseek")) {
+    return <ProviderBrandIcon provider="openai-compatible" name="DeepSeek" className={className} />;
+  }
+  if (lower.includes("grok")) {
+    return <ProviderBrandIcon provider="openai-compatible" name="Grok" className={className} />;
   }
   if (lower.includes("llama") || lower.includes("mixtral")) {
     return <ProviderBrandIcon provider="openai-compatible" name="Groq" className={className} />;

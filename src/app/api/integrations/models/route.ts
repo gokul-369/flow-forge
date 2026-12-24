@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { decryptSecret } from "@/lib/crypto";
 import { getModelsForProvider } from "@/lib/models";
+import { assertSafeExternalUrl } from "@/lib/ai/tools-runtime";
 
 export async function POST(req: Request) {
   const user = await getCurrentUser();
@@ -24,18 +25,34 @@ export async function POST(req: Request) {
     }
   }
 
-  const fallback = getModelsForProvider(provider || undefined);
+  const isOllama = /11434|ollama/i.test(baseUrl);
+  const fallback = isOllama
+    ? [
+        { value: "llama3.2", label: "llama3.2", sublabel: "Ollama Local" },
+        { value: "qwen2.5-coder", label: "qwen2.5-coder", sublabel: "Ollama Coding" },
+        { value: "mistral", label: "mistral", sublabel: "Ollama Local" },
+        { value: "deepseek-r1", label: "deepseek-r1", sublabel: "Ollama Reasoning" },
+      ]
+    : getModelsForProvider(provider || undefined);
 
   if (!apiKey || provider === "mock" || provider === "anthropic") {
     return NextResponse.json({ models: fallback, source: "curated" });
   }
 
-  try {
-    if (provider === "gemini") {
-      const cleanBase = (baseUrl || "https://generativelanguage.googleapis.com/v1beta").replace(
-        /\/$/,
-        ""
+  if (provider === "gemini") {
+    const cleanBase = (baseUrl || "https://generativelanguage.googleapis.com/v1beta").replace(
+      /\/$/,
+      ""
+    );
+    try {
+      await assertSafeExternalUrl(cleanBase);
+    } catch (err) {
+      return NextResponse.json(
+        { error: err instanceof Error ? err.message : "Invalid base URL" },
+        { status: 400 }
       );
+    }
+    try {
       const res = await fetch(`${cleanBase}/models?key=${encodeURIComponent(apiKey)}`, {
         signal: AbortSignal.timeout(6000),
       });
@@ -61,10 +78,22 @@ export async function POST(req: Request) {
         models: live.length > 0 ? live : fallback,
         source: live.length > 0 ? "live" : "curated",
       });
+    } catch {
+      // fall back to curated list on timeout/network error
     }
+  }
 
-    if (provider === "openai-compatible" && baseUrl) {
-      const cleanBase = baseUrl.replace(/\/$/, "");
+  if (provider === "openai-compatible" && baseUrl) {
+    const cleanBase = baseUrl.replace(/\/$/, "");
+    try {
+      await assertSafeExternalUrl(cleanBase);
+    } catch (err) {
+      return NextResponse.json(
+        { error: err instanceof Error ? err.message : "Invalid base URL" },
+        { status: 400 }
+      );
+    }
+    try {
       const res = await fetch(`${cleanBase}/models`, {
         headers: { Authorization: `Bearer ${apiKey}` },
         signal: AbortSignal.timeout(6000),
@@ -84,9 +113,9 @@ export async function POST(req: Request) {
         models: live.length > 0 ? live : fallback,
         source: live.length > 0 ? "live" : "curated",
       });
+    } catch {
+      // fall back to curated list on timeout/network error
     }
-  } catch {
-    // fall back to curated list on timeout/network error
   }
 
   return NextResponse.json({ models: fallback, source: "curated" });

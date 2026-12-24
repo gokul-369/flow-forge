@@ -9,6 +9,8 @@ import {
   ArrowUpRight,
   Bot,
   CheckCircle2,
+  Circle,
+  Compass,
   Cpu,
   GitBranch,
   Layers,
@@ -25,6 +27,7 @@ import { addTool, upsertAgent, upsertFlow } from "@/store/studioSlice";
 import { SpringCollapse, SpringFadeIn } from "@/components/ui/SpringMotion";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { ProviderBrandIcon, AgentModelIcon } from "@/components/icons/BrandIcons";
+import { startProductTour } from "@/components/onboarding/ProductTour";
 
 const BLUEPRINTS = [
   {
@@ -134,6 +137,39 @@ export default function HomePage() {
     .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
     .slice(0, 5);
 
+  const checklistItems = [
+    {
+      id: "provider",
+      label: "Connect an AI provider",
+      hint: "Gemini, OpenAI, Anthropic, or Ollama",
+      href: "/integrations",
+      done: integrations.length > 0,
+    },
+    {
+      id: "agent",
+      label: "Create your first agent",
+      hint: "Craft a persona & test in Sandbox",
+      href: "/agents?new=1",
+      done: agents.length > 0,
+    },
+    {
+      id: "flow",
+      label: "Build or deploy a workflow",
+      hint: "Wire nodes on Flow Canvas or clone a blueprint",
+      href: "/flows",
+      done: flows.length > 0,
+    },
+    {
+      id: "run",
+      label: "Run & inspect a trace",
+      hint: "Watch live SSE output in Execution Runs",
+      href: "/runs",
+      done: metrics.totalRuns > 0 || workflowRuns.length > 0,
+    },
+  ];
+  const completedSteps = checklistItems.filter((i) => i.done).length;
+  const showChecklist = initialized && !quickstartDismissed && completedSteps < checklistItems.length;
+
   return (
     <SpringFadeIn className="mx-auto w-full max-w-6xl space-y-7 px-6 py-8">
       {/* Workspace Header */}
@@ -184,34 +220,77 @@ export default function HomePage() {
         )}
       </SpringCollapse>
 
-      <SpringCollapse open={initialized && agents.length === 0 && flows.length === 0 && !quickstartDismissed} unmountOnExit>
-        {initialized && agents.length === 0 && flows.length === 0 && !quickstartDismissed && (
-          <div className="canvas-card flex flex-col justify-between gap-4 rounded-2xl border-indigo-200/80 bg-indigo-50/40 p-5 sm:flex-row sm:items-center dark:border-indigo-500/25 dark:bg-indigo-500/10">
-            <div className="space-y-1">
-              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700 dark:text-indigo-300">
-                <Sparkles className="h-3.5 w-3.5" />
-                Quickstart: You&apos;re in Simulator Mode
+      <SpringCollapse open={showChecklist} unmountOnExit>
+        {showChecklist && (
+          <section className="canvas-card rounded-2xl border-indigo-200/80 p-5 dark:border-indigo-500/25">
+            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+              <div>
+                <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700 dark:text-indigo-300">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Getting Started · {completedSteps} / {checklistItems.length} complete
+                </div>
+                <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+                  Simulator Mode is active so you can test right away—or follow these 4 quick steps.
+                </p>
               </div>
-              <p className="text-xs text-zinc-600 dark:text-zinc-300">
-                Your workspace starts with the built-in FlowForge Simulator so you can test agents and DAGs immediately. Deploy a blueprint below or connect an OpenAI, Anthropic, or Gemini key.
-              </p>
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={startProductTour}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#4f46e5] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#4338ca] dark:bg-[#6366f1] dark:hover:bg-[#4f46e5]"
+                >
+                  <Compass className="h-3.5 w-3.5" />
+                  Take 45s Tour
+                </button>
+                <button
+                  type="button"
+                  onClick={dismissQuickstart}
+                  className="rounded-xl px-2.5 py-1.5 text-xs font-medium text-zinc-500 transition hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+                >
+                  Dismiss
+                </button>
+              </div>
             </div>
-            <div className="flex shrink-0 flex-wrap items-center gap-2">
-              <Link
-                href="/integrations"
-                className="canvas-subcard rounded-xl px-3 py-1.5 text-xs font-medium text-zinc-800 transition hover:border-indigo-400 dark:text-zinc-200"
-              >
-                Add API Key
-              </Link>
-              <button
-                type="button"
-                onClick={dismissQuickstart}
-                className="rounded-xl px-2.5 py-1.5 text-xs font-medium text-zinc-500 transition hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
-              >
-                Dismiss
-              </button>
+
+            <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-[#2c2d3a]">
+              <div
+                style={{ width: `${(completedSteps / checklistItems.length) * 100}%` }}
+                className="h-full rounded-full bg-[#4f46e5] transition-all duration-500 dark:bg-[#6366f1]"
+              />
             </div>
-          </div>
+
+            <div className="mt-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+              {checklistItems.map((item) => (
+                <Link
+                  key={item.id}
+                  href={item.href}
+                  className={`canvas-subcard flex items-start gap-2.5 rounded-xl p-3 transition hover:border-indigo-400 ${
+                    item.done ? "opacity-75" : ""
+                  }`}
+                >
+                  {item.done ? (
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+                  ) : (
+                    <Circle className="mt-0.5 h-4 w-4 shrink-0 text-zinc-400" />
+                  )}
+                  <div className="min-w-0">
+                    <div
+                      className={`text-xs font-semibold ${
+                        item.done
+                          ? "line-through text-zinc-500 dark:text-zinc-400"
+                          : "text-zinc-900 dark:text-white"
+                      }`}
+                    >
+                      {item.label}
+                    </div>
+                    <div className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-400">
+                      {item.hint}
+                    </div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </section>
         )}
       </SpringCollapse>
 
@@ -323,7 +402,7 @@ export default function HomePage() {
 
       {/* Main Workspace Grid: Your Workflows & Your Agents */}
       <div className="grid gap-5 lg:grid-cols-12">
-        <section className="canvas-card rounded-2xl p-5 lg:col-span-6">
+        <section className="canvas-card min-w-0 rounded-2xl p-5 lg:col-span-6">
           <div className="mb-4 flex items-center justify-between">
             <div>
               <h2 className="text-sm font-semibold text-zinc-900 dark:text-white">Your Workflows</h2>
@@ -370,7 +449,7 @@ export default function HomePage() {
           )}
         </section>
 
-        <section className="canvas-card rounded-2xl p-5 lg:col-span-6">
+        <section className="canvas-card min-w-0 rounded-2xl p-5 lg:col-span-6">
           <div className="mb-4 flex items-center justify-between">
             <div>
               <h2 className="text-sm font-semibold text-zinc-900 dark:text-white">Your Agents</h2>
@@ -428,7 +507,7 @@ export default function HomePage() {
 
       {/* Bottom Row: Starter Blueprints + Connected Ecosystem & Recent Runs */}
       <div className="grid gap-5 lg:grid-cols-12">
-        <section className="canvas-card rounded-2xl p-5 lg:col-span-7">
+        <section data-tour="home-blueprints" className="canvas-card min-w-0 rounded-2xl p-5 lg:col-span-7">
           <div className="mb-4 flex items-center justify-between">
             <div>
               <h2 className="text-sm font-semibold text-zinc-900 dark:text-white">Starter Blueprints</h2>
@@ -494,7 +573,7 @@ export default function HomePage() {
           </div>
         </section>
 
-        <section className="canvas-card flex flex-col justify-between rounded-2xl p-5 lg:col-span-5">
+        <section className="canvas-card flex min-w-0 flex-col justify-between rounded-2xl p-5 lg:col-span-5">
           <div>
             <div className="mb-3 flex items-center justify-between">
               <h2 className="text-sm font-semibold text-zinc-900 dark:text-white">Connected AI Providers</h2>

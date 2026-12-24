@@ -41,7 +41,7 @@ import {
 const PROVIDER_TILES = [
   {
     label: "Google Gemini",
-    subtitle: "2.5 Flash & Pro",
+    subtitle: "Multimodal & fast",
     name: "Google Gemini",
     provider: "gemini",
     baseUrl: "https://generativelanguage.googleapis.com/v1beta",
@@ -49,7 +49,7 @@ const PROVIDER_TILES = [
   },
   {
     label: "OpenAI",
-    subtitle: "GPT-4o & o3",
+    subtitle: "Cloud API models",
     name: "OpenAI",
     provider: "openai-compatible",
     baseUrl: "https://api.openai.com/v1",
@@ -57,7 +57,7 @@ const PROVIDER_TILES = [
   },
   {
     label: "Anthropic",
-    subtitle: "Claude 3.5 / 3.7",
+    subtitle: "Reasoning & coding",
     name: "Anthropic Claude",
     provider: "anthropic",
     baseUrl: "https://api.anthropic.com/v1",
@@ -72,8 +72,16 @@ const PROVIDER_TILES = [
     defaultModel: "llama-3.3-70b-versatile",
   },
   {
+    label: "xAI Grok",
+    subtitle: "xAI API models",
+    name: "xAI Grok",
+    provider: "openai-compatible",
+    baseUrl: "https://api.x.ai/v1",
+    defaultModel: "grok-3-mini",
+  },
+  {
     label: "OpenRouter",
-    subtitle: "100+ Models",
+    subtitle: "Multi-provider hub",
     name: "OpenRouter",
     provider: "openai-compatible",
     baseUrl: "https://openrouter.ai/api/v1",
@@ -81,11 +89,19 @@ const PROVIDER_TILES = [
   },
   {
     label: "Ollama",
-    subtitle: "Local Models",
+    subtitle: "Local models",
     name: "Ollama Local",
     provider: "openai-compatible",
     baseUrl: "http://localhost:11434/v1",
     defaultModel: "llama3.2",
+  },
+  {
+    label: "DeepSeek",
+    subtitle: "Open-weight reasoning",
+    name: "DeepSeek",
+    provider: "openai-compatible",
+    baseUrl: "https://api.deepseek.com/v1",
+    defaultModel: "deepseek-chat",
   },
 ];
 
@@ -539,7 +555,7 @@ export default function IntegrationsPage() {
               </p>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <div data-tour="integrations-providers" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {PROVIDER_TILES.map((p) => {
                 const active = name === p.name && provider === p.provider;
                 return (
@@ -592,7 +608,7 @@ export default function IntegrationsPage() {
                   {
                     value: "openai-compatible",
                     label: "OpenAI-Compatible",
-                    sublabel: "OpenAI, Groq, OpenRouter, Ollama",
+                    sublabel: "OpenAI, Groq, xAI Grok, DeepSeek, OpenRouter, Ollama",
                   },
                   { value: "anthropic", label: "Anthropic Claude", sublabel: "Messages API" },
                   { value: "mock", label: "Simulator (Mock)", sublabel: "No API key required" },

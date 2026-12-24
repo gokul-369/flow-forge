@@ -2,29 +2,17 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
-import { validateWorkflowGraph } from "@/lib/engine/validate-graph";
+import {
+  flowEdgeSchema,
+  flowNodeSchema,
+  validateWorkflowGraph,
+} from "@/lib/engine/validate-graph";
 import { extractWorkflowPrerequisites } from "@/lib/marketplace";
 import type { FlowEdge, FlowNode } from "@/lib/types";
 
-const flowNodeSchema = z.object({
-  id: z.string().min(1),
-  type: z.enum(["trigger", "agent", "condition", "tool", "output"]),
-  position: z.object({ x: z.number(), y: z.number() }),
-  data: z.record(z.string(), z.unknown()),
-});
-
-const flowEdgeSchema = z.object({
-  id: z.string().min(1),
-  source: z.string().min(1),
-  target: z.string().min(1),
-  sourceHandle: z.string().nullable().optional(),
-  targetHandle: z.string().nullable().optional(),
-  label: z.string().optional(),
-});
-
 const patchFlowSchema = z.object({
-  name: z.string().min(1).optional(),
-  description: z.string().nullable().optional(),
+  name: z.string().trim().min(1).max(120).optional(),
+  description: z.string().trim().max(2000).nullable().optional(),
   nodes: z.array(flowNodeSchema).optional(),
   edges: z.array(flowEdgeSchema).optional(),
   viewport: z.record(z.string(), z.unknown()).nullable().optional(),

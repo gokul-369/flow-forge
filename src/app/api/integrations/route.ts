@@ -5,14 +5,34 @@ import { ensureSeeded } from "@/lib/seed";
 import { getCurrentUser } from "@/lib/auth";
 import { encryptSecret, maskApiKey } from "@/lib/crypto";
 
-const createIntegrationSchema = z.object({
-  name: z.string().min(1),
-  provider: z.enum(["openai-compatible", "gemini", "anthropic", "mock"]).default("gemini"),
-  baseUrl: z.string().min(1),
-  apiKey: z.string().default(""),
-  defaultModel: z.string().min(1).default("gemini-3.5-flash-lite"),
-  isDefault: z.boolean().default(false),
-});
+const createIntegrationSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120),
+    provider: z.enum(["openai-compatible", "gemini", "anthropic", "mock"]).default("gemini"),
+    baseUrl: z.string().trim().min(1).max(500),
+    apiKey: z.string().max(1000).default(""),
+    defaultModel: z.string().trim().min(1).max(120).default("gemini-3.5-flash-lite"),
+    isDefault: z.boolean().default(false),
+  })
+  .superRefine((data, ctx) => {
+    if (data.provider === "mock" && data.baseUrl === "mock://local") return;
+    try {
+      const parsed = new URL(data.baseUrl);
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["baseUrl"],
+          message: "baseUrl must use http:// or https://",
+        });
+      }
+    } catch {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["baseUrl"],
+        message: "baseUrl must be a valid URL",
+      });
+    }
+  });
 
 export async function GET() {
   await ensureSeeded();

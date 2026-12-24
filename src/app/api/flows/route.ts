@@ -3,25 +3,31 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { ensureSeeded } from "@/lib/seed";
 import { getCurrentUser } from "@/lib/auth";
+import {
+  flowEdgeSchema,
+  flowNodeSchema,
+  validateWorkflowGraph,
+} from "@/lib/engine/validate-graph";
+import type { FlowEdge, FlowNode } from "@/lib/types";
 
 const createFlowSchema = z.object({
-  name: z.string().min(1),
-  description: z.string().optional(),
-  nodes: z.array(z.unknown()).default([
+  name: z.string().trim().min(1).max(120),
+  description: z.string().trim().max(2000).optional(),
+  nodes: z.array(flowNodeSchema).default([
     {
       id: "trigger-1",
-      type: "trigger",
+      type: "trigger" as const,
       position: { x: 80, y: 180 },
       data: { label: "Trigger Input", description: "Start of workflow" },
     },
     {
       id: "output-1",
-      type: "output",
+      type: "output" as const,
       position: { x: 520, y: 180 },
       data: { label: "Final Output", promptTemplate: "{{trigger-1.output}}" },
     },
   ]),
-  edges: z.array(z.unknown()).default([]),
+  edges: z.array(flowEdgeSchema).default([]),
 });
 
 export async function GET() {
@@ -44,10 +50,23 @@ export async function POST(req: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const body = await req.json();
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON request body" }, { status: 400 });
+  }
   const parsed = createFlowSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+  }
+
+  const validation = validateWorkflowGraph(
+    parsed.data.nodes as unknown as FlowNode[],
+    parsed.data.edges as unknown as FlowEdge[]
+  );
+  if (!validation.valid) {
+    return NextResponse.json({ error: validation.error }, { status: 400 });
   }
 
   const created = await prisma.workflow.create({

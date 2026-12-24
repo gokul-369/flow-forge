@@ -6,6 +6,7 @@ export type StudioUser = {
   name: string;
   avatarUrl?: string | null;
   authProvider?: "email" | "google" | "github" | string;
+  isAdmin?: boolean;
 };
 
 export type StudioTool = {
@@ -466,8 +467,12 @@ const studioSlice = createSlice({
         state.flows = action.payload.flows;
         state.tools = action.payload.tools;
         state.integrations = action.payload.integrations;
-        state.workflowRuns = action.payload.workflowRuns ?? [];
-        state.sandboxRuns = action.payload.sandboxRuns ?? [];
+        // Preserve full hydrated run records (nodeLogs/input/output) so a concurrent
+        // bootstrap response never clobbers /api/runs data with slim summary rows.
+        if (!state.runsHydrated) {
+          state.workflowRuns = action.payload.workflowRuns ?? [];
+          state.sandboxRuns = action.payload.sandboxRuns ?? [];
+        }
         state.metrics = action.payload.metrics ?? {
           totalRuns: 0,
           successRate: 100,

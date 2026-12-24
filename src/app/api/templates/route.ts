@@ -109,7 +109,7 @@ export async function POST(req: Request) {
             id: "output-1",
             type: "output",
             position: { x: 1120, y: 170 },
-            data: { label: "Final Response", promptTemplate: "{{agent-2.output}}" },
+            data: { label: "Final Response" },
           },
         ],
         edges: [

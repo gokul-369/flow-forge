@@ -1,88 +1,254 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { animated, useTransition } from "@react-spring/web";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { animated, useSpring } from "@react-spring/web";
 import {
   ArrowLeft,
+  ArrowRight,
   Bot,
   CheckCircle2,
-  GitBranch,
+  GitFork,
   KeyRound,
   Loader2,
   Lock,
   Mail,
+  Moon,
   ShieldCheck,
-  Sparkles,
+  Sun,
   User,
   UserPlus,
   Webhook,
-  Wrench,
+  Zap,
 } from "lucide-react";
+import { CanvasBoardBackdrop } from "@/components/auth/CanvasBoardBackdrop";
 import { CustomInput } from "@/components/ui/CustomInput";
-import { SpringCollapse, SpringFadeIn, SpringHeight, SpringTabs } from "@/components/ui/SpringMotion";
+import { SpringCollapse, SpringFadeIn, SpringTabs } from "@/components/ui/SpringMotion";
 import { FlowForgeLogo, GitHubIcon, GoogleIcon } from "@/components/icons/BrandIcons";
 import { useAppDispatch } from "@/store";
 import { fetchStudioData, setUser } from "@/store/studioSlice";
 
 type AuthMode = "login" | "register" | "forgot";
 
-function ObsidianMeshCanvas() {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+function SpatialDagFlank() {
+  const leftRef = useRef<HTMLDivElement | null>(null);
+  const rightRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+    const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReduced) return;
 
-    let animId = 0;
-    const render = (now: number) => {
-      const w = (canvas.width = canvas.offsetWidth || 640);
-      const h = (canvas.height = canvas.offsetHeight || 720);
-      const t = now * 0.00035;
+    let targetX = 0;
+    let targetY = 0;
+    let curX = 0;
+    let curY = 0;
+    let rafId = 0;
+    let lastNow = performance.now();
 
-      ctx.clearRect(0, 0, w, h);
+    const onMove = (e: PointerEvent) => {
+      targetX = (e.clientX / Math.max(window.innerWidth, 1) - 0.5) * 2;
+      targetY = (e.clientY / Math.max(window.innerHeight, 1) - 0.5) * 2;
+    };
+    window.addEventListener("pointermove", onMove, { passive: true });
 
-      // Subtle, smooth dual-tone studio glow (clean & calm, not noisy)
-      const blobs = [
-        {
-          x: w * (0.28 + Math.sin(t) * 0.08),
-          y: h * (0.24 + Math.cos(t * 0.8) * 0.06),
-          r: w * 0.62,
-          c1: "rgba(99, 102, 241, 0.24)",
-          c2: "rgba(99, 102, 241, 0)",
-        },
-        {
-          x: w * (0.76 + Math.cos(t * 0.9) * 0.08),
-          y: h * (0.76 + Math.sin(t * 0.7) * 0.06),
-          r: w * 0.56,
-          c1: "rgba(14, 165, 233, 0.18)",
-          c2: "rgba(14, 165, 233, 0)",
-        },
-      ];
+    const tick = (now: number) => {
+      const dt = Math.min((now - lastNow) / 1000, 0.05);
+      lastNow = now;
+      const damp = 1 - Math.exp(-4.5 * dt);
+      curX += (targetX - curX) * damp;
+      curY += (targetY - curY) * damp;
 
-      for (const b of blobs) {
-        const g = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r);
-        g.addColorStop(0, b.c1);
-        g.addColorStop(1, b.c2);
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, w, h);
+      if (leftRef.current) {
+        leftRef.current.style.transform = `translate3d(${curX * -14}px, ${curY * -10}px, 0) rotateY(${curX * 3.5}deg) rotateX(${curY * -2.5}deg)`;
+      }
+      if (rightRef.current) {
+        rightRef.current.style.transform = `translate3d(${curX * 16}px, ${curY * 12}px, 0) rotateY(${curX * 3.5}deg) rotateX(${curY * -2.5}deg)`;
       }
 
-      animId = requestAnimationFrame(render);
+      rafId = requestAnimationFrame(tick);
     };
 
-    animId = requestAnimationFrame(render);
-    return () => cancelAnimationFrame(animId);
+    rafId = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener("pointermove", onMove);
+    };
   }, []);
 
-  return <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true" />;
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none fixed inset-0 z-10 hidden overflow-hidden xl:block"
+      style={{ perspective: "1200px" }}
+    >
+      {/* Subtle curved energy beams flowing behind the central glass portal */}
+      <svg
+        className="absolute inset-0 h-full w-full opacity-55 dark:opacity-75"
+        viewBox="0 0 1440 900"
+        preserveAspectRatio="none"
+      >
+        <defs>
+          <linearGradient id="ffEdgeLeft" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#10b981" stopOpacity="0.14" />
+            <stop offset="55%" stopColor="#6366f1" stopOpacity="0.6" />
+            <stop offset="100%" stopColor="#6366f1" stopOpacity="0.06" />
+          </linearGradient>
+          <linearGradient id="ffEdgeRight" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#6366f1" stopOpacity="0.06" />
+            <stop offset="45%" stopColor="#f59e0b" stopOpacity="0.55" />
+            <stop offset="100%" stopColor="#8b5cf6" stopOpacity="0.14" />
+          </linearGradient>
+        </defs>
+        <path
+          d="M 160 285 C 340 285, 360 445, 530 445"
+          fill="none"
+          stroke="url(#ffEdgeLeft)"
+          strokeWidth="1.5"
+          strokeDasharray="6 8"
+          className="ff-beam-flow"
+        />
+        <path
+          d="M 210 615 C 365 615, 385 495, 530 495"
+          fill="none"
+          stroke="url(#ffEdgeLeft)"
+          strokeWidth="1.5"
+          strokeDasharray="4 10"
+          className="ff-beam-flow"
+        />
+        <path
+          d="M 910 445 C 1070 445, 1085 270, 1275 270"
+          fill="none"
+          stroke="url(#ffEdgeRight)"
+          strokeWidth="1.5"
+          strokeDasharray="6 8"
+          className="ff-beam-flow"
+        />
+        <path
+          d="M 910 495 C 1080 495, 1095 620, 1265 620"
+          fill="none"
+          stroke="url(#ffEdgeRight)"
+          strokeWidth="1.5"
+          strokeDasharray="4 10"
+          className="ff-beam-flow"
+        />
+      </svg>
+
+      {/* Left floating node pair */}
+      <div
+        ref={leftRef}
+        className="absolute left-[4.5%] top-[24%] flex flex-col gap-28 will-change-transform"
+        style={{ transformStyle: "preserve-3d" }}
+      >
+        <div className="w-[218px] overflow-hidden rounded-2xl border border-[#e5e7eb] bg-white/90 shadow-[0_10px_30px_-8px_rgba(24,24,27,0.1)] backdrop-blur-md dark:border-[#2c2d3a] dark:bg-[#181920]/90 dark:shadow-[0_16px_40px_-10px_rgba(0,0,0,0.6)]">
+          <div className="h-[3px] w-full bg-emerald-500" />
+          <div className="p-3.5">
+            <div className="flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-50 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-wider text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                <Webhook className="h-3 w-3" />
+                Trigger
+              </span>
+              <span className="font-mono text-[10px] text-zinc-500 dark:text-zinc-400">0.1s</span>
+            </div>
+            <p className="mt-2 font-display text-sm font-semibold text-zinc-900 dark:text-[#f4f4f5]">
+              GitHub Webhook
+            </p>
+            <p className="mt-0.5 text-[11px] text-[#52525b] dark:text-[#a1a1aa]">
+              PR opened · diff payload
+            </p>
+            <div className="mt-2.5 flex items-center gap-1.5 font-mono text-[10px] text-emerald-600 dark:text-emerald-400">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              Verified ingress
+            </div>
+          </div>
+        </div>
+
+        <div className="ml-10 w-[224px] overflow-hidden rounded-2xl border border-[#e5e7eb] bg-white/90 shadow-[0_10px_30px_-8px_rgba(24,24,27,0.1)] backdrop-blur-md dark:border-[#2c2d3a] dark:bg-[#181920]/90 dark:shadow-[0_16px_40px_-10px_rgba(0,0,0,0.6)]">
+          <div className="h-[3px] w-full bg-indigo-600" />
+          <div className="p-3.5">
+            <div className="flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 rounded-md bg-indigo-50 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-wider text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+                <Bot className="h-3 w-3" />
+                Agent
+              </span>
+              <span className="rounded-md bg-[#f9fafb] px-1.5 py-0.5 font-mono text-[9px] font-semibold text-[#52525b] ring-1 ring-[#e5e7eb] dark:bg-[#20212b] dark:text-[#a1a1aa] dark:ring-[#2c2d3a]">
+                Gateway
+              </span>
+            </div>
+            <p className="mt-2 font-display text-sm font-semibold text-zinc-900 dark:text-[#f4f4f5]">
+              Code Reviewer
+            </p>
+            <p className="mt-0.5 text-[11px] text-[#52525b] dark:text-[#a1a1aa]">
+              Gemini · Claude · OpenAI
+            </p>
+            <div className="mt-2.5 h-1 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-[#2c2d3a]">
+              <div className="h-full w-4/5 rounded-full bg-[#4f46e5] dark:bg-[#6366f1]" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Right floating node pair */}
+      <div
+        ref={rightRef}
+        className="absolute right-[4.5%] top-[21%] flex flex-col gap-32 will-change-transform"
+        style={{ transformStyle: "preserve-3d" }}
+      >
+        <div className="w-[220px] overflow-hidden rounded-2xl border border-[#e5e7eb] bg-white/90 shadow-[0_10px_30px_-8px_rgba(24,24,27,0.1)] backdrop-blur-md dark:border-[#2c2d3a] dark:bg-[#181920]/90 dark:shadow-[0_16px_40px_-10px_rgba(0,0,0,0.6)]">
+          <div className="h-[3px] w-full bg-amber-500" />
+          <div className="p-3.5">
+            <div className="flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 rounded-md bg-amber-50 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-wider text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
+                <GitFork className="h-3 w-3" />
+                Router
+              </span>
+              <span className="font-mono text-[10px] text-zinc-500 dark:text-zinc-400">0.2s</span>
+            </div>
+            <p className="mt-2 font-display text-sm font-semibold text-zinc-900 dark:text-[#f4f4f5]">
+              Severity Branch
+            </p>
+            <p className="mt-0.5 text-[11px] text-[#52525b] dark:text-[#a1a1aa]">
+              If blocking issues found
+            </p>
+            <div className="mt-2.5 flex items-center justify-between font-mono text-[10px]">
+              <span className="text-amber-600 dark:text-amber-300">DAG valid</span>
+              <span className="text-zinc-400">4 edges</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="mr-8 w-[222px] overflow-hidden rounded-2xl border border-[#e5e7eb] bg-white/90 shadow-[0_10px_30px_-8px_rgba(24,24,27,0.1)] backdrop-blur-md dark:border-[#2c2d3a] dark:bg-[#181920]/90 dark:shadow-[0_16px_40px_-10px_rgba(0,0,0,0.6)]">
+          <div className="h-[3px] w-full bg-violet-500" />
+          <div className="p-3.5">
+            <div className="flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 rounded-md bg-violet-50 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-wider text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">
+                <Zap className="h-3 w-3" />
+                Output
+              </span>
+              <span className="font-mono text-[10px] text-violet-600 dark:text-violet-300">SSE</span>
+            </div>
+            <p className="mt-2 font-display text-sm font-semibold text-zinc-900 dark:text-[#f4f4f5]">
+              Execution Trace
+            </p>
+            <p className="mt-0.5 text-[11px] text-[#52525b] dark:text-[#a1a1aa]">
+              Token usage &amp; step latency
+            </p>
+            <div className="mt-2.5 flex items-center gap-1.5 font-mono text-[10px] text-[#52525b] dark:text-[#a1a1aa]">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
+              Ready to stream
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export function LoginScreen() {
   const dispatch = useAppDispatch();
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const contentRef = useRef<HTMLDivElement | null>(null);
   const [mode, setMode] = useState<AuthMode>("login");
-  const [direction, setDirection] = useState<1 | -1>(1);
+  const [isDark, setIsDark] = useState(false);
+  const [contentHeight, setContentHeight] = useState<number | null>(null);
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -95,21 +261,46 @@ export function LoginScreen() {
   const [devCodeHint, setDevCodeHint] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(() => {
+    if (typeof window === "undefined") return null;
+    return new URLSearchParams(window.location.search).get("authError");
+  });
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
+    const syncTheme = () => {
+      setIsDark(document.documentElement.classList.contains("dark"));
+    };
+    syncTheme();
+    const observer = new MutationObserver(syncTheme);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const authErr = params.get("authError");
-    if (authErr) {
-      setError(authErr);
+    if (params.has("authError")) {
       window.history.replaceState({}, "", window.location.pathname);
     }
   }, []);
 
+  function toggleTheme() {
+    const next = !isDark;
+    setIsDark(next);
+    document.documentElement.classList.toggle("dark", next);
+    localStorage.setItem("ff_theme", next ? "dark" : "light");
+  }
+
+  function handleCardPointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    const el = cardRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    el.style.setProperty("--mx", `${e.clientX - rect.left}px`);
+    el.style.setProperty("--my", `${e.clientY - rect.top}px`);
+  }
+
   function switchMode(next: AuthMode) {
     if (next === mode) return;
-    setDirection(next === "register" || next === "forgot" ? 1 : -1);
     setMode(next);
     setError(null);
     setNotice(null);
@@ -123,12 +314,27 @@ export function LoginScreen() {
     }
   }
 
-  const viewTransition = useTransition(mode, {
-    exitBeforeEnter: true,
-    from: { opacity: 0, x: direction * 18 },
-    enter: { opacity: 1, x: 0 },
-    leave: { opacity: 0, x: direction * -18 },
-    config: { mass: 0.65, tension: 360, friction: 28 },
+  // Smoothly track active form height without ever collapsing to 0 during tab switches
+  useLayoutEffect(() => {
+    const el = contentRef.current;
+    if (!el) return;
+    const measure = () => {
+      const next = el.offsetHeight;
+      if (next > 0) {
+        setContentHeight((prev) => (prev !== null && Math.abs(prev - next) < 1 ? prev : next));
+      }
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [mode, forgotStep, devCodeHint]);
+
+  const heightSpring = useSpring({
+    height: contentHeight ?? 320,
+    immediate: contentHeight === null,
+    config: { tension: 260, friction: 30, mass: 0.9 },
   });
 
   async function handleLogin(e: React.FormEvent) {
@@ -259,168 +465,146 @@ export function LoginScreen() {
     }
   }
 
+  const headerCopy =
+    mode === "register"
+      ? {
+          title: "Create your studio",
+          subtitle: "Start building visual multi-agent DAG workflows",
+        }
+      : mode === "forgot"
+        ? {
+            title: "Recover access",
+            subtitle:
+              forgotStep === "request"
+                ? "Enter your email for a 6-digit verification code"
+                : "Enter your verification code and choose a new password",
+          }
+        : {
+            title: "Welcome back",
+            subtitle: "Sign in to FlowForge Studio",
+          };
+
   return (
-    <div className="min-h-screen w-full overflow-x-hidden bg-white dark:bg-[#0f1016]">
+    <div className="relative flex min-h-screen w-full flex-col overflow-x-hidden bg-[#eef0f4] text-[#18181b] dark:bg-[#0f1014] dark:text-[#f4f4f5]">
       <style>{`
         @keyframes ffBeamFlow {
           to {
-            stroke-dashoffset: -24;
+            stroke-dashoffset: -28;
           }
         }
         .ff-beam-flow {
-          animation: ffBeamFlow 1.4s linear infinite;
+          animation: ffBeamFlow 1.8s linear infinite;
+        }
+        @keyframes ffModeEnter {
+          from {
+            opacity: 0;
+            transform: translate3d(0, 6px, 0);
+          }
+          to {
+            opacity: 1;
+            transform: translate3d(0, 0, 0);
+          }
+        }
+        .ff-mode-enter {
+          animation: ffModeEnter 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .ff-beam-flow,
+          .ff-mode-enter {
+            animation: none;
+          }
+        }
+        .ff-spotlight-card::before {
+          content: "";
+          position: absolute;
+          inset: 0;
+          border-radius: inherit;
+          padding: 1px;
+          background: radial-gradient(
+            320px circle at var(--mx, 50%) var(--my, 0%),
+            rgba(99, 102, 241, 0.45),
+            transparent 58%
+          );
+          -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+          -webkit-mask-composite: xor;
+          mask-composite: exclude;
+          pointer-events: none;
+          opacity: 0;
+          transition: opacity 0.35s ease;
+        }
+        .ff-spotlight-card:hover::before {
+          opacity: 1;
         }
       `}</style>
 
-      {/* Tight 2-Column Split: Rich Studio Showcase (1fr) + Fixed-Width Auth Panel (460px) */}
-      <SpringFadeIn className="grid min-h-screen w-full lg:grid-cols-[minmax(0,1fr)_460px] xl:grid-cols-[minmax(0,1fr)_500px]">
-        {/* Left Showcase Panel */}
-        <div
-          className="relative hidden overflow-hidden p-10 text-white lg:flex lg:flex-col lg:justify-between xl:p-14"
-          style={{
-            backgroundColor: "#0A0E1C",
-            backgroundImage: `
-              radial-gradient(circle at 20% 20%, rgba(99, 102, 241, 0.28) 0%, transparent 48%),
-              radial-gradient(circle at 82% 78%, rgba(14, 165, 233, 0.22) 0%, transparent 48%),
-              linear-gradient(to right, rgba(255,255,255,0.035) 1px, transparent 1px),
-              linear-gradient(to bottom, rgba(255,255,255,0.035) 1px, transparent 1px)
-            `,
-            backgroundSize: "100% 100%, 100% 100%, 48px 48px, 48px 48px",
-          }}
-        >
-          {/* Top Brand */}
-          <div className="relative z-10 flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/15">
-                <FlowForgeLogo className="h-5 w-5" />
-              </div>
-              <span className="font-display text-base font-semibold tracking-tight text-white">
-                FlowForge
-              </span>
-            </div>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-400/25 bg-indigo-500/15 px-3 py-1 text-[11px] font-medium text-indigo-200">
-              <Sparkles className="h-3 w-3 text-indigo-300" />
-              Artist Canvas for AI
-            </span>
+      {/* Layer 1: Interactive FlowForge drafting-board canvas (dot matrix, grid, schematic routes) */}
+      <div className="fixed inset-0 z-0 overflow-hidden">
+        <CanvasBoardBackdrop isDark={isDark} />
+      </div>
+
+      {/* Layer 2: Floating Spatial DAG Flank Nodes (xl+ desktop) */}
+      <SpatialDagFlank />
+
+      {/* Top Floating Minimal Navigation Bar */}
+      <header className="relative z-20 flex h-16 w-full items-center justify-between px-5 sm:px-8">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-white shadow-sm ring-1 ring-[#e5e7eb] dark:bg-[#181920] dark:ring-[#2c2d3a]">
+            <FlowForgeLogo className="h-5 w-5" />
           </div>
-
-          {/* Centerpiece: Bold Hero + 3 Clean Feature Cards */}
-          <div className="relative z-10 my-auto max-w-xl space-y-7 py-6">
-            <div className="space-y-3">
-              <h2 className="font-display text-3xl font-semibold tracking-tight text-white leading-[1.15] xl:text-[40px]">
-                Build, wire, and ship AI agents in minutes.
-              </h2>
-              <p className="text-sm leading-relaxed text-zinc-300/85">
-                Visual multi-agent workflows, isolated prompt sandboxes, and real-time step
-                telemetry in one unified workspace.
-              </p>
-            </div>
-
-            <div className="space-y-3">
-              {/* Feature 1 */}
-              <div className="rounded-2xl border border-white/10 bg-white/[0.045] p-4 backdrop-blur-md">
-                <div className="flex items-start gap-3.5">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-400/25">
-                    <GitBranch className="h-4 w-4" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-sm font-semibold text-white">Visual Workflow Canvas</h3>
-                      <span className="rounded-md bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-medium text-emerald-300">
-                        Trigger → Agent → Tool
-                      </span>
-                    </div>
-                    <p className="mt-1 text-xs leading-relaxed text-zinc-400">
-                      Connect webhooks, LLM agents, condition branches, and REST tools into
-                      deterministic pipelines and invoke via one endpoint.
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Feature 2 */}
-              <div className="rounded-2xl border border-white/10 bg-white/[0.045] p-4 backdrop-blur-md">
-                <div className="flex items-start gap-3.5">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-300 ring-1 ring-indigo-400/25">
-                    <Bot className="h-4 w-4" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-sm font-semibold text-white">Multi-Model Agent Studio</h3>
-                      <span className="rounded-md bg-indigo-500/15 px-2 py-0.5 font-mono text-[10px] font-medium text-indigo-200">
-                        Gemini · OpenAI · Claude
-                      </span>
-                    </div>
-                    <p className="mt-1 text-xs leading-relaxed text-zinc-400">
-                      Craft prompted personas with custom tool bindings and test outputs inside an
-                      isolated live sandbox before publishing.
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Feature 3 */}
-              <div className="rounded-2xl border border-white/10 bg-white/[0.045] p-4 backdrop-blur-md">
-                <div className="flex items-start gap-3.5">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-300 ring-1 ring-sky-400/25">
-                    <Wrench className="h-4 w-4" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-sm font-semibold text-white">Live Execution Telemetry</h3>
-                      <span className="rounded-md bg-sky-500/15 px-2 py-0.5 font-mono text-[10px] font-medium text-sky-200">
-                        Real-Time Traces
-                      </span>
-                    </div>
-                    <p className="mt-1 text-xs leading-relaxed text-zinc-400">
-                      Stream in-progress runs and inspect formatted JSON inputs, PR diffs, token
-                      usage, and latency per step.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Bottom Studio Footer */}
-          <div className="relative z-10 flex items-center justify-between border-t border-white/10 pt-4 text-[11px] text-zinc-400">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              All Execution Engines Online
-            </span>
-            <span className="font-mono text-zinc-500">flowforge.studio</span>
-          </div>
+          <span className="font-display text-sm font-semibold tracking-tight text-[#18181b] dark:text-[#f4f4f5]">
+            FlowForge
+          </span>
+          <span className="hidden rounded-md border border-indigo-500/25 bg-indigo-500/10 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-widest text-indigo-700 sm:inline-block dark:border-indigo-400/25 dark:bg-indigo-500/15 dark:text-indigo-300">
+            Studio
+          </span>
         </div>
 
-        {/* Right Auth Panel: Fixed-Width Crisp Surface (No vast empty desert) */}
-        <div className="flex min-h-screen flex-col items-center justify-center border-l border-zinc-200 bg-white p-6 sm:p-10 dark:border-zinc-800 dark:bg-[#0f1016]">
-          <div className="w-full max-w-[380px]">
-            {/* Compact Mobile Value-Prop Banner */}
-            <div className="mb-3 flex items-center justify-between rounded-xl border border-indigo-200/80 bg-indigo-50/70 px-3.5 py-2 text-[11px] font-medium text-indigo-800 lg:hidden dark:border-indigo-500/25 dark:bg-indigo-500/10 dark:text-indigo-200">
-              <span>Visual Multi-Agent DAG Studio</span>
-              <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                Online
-              </span>
-            </div>
-          <div className="p-6 sm:p-7">
-            <div className="mb-5 flex items-center gap-3.5">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-indigo-500/10 ring-1 ring-indigo-500/20">
+        <div className="flex items-center gap-2.5">
+          <div className="hidden items-center gap-2 rounded-full border border-[#e5e7eb] bg-white/85 px-3 py-1 text-[11px] font-medium text-[#52525b] backdrop-blur-md sm:flex dark:border-[#2c2d3a] dark:bg-[#181920]/85 dark:text-[#a1a1aa]">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+            <span>Engine Online</span>
+          </div>
+
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-[#e5e7eb] bg-white/85 text-[#52525b] shadow-sm backdrop-blur-md transition hover:bg-white dark:border-[#2c2d3a] dark:bg-[#181920]/85 dark:text-[#f4f4f5] dark:hover:bg-[#20212b]"
+          >
+            {isDark ? <Sun className="h-4 w-4 text-amber-300" /> : <Moon className="h-4 w-4" />}
+          </button>
+        </div>
+      </header>
+
+      {/* Centerpiece: Floating Liquid-Glass Auth Portal */}
+      <main className="relative z-20 flex flex-1 flex-col items-center justify-center px-4 pb-10 pt-2">
+        <SpringFadeIn className="w-full max-w-[432px]">
+          <div
+            ref={cardRef}
+            onPointerMove={handleCardPointerMove}
+            className="ff-spotlight-card relative overflow-hidden rounded-[24px] border border-[#e5e7eb] bg-white/92 p-7 shadow-[0_24px_60px_-20px_rgba(24,24,27,0.14),0_1px_2px_rgba(24,24,27,0.04)] backdrop-blur-xl sm:p-8 dark:border-[#2c2d3a] dark:bg-[#181920]/90 dark:shadow-[0_28px_80px_-20px_rgba(0,0,0,0.72),0_1px_2px_rgba(0,0,0,0.4)]"
+          >
+            {/* Soft top inner accent line matching FlowForge indigo */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-12 top-0 h-px bg-gradient-to-r from-transparent via-[#6366f1]/60 to-transparent"
+            />
+
+            {/* Header */}
+            <div className="mb-6 flex flex-col items-center text-center">
+              <div className="relative mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#f9fafb] shadow-sm ring-1 ring-[#e5e7eb] dark:bg-[#20212b] dark:ring-[#2c2d3a]">
                 <FlowForgeLogo className="h-7 w-7" />
               </div>
-              <div>
-                <h1 className="font-display text-lg font-semibold tracking-tight text-zinc-900 dark:text-white">
-                  FlowForge Studio
-                </h1>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                  Design agents, wire workflows, and inspect live runs
-                </p>
-              </div>
+              <h1 className="font-display text-2xl font-semibold tracking-tight text-[#18181b] dark:text-[#f4f4f5]">
+                {headerCopy.title}
+              </h1>
+              <p className="mt-1 text-xs text-[#52525b] dark:text-[#a1a1aa]">{headerCopy.subtitle}</p>
             </div>
 
             {mode !== "forgot" && (
               <div className="mb-5">
                 <SpringTabs
+                  fullWidth
                   tabs={[
                     { id: "login", label: "Sign In" },
                     { id: "register", label: "Create Account" },
@@ -448,12 +632,42 @@ export function LoginScreen() {
               )}
             </SpringCollapse>
 
-            <SpringHeight>
-              {viewTransition((style, activeMode) => (
-                <animated.div style={style}>
-                  {activeMode === "login" && (
+            <animated.div
+              style={{
+                height: contentHeight === null ? "auto" : heightSpring.height,
+                overflow: "hidden",
+              }}
+            >
+              <div ref={contentRef} key={mode} className="ff-mode-enter">
+                {mode === "login" && (
                     <div className="space-y-4">
-                      <form onSubmit={handleLogin} className="space-y-4">
+                      {/* Quick OAuth row */}
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <a
+                          href="/api/auth/oauth/google"
+                          className="flex items-center justify-center gap-2 rounded-xl border border-[#e5e7eb] bg-[#f9fafb] px-3 py-2.5 text-xs font-semibold text-[#18181b] transition hover:border-indigo-500/40 hover:bg-white dark:border-[#2c2d3a] dark:bg-[#20212b] dark:text-[#f4f4f5] dark:hover:border-indigo-400/45 dark:hover:bg-[#262834]"
+                        >
+                          <GoogleIcon />
+                          Google
+                        </a>
+                        <a
+                          href="/api/auth/oauth/github"
+                          className="flex items-center justify-center gap-2 rounded-xl border border-[#e5e7eb] bg-[#f9fafb] px-3 py-2.5 text-xs font-semibold text-[#18181b] transition hover:border-indigo-500/40 hover:bg-white dark:border-[#2c2d3a] dark:bg-[#20212b] dark:text-[#f4f4f5] dark:hover:border-indigo-400/45 dark:hover:bg-[#262834]"
+                        >
+                          <GitHubIcon />
+                          GitHub
+                        </a>
+                      </div>
+
+                      <div className="flex items-center gap-3 py-0.5">
+                        <div className="h-px flex-1 bg-[#e5e7eb] dark:bg-[#2c2d3a]" />
+                        <span className="font-mono text-[10px] font-medium uppercase tracking-widest text-[#52525b] dark:text-[#a1a1aa]">
+                          or with email
+                        </span>
+                        <div className="h-px flex-1 bg-[#e5e7eb] dark:bg-[#2c2d3a]" />
+                      </div>
+
+                      <form onSubmit={handleLogin} className="space-y-3.5">
                         <CustomInput
                           label="Email"
                           type="email"
@@ -466,15 +680,15 @@ export function LoginScreen() {
 
                         <div>
                           <div className="mb-1.5 flex items-center justify-between">
-                            <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                            <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                               Password
                             </span>
                             <button
                               type="button"
                               onClick={() => switchMode("forgot")}
-                              className="cursor-pointer text-[11px] font-medium text-indigo-600 hover:text-indigo-500 dark:text-indigo-400"
+                              className="text-[11px] font-medium text-indigo-600 transition hover:text-indigo-500 dark:text-indigo-400 dark:hover:text-indigo-300"
                             >
-                              Forgot password?
+                              Forgot?
                             </button>
                           </div>
                           <CustomInput
@@ -491,50 +705,50 @@ export function LoginScreen() {
                         <button
                           type="submit"
                           disabled={loading}
-                          className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-500/20 transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+                          className="group relative mt-1 flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-[#4f46e5] px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-500/20 transition hover:bg-[#4338ca] active:scale-[0.99] disabled:opacity-60 dark:bg-[#6366f1] dark:hover:bg-[#4f46e5]"
                         >
                           {loading ? (
                             <Loader2 className="h-4 w-4 animate-spin" />
                           ) : (
                             <ShieldCheck className="h-4 w-4" />
                           )}
-                          {loading ? "Signing in..." : "Sign In to Studio"}
+                          <span>{loading ? "Signing in..." : "Sign In to Studio"}</span>
+                          {!loading && (
+                            <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                          )}
                         </button>
                       </form>
+                    </div>
+                  )}
 
-                      <div className="relative py-1">
-                        <div className="absolute inset-0 flex items-center">
-                          <div className="w-full border-t border-zinc-200 dark:border-zinc-800" />
-                        </div>
-                        <div className="relative flex justify-center">
-                          <span className="bg-white px-2.5 text-[11px] font-medium uppercase tracking-wider text-zinc-400 dark:bg-[#0f1016] dark:text-zinc-500">
-                            or continue with
-                          </span>
-                        </div>
-                      </div>
-
+                  {mode === "register" && (
+                    <div className="space-y-4">
                       <div className="grid grid-cols-2 gap-2.5">
                         <a
                           href="/api/auth/oauth/google"
-                          className="canvas-subcard flex cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-zinc-700 transition hover:border-zinc-300 dark:text-zinc-200 dark:hover:border-zinc-700"
+                          className="flex items-center justify-center gap-2 rounded-xl border border-[#e5e7eb] bg-[#f9fafb] px-3 py-2.5 text-xs font-semibold text-[#18181b] transition hover:border-indigo-500/40 hover:bg-white dark:border-[#2c2d3a] dark:bg-[#20212b] dark:text-[#f4f4f5] dark:hover:border-indigo-400/45 dark:hover:bg-[#262834]"
                         >
                           <GoogleIcon />
                           Google
                         </a>
                         <a
                           href="/api/auth/oauth/github"
-                          className="canvas-subcard flex cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-zinc-700 transition hover:border-zinc-300 dark:text-zinc-200 dark:hover:border-zinc-700"
+                          className="flex items-center justify-center gap-2 rounded-xl border border-[#e5e7eb] bg-[#f9fafb] px-3 py-2.5 text-xs font-semibold text-[#18181b] transition hover:border-indigo-500/40 hover:bg-white dark:border-[#2c2d3a] dark:bg-[#20212b] dark:text-[#f4f4f5] dark:hover:border-indigo-400/45 dark:hover:bg-[#262834]"
                         >
                           <GitHubIcon />
                           GitHub
                         </a>
                       </div>
-                    </div>
-                  )}
 
-                  {activeMode === "register" && (
-                    <div className="space-y-4">
-                      <form onSubmit={handleRegister} className="space-y-3.5">
+                      <div className="flex items-center gap-3 py-0.5">
+                        <div className="h-px flex-1 bg-[#e5e7eb] dark:bg-[#2c2d3a]" />
+                        <span className="font-mono text-[10px] font-medium uppercase tracking-widest text-[#52525b] dark:text-[#a1a1aa]">
+                          or with email
+                        </span>
+                        <div className="h-px flex-1 bg-[#e5e7eb] dark:bg-[#2c2d3a]" />
+                      </div>
+
+                      <form onSubmit={handleRegister} className="space-y-3">
                         <CustomInput
                           label="Full Name"
                           type="text"
@@ -575,68 +789,32 @@ export function LoginScreen() {
                         <button
                           type="submit"
                           disabled={loading}
-                          className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-500/20 transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+                          className="group relative mt-1 flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-[#4f46e5] px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-500/20 transition hover:bg-[#4338ca] active:scale-[0.99] disabled:opacity-60 dark:bg-[#6366f1] dark:hover:bg-[#4f46e5]"
                         >
                           {loading ? (
                             <Loader2 className="h-4 w-4 animate-spin" />
                           ) : (
                             <UserPlus className="h-4 w-4" />
                           )}
-                          {loading ? "Creating account..." : "Create Studio Account"}
+                          <span>{loading ? "Creating account..." : "Create Studio Account"}</span>
+                          {!loading && (
+                            <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                          )}
                         </button>
                       </form>
-
-                      <div className="relative py-1">
-                        <div className="absolute inset-0 flex items-center">
-                          <div className="w-full border-t border-zinc-200 dark:border-zinc-800" />
-                        </div>
-                        <div className="relative flex justify-center">
-                          <span className="bg-white px-2.5 text-[11px] font-medium uppercase tracking-wider text-zinc-400 dark:bg-[#0f1016] dark:text-zinc-500">
-                            or sign up with
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-2.5">
-                        <a
-                          href="/api/auth/oauth/google"
-                          className="canvas-subcard flex cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-zinc-700 transition hover:border-zinc-300 dark:text-zinc-200 dark:hover:border-zinc-700"
-                        >
-                          <GoogleIcon />
-                          Google
-                        </a>
-                        <a
-                          href="/api/auth/oauth/github"
-                          className="canvas-subcard flex cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-zinc-700 transition hover:border-zinc-300 dark:text-zinc-200 dark:hover:border-zinc-700"
-                        >
-                          <GitHubIcon />
-                          GitHub
-                        </a>
-                      </div>
                     </div>
                   )}
 
-                  {activeMode === "forgot" && (
+                  {mode === "forgot" && (
                     <div className="space-y-4">
                       <button
                         type="button"
                         onClick={() => switchMode("login")}
-                        className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-zinc-500 transition hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                        className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-500 transition hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
                       >
                         <ArrowLeft className="h-3.5 w-3.5" />
                         Back to Sign In
                       </button>
-
-                      <div>
-                        <h2 className="text-base font-semibold text-zinc-900 dark:text-white">
-                          Reset your password
-                        </h2>
-                        <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                          {forgotStep === "request"
-                            ? "Enter your account email and we will issue a 6-digit verification code."
-                            : "Enter the 6-digit verification code and choose a new password."}
-                        </p>
-                      </div>
 
                       {devCodeHint && (
                         <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-300">
@@ -659,7 +837,7 @@ export function LoginScreen() {
                           <button
                             type="submit"
                             disabled={loading}
-                            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+                            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#4f46e5] px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-500/20 transition hover:bg-[#4338ca] disabled:opacity-60 dark:bg-[#6366f1] dark:hover:bg-[#4f46e5]"
                           >
                             {loading ? (
                               <Loader2 className="h-4 w-4 animate-spin" />
@@ -701,7 +879,7 @@ export function LoginScreen() {
                           <button
                             type="submit"
                             disabled={loading}
-                            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+                            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#4f46e5] px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-500/20 transition hover:bg-[#4338ca] disabled:opacity-60 dark:bg-[#6366f1] dark:hover:bg-[#4f46e5]"
                           >
                             {loading ? (
                               <Loader2 className="h-4 w-4 animate-spin" />
@@ -714,13 +892,20 @@ export function LoginScreen() {
                       )}
                     </div>
                   )}
-                </animated.div>
-              ))}
-            </SpringHeight>
+              </div>
+            </animated.div>
           </div>
+
+          {/* Subtle bottom trust line */}
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 font-mono text-[10.5px] text-zinc-500 dark:text-zinc-400">
+            <span>Visual DAG Canvas</span>
+            <span className="h-1 w-1 rounded-full bg-indigo-400/70" />
+            <span>Encrypted API Keys</span>
+            <span className="h-1 w-1 rounded-full bg-indigo-400/70" />
+            <span>Live SSE Traces</span>
           </div>
-        </div>
-      </SpringFadeIn>
+        </SpringFadeIn>
+      </main>
     </div>
   );
 }

@@ -4,9 +4,27 @@ import { prisma } from "@/lib/db";
 import { getCurrentUser, setSessionCookie } from "@/lib/auth";
 import { ensureSeeded } from "@/lib/seed";
 
+function isSafeAvatarUrl(val: string): boolean {
+  if (val === "") return true;
+  if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[a-zA-Z0-9+/=\s]+$/i.test(val)) {
+    return true;
+  }
+  try {
+    const parsed = new URL(val);
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 const updateProfileSchema = z.object({
   name: z.string().trim().min(1).max(80).optional(),
-  avatarUrl: z.string().max(400000).nullable().optional(),
+  avatarUrl: z
+    .string()
+    .max(400000)
+    .refine(isSafeAvatarUrl, "Avatar URL must be an http(s) URL or raster image data URI")
+    .nullable()
+    .optional(),
 });
 
 export async function GET() {
@@ -35,7 +53,12 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const body = await req.json().catch(() => ({}));
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON request body" }, { status: 400 });
+  }
   const parsed = updateProfileSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid profile fields" }, { status: 400 });

@@ -7,7 +7,9 @@ import { animated, useSpring } from "@react-spring/web";
 import {
   Bot,
   GitBranch,
+  Inbox,
   LayoutGrid,
+  LifeBuoy,
   Loader2,
   LogOut,
   Menu,
@@ -23,16 +25,18 @@ import {
 import { useAppDispatch, useAppSelector } from "@/store";
 import { logoutStudio } from "@/store/studioSlice";
 import { LoginScreen } from "@/components/LoginScreen";
+import { ProductTour } from "@/components/onboarding/ProductTour";
 import { AgentModelIcon, FlowForgeLogo, GitHubIcon, GoogleIcon } from "@/components/icons/BrandIcons";
 
 const navItems = [
-  { href: "/", label: "Overview", icon: LayoutGrid },
-  { href: "/agents", label: "Agent Studio", icon: Bot },
-  { href: "/flows", label: "Flow Canvas", icon: GitBranch },
-  { href: "/marketplace", label: "Marketplace", icon: Store },
-  { href: "/runs", label: "Execution Runs", icon: PlayCircle },
-  { href: "/integrations", label: "AI & Tools", icon: Wrench },
-  { href: "/settings", label: "Settings", icon: Settings },
+  { href: "/", label: "Overview", icon: LayoutGrid, tourId: "nav-overview" },
+  { href: "/agents", label: "Agent Studio", icon: Bot, tourId: "nav-agents" },
+  { href: "/flows", label: "Flow Canvas", icon: GitBranch, tourId: "nav-flows" },
+  { href: "/marketplace", label: "Marketplace", icon: Store, tourId: "nav-marketplace" },
+  { href: "/runs", label: "Execution Runs", icon: PlayCircle, tourId: "nav-runs" },
+  { href: "/integrations", label: "AI & Tools", icon: Wrench, tourId: "nav-integrations" },
+  { href: "/help", label: "Help & Support", icon: LifeBuoy, tourId: "nav-help" },
+  { href: "/settings", label: "Settings", icon: Settings, tourId: "nav-settings" },
 ];
 
 function SlidingNavIndicator({
@@ -80,8 +84,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const saved = localStorage.getItem("ff_theme");
     const isDark = saved === "dark";
+    if (document.documentElement.classList.contains("dark") !== isDark) {
+      document.documentElement.classList.toggle("dark", isDark);
+    }
     setDarkMode(isDark);
-    document.documentElement.classList.toggle("dark", isDark);
+
+    const observer = new MutationObserver(() => {
+      setDarkMode(document.documentElement.classList.contains("dark"));
+    });
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class"],
+    });
+    return () => observer.disconnect();
   }, []);
 
   // Cmd+K / Ctrl+K focuses global search
@@ -162,6 +177,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     try {
       await fetch("/api/auth/logout", { method: "POST" });
       dispatch(logoutStudio());
+      window.location.assign("/");
     } finally {
       setLoggingOut(false);
     }
@@ -314,7 +330,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           <div ref={navListRef} className="relative space-y-1">
             <SlidingNavIndicator top={indicatorPos.top} visible={indicatorPos.visible} />
-            {navItems.map((item) => {
+            {(user.isAdmin
+              ? [
+                  ...navItems,
+                  { href: "/admin/support", label: "Admin Tickets", icon: Inbox, tourId: "nav-admin-support" },
+                ]
+              : navItems
+            ).map((item) => {
               const Icon = item.icon;
               const active =
                 item.href === "/" ? activePath === "/" : activePath.startsWith(item.href);
@@ -324,6 +346,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   href={item.href}
                   title={item.label}
                   onClick={closeNavMenus}
+                  data-tour={item.tourId}
                   data-nav-active={active ? "true" : undefined}
                   className={`relative flex h-9 items-center rounded-xl text-xs transition-colors duration-200 ${
                     isExpanded ? "gap-2 px-1" : "justify-center px-0"
@@ -490,6 +513,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Content Area */}
       <main className="flex min-w-0 flex-1 flex-col">{children}</main>
+
+      {/* Interactive Onboarding Product Tour */}
+      <ProductTour />
     </div>
   );
 }

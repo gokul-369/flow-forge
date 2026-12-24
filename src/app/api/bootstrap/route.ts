@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { ensureSeeded } from "@/lib/seed";
 import { getCurrentUser } from "@/lib/auth";
+import { isAdminEmail } from "@/lib/admin";
 import { maskApiKey } from "@/lib/crypto";
 
 export async function GET() {
@@ -111,6 +112,7 @@ export async function GET() {
       name: user.name,
       avatarUrl: user.avatarUrl ?? null,
       authProvider: user.authProvider,
+      isAdmin: isAdminEmail(user.email),
     },
     agents: agents.map(({ userId: _u, ...rest }) => rest),
     flows: flows.map(({ userId: _u, ...rest }) => rest),

@@ -202,6 +202,7 @@ export default function SettingsPage() {
     try {
       await fetch("/api/auth/logout", { method: "POST" });
       dispatch(logoutStudio());
+      window.location.assign("/");
     } finally {
       setLoggingOut(false);
     }

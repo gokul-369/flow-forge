@@ -147,20 +147,30 @@ export function SpringTabs({
   tabs,
   activeId,
   onChange,
+  fullWidth = false,
 }: {
   tabs: SpringTabItem[];
   activeId: string;
   onChange: (id: string) => void;
+  fullWidth?: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const btnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const [pill, setPill] = useState({ left: 4, width: 0, ready: false });
 
   useEffect(() => {
-    const el = btnRefs.current[activeId];
-    if (el) {
-      setPill({ left: el.offsetLeft, width: el.offsetWidth, ready: true });
-    }
+    const measure = () => {
+      const el = btnRefs.current[activeId];
+      if (el) {
+        setPill({ left: el.offsetLeft, width: el.offsetWidth, ready: true });
+      }
+    };
+    measure();
+    const container = containerRef.current;
+    if (!container || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(container);
+    return () => ro.disconnect();
   }, [activeId, tabs]);
 
   const pillSpring = useSpring({
@@ -173,7 +183,9 @@ export function SpringTabs({
   return (
     <div
       ref={containerRef}
-      className="canvas-card relative inline-flex items-center rounded-xl p-1"
+      className={`canvas-card relative items-center rounded-xl p-1 ${
+        fullWidth ? "flex w-full" : "inline-flex"
+      }`}
     >
       <animated.div
         style={pillSpring}
@@ -189,7 +201,9 @@ export function SpringTabs({
               btnRefs.current[tab.id] = node;
             }}
             onClick={() => onChange(tab.id)}
-            className={`relative z-10 inline-flex items-center gap-2 rounded-lg px-4 py-1.5 text-xs font-medium transition-colors ${
+            className={`relative z-10 inline-flex items-center justify-center gap-2 rounded-lg px-4 py-1.5 text-xs font-medium transition-colors ${
+              fullWidth ? "flex-1" : ""
+            } ${
               isActive
                 ? "text-white"
                 : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"

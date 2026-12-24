@@ -17,10 +17,11 @@ model User {
   createdAt    DateTime        @default(now())
   updatedAt    DateTime        @updatedAt
 
-  integrations AiIntegration[]
-  agents       Agent[]
-  tools        Tool[]
-  workflows    Workflow[]
+  integrations   AiIntegration[]
+  agents         Agent[]
+  tools          Tool[]
+  workflows      Workflow[]
+  supportTickets SupportTicket[]
 }
 
 model AiIntegration {
@@ -167,4 +168,24 @@ model NodeExecution {
   completedAt DateTime?
 
   @@index([runId, nodeId])
+}
+
+model SupportTicket {
+  id         String    @id @default(cuid())
+  userId     String?
+  user       User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  email      String
+  userName   String
+  category   String    @default("BUG") // BUG | FEATURE | QUESTION | ACCOUNT
+  subject    String
+  message    String
+  pagePath   String?
+  status     String    @default("OPEN") // OPEN | IN_PROGRESS | RESOLVED
+  adminNote  String?
+  resolvedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
 }

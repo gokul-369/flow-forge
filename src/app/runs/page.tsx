@@ -202,7 +202,7 @@ function RunsContent() {
     }
   }, [requestedTab, requestedRunId]);
 
-  const allWfList = liveWorkflowRuns ?? workflowRuns;
+  const allWfList = useMemo(() => liveWorkflowRuns ?? [], [liveWorkflowRuns]);
   const hasRunning = allWfList.some((r) => r.status === "RUNNING");
 
   const fetchFirstPage = useCallback(async () => {
@@ -270,7 +270,7 @@ function RunsContent() {
     () => (filterFlowId ? allWfList.filter((r) => r.workflowId === filterFlowId) : allWfList),
     [allWfList, filterFlowId]
   );
-  const sbList = liveSandboxRuns ?? sandboxRuns;
+  const sbList = useMemo(() => liveSandboxRuns ?? [], [liveSandboxRuns]);
 
   const loadMoreWorkflows = useCallback(async () => {
     if (wfLoadingMore || !wfHasMore) return;
@@ -465,6 +465,7 @@ function RunsContent() {
           />
           <button
             type="button"
+            data-tour="runs-live"
             onClick={() => setLiveWatch((v) => !v)}
             title="Auto-refresh incoming and in-progress runs in real time"
             className={`canvas-card inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium transition ${
@@ -803,26 +804,24 @@ function RunsContent() {
                     />
 
                     {/* Selected Step Output Inspector */}
-                    <SpringCollapse open={Boolean(activeNodeStep)} unmountOnExit>
-                      {activeNodeStep && (
-                        <PayloadCard
-                          className="min-h-0 flex-1"
-                          title={
-                            <div className="flex items-center gap-2">
-                              <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                                Step Output ·
-                              </span>
-                              <code className="rounded-md bg-indigo-50 px-2 py-0.5 font-mono text-xs font-semibold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
-                                {String(activeNodeDefMap.get(activeNodeStep.nodeId)?.data?.label || activeNodeStep.nodeId)}
-                              </code>
-                            </div>
-                          }
-                          value={activeNodeStep.output}
-                          error={activeNodeStep.error}
-                          maxHeight="max-h-[420px] lg:max-h-none lg:flex-1"
-                        />
-                      )}
-                    </SpringCollapse>
+                    {activeNodeStep && (
+                      <PayloadCard
+                        className="min-h-0 flex-1"
+                        title={
+                          <div className="flex items-center gap-2">
+                            <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                              Step Output ·
+                            </span>
+                            <code className="rounded-md bg-indigo-50 px-2 py-0.5 font-mono text-xs font-semibold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+                              {String(activeNodeDefMap.get(activeNodeStep.nodeId)?.data?.label || activeNodeStep.nodeId)}
+                            </code>
+                          </div>
+                        }
+                        value={activeNodeStep.output}
+                        error={activeNodeStep.error}
+                        maxHeight="max-h-[420px] lg:max-h-none lg:flex-1"
+                      />
+                    )}
                   </section>
                 )}
               </>

@@ -6,20 +6,22 @@ import { sanitizeToolConfig } from "@/lib/marketplace";
 import type { FlowNode } from "@/lib/types";
 
 function allocateUniqueToolName(baseName: string, usedNames: Set<string>): string {
-  if (!usedNames.has(baseName)) {
-    usedNames.add(baseName);
-    return baseName;
+  const safeBase = baseName.replace(/[^a-zA-Z0-9_]/g, "_") || "tool";
+  if (!usedNames.has(safeBase)) {
+    usedNames.add(safeBase);
+    return safeBase;
   }
-  const templateBase = `${baseName} (Template)`;
+  const stem = safeBase.slice(0, 105);
+  const templateBase = `${stem}_template`;
   if (!usedNames.has(templateBase)) {
     usedNames.add(templateBase);
     return templateBase;
   }
   let counter = 2;
-  while (usedNames.has(`${baseName} (Template ${counter})`)) {
+  while (usedNames.has(`${stem}_template_${counter}`)) {
     counter += 1;
   }
-  const candidate = `${baseName} (Template ${counter})`;
+  const candidate = `${stem}_template_${counter}`;
   usedNames.add(candidate);
   return candidate;
 }
@@ -83,18 +85,21 @@ export async function POST(
     }
   }
 
-  const result = await prisma.$transaction(async (tx) => {
-    const userDefaultIntegration = await tx.aiIntegration.findFirst({
+  const [userDefaultIntegration, existingUserTools] = await Promise.all([
+    prisma.aiIntegration.findFirst({
       where: { userId: user.id },
       orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
-      select: { id: true },
-    });
-
-    const existingUserTools = await tx.tool.findMany({
+      select: { id: true, provider: true, defaultModel: true },
+    }),
+    prisma.tool.findMany({
       where: { userId: user.id },
-    });
-    const usedToolNames = new Set(existingUserTools.map((t) => t.name));
-    const existingToolByName = new Map(existingUserTools.map((t) => [t.name, t]));
+    }),
+  ]);
+
+  const result = await prisma.$transaction(
+    async (tx) => {
+      const usedToolNames = new Set(existingUserTools.map((t) => t.name));
+      const existingToolByName = new Map(existingUserTools.map((t) => [t.name, t]));
 
     const toolIdMap = new Map<string, string>();
     const returnedTools: Array<Omit<(typeof existingUserTools)[number], "userId">> = [];
@@ -143,13 +148,20 @@ export async function POST(
         )
       );
 
+      const clonedModel =
+        srcAgent.model === "flowforge-sim-1" &&
+        userDefaultIntegration &&
+        userDefaultIntegration.provider !== "mock"
+          ? userDefaultIntegration.defaultModel
+          : srcAgent.model;
+
       const newAgent = await tx.agent.create({
         data: {
           userId: user.id,
           name: srcAgent.name,
           description: srcAgent.description,
           integrationId: userDefaultIntegration?.id ?? null,
-          model: srcAgent.model,
+          model: clonedModel,
           systemPrompt: srcAgent.systemPrompt,
           temperature: srcAgent.temperature,
           maxTokens: srcAgent.maxTokens,
@@ -209,12 +221,14 @@ export async function POST(
     });
 
     const { userId: _u, ...flowRest } = clonedFlow;
-    return {
-      flow: flowRest,
-      agents: createdAgents,
-      tools: returnedTools,
-    };
-  });
+      return {
+        flow: flowRest,
+        agents: createdAgents,
+        tools: returnedTools,
+      };
+    },
+    { maxWait: 10000, timeout: 25000 }
+  );
 
   return NextResponse.json(result, { status: 201 });
 }

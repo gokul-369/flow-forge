@@ -12,9 +12,16 @@ export async function POST(req: Request) {
   const currentPassword = String(body.currentPassword ?? "");
   const newPassword = String(body.newPassword ?? "");
 
-  if (!newPassword || newPassword.length < 8) {
+  if (!newPassword.trim() || newPassword.trim().length < 8) {
     return NextResponse.json(
       { error: "New password must be at least 8 characters long." },
+      { status: 400 }
+    );
+  }
+
+  if (newPassword.length > 128) {
+    return NextResponse.json(
+      { error: "New password must be 128 characters or fewer." },
       { status: 400 }
     );
   }
