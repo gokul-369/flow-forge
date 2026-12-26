@@ -20,7 +20,7 @@ interface TourStep {
 const TOUR_STEPS: TourStep[] = [
   {
     id: "nav-overview",
-    route: "/",
+    route: "/dashboard",
     selector: '[data-tour="nav-overview"]',
     preferredSide: "right",
     title: "Studio Overview",
@@ -28,7 +28,7 @@ const TOUR_STEPS: TourStep[] = [
   },
   {
     id: "home-blueprints",
-    route: "/",
+    route: "/dashboard",
     selector: '[data-tour="home-blueprints"]',
     preferredSide: "right",
     title: "Deploy a starter blueprint",

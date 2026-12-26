@@ -1,15 +1,16 @@
 import crypto from "crypto";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { getPublicOrigin } from "@/lib/oauth-user";
 
 export async function GET(req: Request) {
-  const { origin } = new URL(req.url);
+  const origin = getPublicOrigin(req);
   const clientId = process.env.GITHUB_CLIENT_ID?.trim();
   const clientSecret = process.env.GITHUB_CLIENT_SECRET?.trim();
 
   if (!clientId || !clientSecret) {
     return NextResponse.redirect(
-      `${origin}/?authError=${encodeURIComponent(
+      `${origin}/login?authError=${encodeURIComponent(
         "GitHub SSO is not configured yet. Add GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET to .env."
       )}`
     );
@@ -20,6 +21,7 @@ export async function GET(req: Request) {
   cookieStore.set("ff_oauth_state", state, {
     httpOnly: true,
     sameSite: "lax",
+    secure: origin.startsWith("https://"),
     path: "/",
     maxAge: 600,
   });

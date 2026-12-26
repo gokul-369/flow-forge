@@ -2,6 +2,24 @@ import { prisma } from "@/lib/db";
 import { ensureSeeded } from "@/lib/seed";
 import { setSessionCookie } from "@/lib/auth";
 
+/** Resolve the public origin behind reverse proxies (Dokploy/Traefik/Cloudflare) or locally. */
+export function getPublicOrigin(req: Request): string {
+  const fwdHost = req.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const host = fwdHost || req.headers.get("host")?.split(",")[0]?.trim();
+  const fwdProto = req.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+
+  if (host && !host.startsWith("0.0.0.0")) {
+    const isLocal = host.startsWith("localhost") || host.startsWith("127.0.0.1");
+    const proto = fwdProto || (isLocal ? "http" : "https");
+    return `${proto}://${host}`;
+  }
+
+  const configured = (process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL)?.trim();
+  if (configured) return configured.replace(/\/+$/, "");
+
+  return new URL(req.url).origin;
+}
+
 export async function loginOrRegisterOAuthUser(params: {
   email: string;
   name: string;

@@ -1,10 +1,10 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { loginOrRegisterOAuthUser } from "@/lib/oauth-user";
+import { getPublicOrigin, loginOrRegisterOAuthUser } from "@/lib/oauth-user";
 
 export async function GET(req: Request) {
-  const url = new URL(req.url);
-  const { origin, searchParams } = url;
+  const { searchParams } = new URL(req.url);
+  const origin = getPublicOrigin(req);
   const code = searchParams.get("code");
   const state = searchParams.get("state");
   const oauthError = searchParams.get("error");
