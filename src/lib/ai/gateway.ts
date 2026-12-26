@@ -147,7 +147,7 @@ async function runMockAgent(opts: RunAgentOptions): Promise<RunAgentResult> {
     `System Role: ${opts.systemPrompt.slice(0, 120)}${opts.systemPrompt.length > 120 ? "..." : ""}\n\n` +
     `Processed Input:\n"${opts.userPrompt.slice(0, 260)}${opts.userPrompt.length > 260 ? "..." : ""}"` +
     toolSummary +
-    `\n\nStructured Output:\n• Key insight synthesized for downstream nodes.\n• Ready for handoff. (Add a Gemini, OpenAI, or Anthropic key in AI & Tools for live LLM responses.)`;
+    `\n\nStructured Output:\n• Key insight synthesized for downstream nodes.\n• Ready for handoff. (Add a Gemini, OpenAI, or Anthropic key in Integrations & Tools for live LLM responses.)`;
 
   const words = simulated.split(/(\s+)/);
   for (const w of words) {

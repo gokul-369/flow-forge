@@ -21,7 +21,7 @@ import {
   User,
 } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "@/store";
-import { logoutStudio, setUser } from "@/store/studioSlice";
+import { setUser } from "@/store/studioSlice";
 import { CustomInput } from "@/components/ui/CustomInput";
 import { CustomCheckbox } from "@/components/ui/CustomCheckbox";
 import { SpringCollapse, SpringFadeIn, SpringSegmentedToggle } from "@/components/ui/SpringMotion";
@@ -272,9 +272,8 @@ export default function SettingsPage() {
     setLoggingOut(true);
     try {
       await fetch("/api/auth/logout", { method: "POST" });
-      dispatch(logoutStudio());
-      window.location.assign("/");
-    } finally {
+      window.location.replace("/login");
+    } catch {
       setLoggingOut(false);
     }
   }

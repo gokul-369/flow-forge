@@ -122,6 +122,7 @@ export function CodeBlock({
   copyable = false,
   wrap = true,
   className = "",
+  onCopy,
 }: {
   code: string;
   language?: string;
@@ -129,6 +130,7 @@ export function CodeBlock({
   copyable?: boolean;
   wrap?: boolean;
   className?: string;
+  onCopy?: () => void;
 }) {
   const [copied, setCopied] = useState(false);
   const lines = code.split("\n");
@@ -136,6 +138,7 @@ export function CodeBlock({
   function handleCopy() {
     navigator.clipboard.writeText(code);
     setCopied(true);
+    onCopy?.();
     setTimeout(() => setCopied(false), 1500);
   }
 
@@ -165,7 +168,7 @@ export function CodeBlock({
         </div>
       )}
       <pre
-        className={`overflow-x-auto p-3 font-mono text-[11px] leading-relaxed text-zinc-800 dark:text-zinc-200 ${
+        className={`no-scrollbar overflow-x-auto p-3 font-mono text-[11px] leading-relaxed text-zinc-800 dark:text-zinc-200 ${
           wrap ? "whitespace-pre-wrap break-words" : "whitespace-pre"
         }`}
       >

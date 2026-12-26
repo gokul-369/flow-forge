@@ -49,6 +49,6 @@ export async function loginOrRegisterOAuthUser(params: {
     }
   }
 
-  await setSessionCookie({ id: user.id, email: user.email, name: user.name });
-  return user;
+  const jwt = await setSessionCookie({ id: user.id, email: user.email, name: user.name });
+  return { user, jwt };
 }

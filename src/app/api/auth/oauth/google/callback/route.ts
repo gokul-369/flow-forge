@@ -11,7 +11,7 @@ export async function GET(req: Request) {
 
   if (oauthError) {
     return NextResponse.redirect(
-      `${origin}/?authError=${encodeURIComponent("Google sign-in was cancelled.")}`
+      `${origin}/login?authError=${encodeURIComponent("Google sign-in was cancelled.")}`
     );
   }
 
@@ -21,7 +21,7 @@ export async function GET(req: Request) {
 
   if (!code || !state || !expectedState || state !== expectedState) {
     return NextResponse.redirect(
-      `${origin}/?authError=${encodeURIComponent("Invalid Google OAuth state. Please try again.")}`
+      `${origin}/login?authError=${encodeURIComponent("Invalid Google OAuth state. Please try again.")}`
     );
   }
 
@@ -29,7 +29,7 @@ export async function GET(req: Request) {
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
   if (!clientId || !clientSecret) {
     return NextResponse.redirect(
-      `${origin}/?authError=${encodeURIComponent("Google SSO credentials missing.")}`
+      `${origin}/login?authError=${encodeURIComponent("Google SSO credentials missing.")}`
     );
   }
 
@@ -48,7 +48,7 @@ export async function GET(req: Request) {
     const tokenData = (await tokenRes.json()) as { access_token?: string };
     if (!tokenRes.ok || !tokenData.access_token) {
       return NextResponse.redirect(
-        `${origin}/?authError=${encodeURIComponent("Failed to exchange Google OAuth code.")}`
+        `${origin}/login?authError=${encodeURIComponent("Failed to exchange Google OAuth code.")}`
       );
     }
 
@@ -63,21 +63,29 @@ export async function GET(req: Request) {
 
     if (!profile.email) {
       return NextResponse.redirect(
-        `${origin}/?authError=${encodeURIComponent("Google account has no verified email.")}`
+        `${origin}/login?authError=${encodeURIComponent("Google account has no verified email.")}`
       );
     }
 
-    await loginOrRegisterOAuthUser({
+    const { jwt } = await loginOrRegisterOAuthUser({
       email: profile.email,
       name: profile.name || profile.email.split("@")[0],
       avatarUrl: profile.picture ?? null,
       provider: "google",
     });
 
-    return NextResponse.redirect(`${origin}/`);
+    const res = NextResponse.redirect(`${origin}/dashboard`);
+    res.cookies.set("ff_session", jwt, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: origin.startsWith("https://"),
+      path: "/",
+      maxAge: 60 * 60 * 24 * 7,
+    });
+    return res;
   } catch {
     return NextResponse.redirect(
-      `${origin}/?authError=${encodeURIComponent("Google authentication failed.")}`
+      `${origin}/login?authError=${encodeURIComponent("Google authentication failed.")}`
     );
   }
 }

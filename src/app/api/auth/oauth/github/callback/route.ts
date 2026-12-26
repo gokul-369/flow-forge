@@ -11,7 +11,7 @@ export async function GET(req: Request) {
 
   if (oauthError) {
     return NextResponse.redirect(
-      `${origin}/?authError=${encodeURIComponent("GitHub sign-in was cancelled.")}`
+      `${origin}/login?authError=${encodeURIComponent("GitHub sign-in was cancelled.")}`
     );
   }
 
@@ -21,7 +21,7 @@ export async function GET(req: Request) {
 
   if (!code || !state || !expectedState || state !== expectedState) {
     return NextResponse.redirect(
-      `${origin}/?authError=${encodeURIComponent("Invalid GitHub OAuth state. Please try again.")}`
+      `${origin}/login?authError=${encodeURIComponent("Invalid GitHub OAuth state. Please try again.")}`
     );
   }
 
@@ -29,7 +29,7 @@ export async function GET(req: Request) {
   const clientSecret = process.env.GITHUB_CLIENT_SECRET?.trim();
   if (!clientId || !clientSecret) {
     return NextResponse.redirect(
-      `${origin}/?authError=${encodeURIComponent("GitHub SSO credentials missing.")}`
+      `${origin}/login?authError=${encodeURIComponent("GitHub SSO credentials missing.")}`
     );
   }
 
@@ -50,7 +50,7 @@ export async function GET(req: Request) {
     const tokenData = (await tokenRes.json()) as { access_token?: string };
     if (!tokenRes.ok || !tokenData.access_token) {
       return NextResponse.redirect(
-        `${origin}/?authError=${encodeURIComponent("Failed to exchange GitHub OAuth code.")}`
+        `${origin}/login?authError=${encodeURIComponent("Failed to exchange GitHub OAuth code.")}`
       );
     }
 
@@ -84,21 +84,29 @@ export async function GET(req: Request) {
 
     if (!email) {
       return NextResponse.redirect(
-        `${origin}/?authError=${encodeURIComponent("No verified email found on your GitHub account.")}`
+        `${origin}/login?authError=${encodeURIComponent("No verified email found on your GitHub account.")}`
       );
     }
 
-    await loginOrRegisterOAuthUser({
+    const { jwt } = await loginOrRegisterOAuthUser({
       email,
       name: ghUser.name || ghUser.login || email.split("@")[0],
       avatarUrl: ghUser.avatar_url ?? null,
       provider: "github",
     });
 
-    return NextResponse.redirect(`${origin}/`);
+    const res = NextResponse.redirect(`${origin}/dashboard`);
+    res.cookies.set("ff_session", jwt, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: origin.startsWith("https://"),
+      path: "/",
+      maxAge: 60 * 60 * 24 * 7,
+    });
+    return res;
   } catch {
     return NextResponse.redirect(
-      `${origin}/?authError=${encodeURIComponent("GitHub authentication failed.")}`
+      `${origin}/login?authError=${encodeURIComponent("GitHub authentication failed.")}`
     );
   }
 }

@@ -11,7 +11,7 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (authChecked && user) {
-      router.replace("/");
+      router.replace("/dashboard");
     }
   }, [authChecked, user, router]);
 

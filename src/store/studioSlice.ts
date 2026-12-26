@@ -86,6 +86,7 @@ export type StudioWorkflow = {
   id: string;
   name: string;
   description: string | null;
+  apiToken?: string | null;
   isPublic?: boolean;
   templateCategory?: string | null;
   templateSummary?: string | null;

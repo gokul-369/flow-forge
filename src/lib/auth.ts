@@ -134,10 +134,13 @@ export async function setSessionCookie(user: {
 }): Promise<string> {
   const jwt = await signJwt(user);
   const store = await cookies();
+  const headerStore = await headers();
+  const proto = headerStore.get("x-forwarded-proto") ?? "";
+  const isHttps = proto.split(",")[0].trim() === "https";
   store.set(SESSION_COOKIE, jwt, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: process.env.NODE_ENV === "production" && isHttps,
     path: "/",
     maxAge: 60 * 60 * 24 * 7,
   });

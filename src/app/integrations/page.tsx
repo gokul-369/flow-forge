@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { animated, useTransition } from "@react-spring/web";
 import {
   Check,
@@ -11,6 +11,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Server,
   Trash2,
   Wrench,
   X,
@@ -108,7 +109,8 @@ const PROVIDER_TILES = [
 export default function IntegrationsPage() {
   const dispatch = useAppDispatch();
   const { integrations, tools, initialized } = useAppSelector((s) => s.studio);
-  const [activeTab, setActiveTab] = useState<"providers" | "tools">("providers");
+  const [activeTab, setActiveTab] = useState<"providers" | "tools" | "mcp">("providers");
+  const toolFormRef = useRef<HTMLFormElement>(null);
 
   // Integration form
   const [name, setName] = useState("Google Gemini");
@@ -276,9 +278,10 @@ export default function IntegrationsPage() {
     }
   }
 
-  function resetToolForm() {
+  function resetToolForm(targetType?: "HTTP_WEBHOOK" | "MCP_SERVER") {
     setEditingToolId(null);
-    setToolType("HTTP_WEBHOOK");
+    setError(null);
+    setToolType(targetType ?? (activeTab === "mcp" ? "MCP_SERVER" : "HTTP_WEBHOOK"));
     setMcpToolName("");
     setDiscoveredMcpTools([]);
     setToolName("");
@@ -289,6 +292,11 @@ export default function IntegrationsPage() {
     setToolParams(
       '{\n  "type": "object",\n  "properties": {\n    "query": { "type": "string", "description": "Input query" }\n  },\n  "required": ["query"]\n}'
     );
+    requestAnimationFrame(() => {
+      toolFormRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      const firstInput = toolFormRef.current?.querySelector("input");
+      firstInput?.focus();
+    });
   }
 
   function startEditTool(tool: StudioTool) {
@@ -460,18 +468,26 @@ export default function IntegrationsPage() {
       <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h1 className="font-display text-2xl font-semibold tracking-tight text-zinc-900 dark:text-white">
-            AI Integrations &amp; Tools
+            Integrations &amp; Tools
           </h1>
           <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-            Connect model providers with your API keys and manage n8n-style app connectors.
+            Manage LLM providers, webhook app connectors, and remote MCP servers separately.
           </p>
         </div>
 
         <SpringTabs
           activeId={activeTab}
           onChange={(id) => {
+            const next = id as "providers" | "tools" | "mcp";
             setError(null);
-            setActiveTab(id as "providers" | "tools");
+            setActiveTab(next);
+            if (next === "tools") {
+              setEditingToolId(null);
+              setToolType("HTTP_WEBHOOK");
+            } else if (next === "mcp") {
+              setEditingToolId(null);
+              setToolType("MCP_SERVER");
+            }
           }}
           tabs={[
             {
@@ -484,7 +500,13 @@ export default function IntegrationsPage() {
               id: "tools",
               label: "Tools & Apps",
               icon: <Wrench className="h-3.5 w-3.5" />,
-              badge: tools.length,
+              badge: tools.filter((t) => t.type !== "MCP_SERVER").length,
+            },
+            {
+              id: "mcp",
+              label: "MCP Servers",
+              icon: <Server className="h-3.5 w-3.5" />,
+              badge: tools.filter((t) => t.type === "MCP_SERVER").length,
             },
           ]}
         />
@@ -742,15 +764,17 @@ export default function IntegrationsPage() {
           <div className="space-y-3 lg:col-span-5">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                Your Tools ({tools.length})
+                {activeTab === "mcp"
+                  ? `Connected MCP Tools (${tools.filter((t) => t.type === "MCP_SERVER").length})`
+                  : `Your Tools & Apps (${tools.filter((t) => t.type !== "MCP_SERVER").length})`}
               </h2>
               <button
                 type="button"
-                onClick={resetToolForm}
-                className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1 text-[11px] font-medium text-white transition hover:bg-indigo-700"
+                onClick={() => resetToolForm(activeTab === "mcp" ? "MCP_SERVER" : "HTTP_WEBHOOK")}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1 text-[11px] font-medium text-white transition hover:bg-indigo-700"
               >
                 <Plus className="h-3 w-3" />
-                New Tool
+                {activeTab === "mcp" ? "New MCP" : "New Tool"}
               </button>
             </div>
             <div className="relative">
@@ -774,8 +798,9 @@ export default function IntegrationsPage() {
             <InfiniteScrollList
               items={tools.filter(
                 (t) =>
-                  t.name.toLowerCase().includes(toolSearch.trim().toLowerCase()) ||
-                  t.description.toLowerCase().includes(toolSearch.trim().toLowerCase())
+                  (activeTab === "mcp" ? t.type === "MCP_SERVER" : t.type !== "MCP_SERVER") &&
+                  (t.name.toLowerCase().includes(toolSearch.trim().toLowerCase()) ||
+                    t.description.toLowerCase().includes(toolSearch.trim().toLowerCase()))
               )}
               keyExtractor={(t) => t.id}
               pageSize={12}
@@ -885,13 +910,18 @@ export default function IntegrationsPage() {
           </div>
 
           <form
+            ref={toolFormRef}
             onSubmit={handleAddTool}
             className="canvas-card space-y-4 rounded-2xl p-6 lg:col-span-7"
           >
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <h2 className="text-base font-semibold text-zinc-900 dark:text-white">
-                  {editingToolId ? `Edit Tool · ${toolName}` : "Create App Connector or Custom Tool"}
+                  {editingToolId
+                    ? `Edit ${toolType === "MCP_SERVER" ? "MCP Tool" : "Tool"} · ${toolName}`
+                    : activeTab === "mcp"
+                      ? "Connect Remote MCP Server"
+                      : "Create App Connector or Custom Tool"}
                 </h2>
                 <p className="text-xs text-zinc-500 dark:text-zinc-400">
                   {editingToolId
@@ -902,8 +932,8 @@ export default function IntegrationsPage() {
               {editingToolId && (
                 <button
                   type="button"
-                  onClick={resetToolForm}
-                  className="canvas-subcard rounded-lg px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:border-indigo-400 dark:text-zinc-200"
+                  onClick={() => resetToolForm()}
+                  className="canvas-subcard cursor-pointer rounded-lg px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:border-indigo-400 dark:text-zinc-200"
                 >
                   + Create New Instead
                 </button>
@@ -911,30 +941,6 @@ export default function IntegrationsPage() {
             </div>
 
             <SpringCollapse open={!editingToolId}>
-              <div className="mb-3 inline-flex rounded-xl border border-[#E4E2DA] bg-[#F7F6F2] p-1 dark:border-[#2C2C38] dark:bg-[#14141A]">
-                <button
-                  type="button"
-                  onClick={() => setToolType("HTTP_WEBHOOK")}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                    toolType === "HTTP_WEBHOOK"
-                      ? "bg-indigo-600 text-white"
-                      : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"
-                  }`}
-                >
-                  HTTP Webhook
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setToolType("MCP_SERVER")}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                    toolType === "MCP_SERVER"
-                      ? "bg-indigo-600 text-white"
-                      : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"
-                  }`}
-                >
-                  MCP Server
-                </button>
-              </div>
               {toolType === "HTTP_WEBHOOK" && (
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
               <button
@@ -969,6 +975,12 @@ export default function IntegrationsPage() {
               </button>
               {APP_CONNECTOR_TILES.map((tile) => {
                 const active = toolName === tile.toolName;
+                const isConfigured = tools.some(
+                  (t) =>
+                    t.name === tile.toolName ||
+                    (tile.label === "GitHub" &&
+                      (t.name === "fetch_github_pr_diff" || t.name === "submit_github_pr_review"))
+                );
                 return (
                   <button
                     type="button"
@@ -976,8 +988,10 @@ export default function IntegrationsPage() {
                     onClick={() => applyConnectorTile(tile)}
                     className={`flex items-center gap-2.5 rounded-xl border p-3 text-left transition-all ${
                       active
-                        ? "border-indigo-600 bg-indigo-50/60 dark:border-indigo-500 dark:bg-indigo-500/10"
-                        : "border-[#E4E2DA] bg-white hover:border-indigo-400 dark:border-[#2C2C38] dark:bg-[#14141A] dark:hover:border-indigo-500/60"
+                        ? "border-indigo-600 bg-indigo-50/60 opacity-100 dark:border-indigo-500 dark:bg-indigo-500/10"
+                        : isConfigured
+                          ? "border-[#E4E2DA] bg-white opacity-100 hover:border-indigo-400 dark:border-[#2C2C38] dark:bg-[#14141A] dark:hover:border-indigo-500/60"
+                          : "border-[#E4E2DA] bg-white/60 opacity-60 hover:border-indigo-400 hover:opacity-100 dark:border-[#2C2C38] dark:bg-[#14141A]/60 dark:hover:border-indigo-500/60"
                     }`}
                   >
                     <span className="canvas-subcard flex h-8 w-8 shrink-0 items-center justify-center rounded-lg p-1.5">
@@ -990,58 +1004,90 @@ export default function IntegrationsPage() {
                         }`}
                       />
                     </span>
-                    <div className="min-w-0">
-                      <div className="truncate text-xs font-semibold text-zinc-900 dark:text-white">
-                        {tile.label}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="truncate text-xs font-semibold text-zinc-900 dark:text-white">
+                          {tile.label}
+                        </span>
+                        {isConfigured && (
+                          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" title="Configured" />
+                        )}
                       </div>
-                      <div className="truncate text-[10px] text-zinc-500 dark:text-zinc-400">{tile.subtitle}</div>
+                      <div className="truncate text-[10px] text-zinc-500 dark:text-zinc-400">
+                        {isConfigured ? "Configured" : tile.subtitle}
+                      </div>
                     </div>
                   </button>
                 );
               })}
               </div>
               )}
-              {toolType === "MCP_SERVER" && (
-                <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-3.5 text-xs dark:border-indigo-500/30 dark:bg-indigo-500/10">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-semibold text-indigo-900 dark:text-indigo-200">
-                      Remote MCP Server (Streamable HTTP / JSON-RPC)
-                    </span>
-                    <button
-                      type="button"
-                      onClick={handleDiscoverMcpTools}
-                      disabled={discoveringMcp}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
-                    >
-                      {discoveringMcp && <Loader2 className="h-3 w-3 animate-spin" />}
-                      <span>{discoveringMcp ? "Fetching…" : "Discover MCP Tools"}</span>
-                    </button>
-                  </div>
-                  {discoveredMcpTools.length > 0 && (
-                    <div className="mt-2.5 flex flex-wrap gap-1.5">
-                      {discoveredMcpTools.map((mt) => (
-                        <button
-                          key={mt.name}
-                          type="button"
-                          onClick={() => {
-                            const safeName = mt.name.replace(/[^a-zA-Z0-9_]/g, "_");
-                            setToolName(safeName);
-                            setMcpToolName(mt.name);
-                            setToolDesc(mt.description || `Calls MCP tool ${mt.name}`);
-                            if (mt.inputSchema) {
-                              setToolParams(JSON.stringify(mt.inputSchema, null, 2));
-                            }
-                          }}
-                          className="rounded-lg border border-indigo-300 bg-white px-2.5 py-1 font-mono text-[11px] text-indigo-700 hover:bg-indigo-50 dark:border-indigo-500/40 dark:bg-[#14141A] dark:text-indigo-300"
-                        >
-                          {mt.name}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
             </SpringCollapse>
+
+            <div className="grid gap-3.5 sm:grid-cols-2">
+              <CustomInput
+                label={toolType === "MCP_SERVER" ? "1. MCP Server Endpoint URL" : "Webhook / API URL"}
+                required
+                value={toolUrl}
+                onChange={setToolUrl}
+                placeholder={
+                  toolType === "MCP_SERVER"
+                    ? "https://mcp.example.com/mcp"
+                    : "https://hooks.slack.com/services/..."
+                }
+                mono
+              />
+              <CustomInput
+                label={toolType === "MCP_SERVER" ? "2. Bearer Token (Optional)" : "Bearer Token (Optional)"}
+                info="Paste your API token (e.g. github_pat_... or ghp_...). 'Bearer ' is added automatically if you omit it. Leave blank for public endpoints."
+                type="password"
+                value={toolAuthHeader}
+                onChange={setToolAuthHeader}
+                placeholder="Paste token (e.g. github_pat_...)"
+                mono
+              />
+            </div>
+
+            {toolType === "MCP_SERVER" && !editingToolId && (
+              <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-3.5 text-xs dark:border-indigo-500/30 dark:bg-indigo-500/10">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold text-indigo-900 dark:text-indigo-200">
+                    3. Discover tools from this MCP server
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleDiscoverMcpTools}
+                    disabled={discoveringMcp}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-indigo-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+                  >
+                    {discoveringMcp && <Loader2 className="h-3 w-3 animate-spin" />}
+                    <span>{discoveringMcp ? "Fetching…" : "Discover MCP Tools"}</span>
+                  </button>
+                </div>
+                {discoveredMcpTools.length > 0 && (
+                  <div className="mt-2.5 flex flex-wrap gap-1.5">
+                    {discoveredMcpTools.map((mt) => (
+                      <button
+                        key={mt.name}
+                        type="button"
+                        onClick={() => {
+                          const safeName = mt.name.replace(/[^a-zA-Z0-9_]/g, "_");
+                          setToolName(safeName);
+                          setMcpToolName(mt.name);
+                          setToolDesc(mt.description || `Calls MCP tool ${mt.name}`);
+                          if (mt.inputSchema) {
+                            setToolParams(JSON.stringify(mt.inputSchema, null, 2));
+                          }
+                        }}
+                        className="cursor-pointer rounded-lg border border-indigo-300 bg-white px-2.5 py-1 font-mono text-[11px] text-indigo-700 hover:bg-indigo-50 dark:border-indigo-500/40 dark:bg-[#14141A] dark:text-indigo-300"
+                      >
+                        {mt.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="grid gap-3.5 sm:grid-cols-2">
               <CustomInput
@@ -1079,29 +1125,6 @@ export default function IntegrationsPage() {
               onChange={setToolDesc}
               placeholder="What this tool does (shown to the LLM)"
             />
-            <div className="grid gap-3.5 sm:grid-cols-2">
-              <CustomInput
-                label={toolType === "MCP_SERVER" ? "MCP Server Endpoint URL" : "Webhook / API URL"}
-                required
-                value={toolUrl}
-                onChange={setToolUrl}
-                placeholder={
-                  toolType === "MCP_SERVER"
-                    ? "https://mcp.example.com/mcp"
-                    : "https://hooks.slack.com/services/..."
-                }
-                mono
-              />
-              <CustomInput
-                label="Bearer Token (Optional)"
-                info="Paste your API token (e.g. github_pat_... or ghp_...). 'Bearer ' is added automatically if you omit it. Leave blank for public webhooks like Slack/Discord."
-                type="password"
-                value={toolAuthHeader}
-                onChange={setToolAuthHeader}
-                placeholder="Paste token (e.g. github_pat_...)"
-                mono
-              />
-            </div>
             <CustomTextarea
               label="Input Parameters (JSON Schema)"
               info="Describes what inputs the AI agent should fill in when calling this tool (for example, 'text' for Slack or 'title' for GitHub). Clicking any preset tile above fills this automatically."

@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
@@ -105,6 +106,7 @@ export async function POST(req: Request) {
       userId: user.id,
       name: parsed.data.name,
       description: parsed.data.description,
+      apiToken: `ff_flow_${crypto.randomBytes(16).toString("hex")}`,
       nodes: parsed.data.nodes as object,
       edges: parsed.data.edges as object,
     },

@@ -83,7 +83,7 @@ export function MarketingHeader() {
         </Link>
 
         {/* Centered Single-Layer Links with Active Scroll-Spy Highlight */}
-        <nav className="hidden items-center gap-1 md:flex" aria-label="Main navigation">
+        <nav className="hidden items-center gap-1 lg:flex" aria-label="Main navigation">
           {NAV_ITEMS.map((item) => {
             const isActive = isHome && activeHash === item.hash;
             return (
@@ -91,7 +91,7 @@ export function MarketingHeader() {
                 key={item.href}
                 href={item.href}
                 onClick={(e) => handleNavClick(e, item.hash)}
-                className={`rounded-xl px-3.5 py-1.5 text-[13px] font-medium transition ${
+                className={`whitespace-nowrap rounded-xl px-3.5 py-1.5 text-[13px] font-medium transition ${
                   isActive
                     ? "bg-[#4f46e5]/10 text-[#4f46e5] dark:bg-[#6366f1]/15 dark:text-indigo-300"
                     : "text-[#52525b] hover:bg-black/[0.04] hover:text-[#18181b] dark:text-[#a1a1aa] dark:hover:bg-white/[0.06] dark:hover:text-[#f4f4f5]"
@@ -123,7 +123,7 @@ export function MarketingHeader() {
 
           <Link
             href="/login?mode=register"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#4f46e5] px-3.5 py-2 text-xs font-semibold text-white shadow-sm shadow-indigo-500/20 transition hover:bg-[#4338ca] dark:bg-[#6366f1] dark:hover:bg-[#4f46e5]"
+            className="inline-flex whitespace-nowrap items-center gap-1.5 rounded-xl bg-[#4f46e5] px-3.5 py-2 text-xs font-semibold text-white shadow-sm shadow-indigo-500/20 transition hover:bg-[#4338ca] dark:bg-[#6366f1] dark:hover:bg-[#4f46e5]"
           >
             <span>Start free</span>
             <ArrowRight className="h-3.5 w-3.5" />
@@ -134,7 +134,7 @@ export function MarketingHeader() {
             onClick={() => setMobileOpen((o) => !o)}
             aria-label={mobileOpen ? "Close menu" : "Open menu"}
             aria-expanded={mobileOpen}
-            className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#e5e7eb] bg-[#f7f8fa] text-[#52525b] md:hidden dark:border-[#2c2d3a] dark:bg-[#1b1c26] dark:text-[#a1a1aa]"
+            className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#e5e7eb] bg-[#f7f8fa] text-[#52525b] lg:hidden dark:border-[#2c2d3a] dark:bg-[#1b1c26] dark:text-[#a1a1aa]"
           >
             {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
           </button>
@@ -143,7 +143,7 @@ export function MarketingHeader() {
 
       {/* Mobile Dropdown Menu */}
       {mobileOpen && (
-        <div className="mt-2 rounded-2xl border border-[#e5e7eb] bg-white/95 p-3 shadow-xl backdrop-blur-xl md:hidden dark:border-[#2c2d3a] dark:bg-[#14151d]/95">
+        <div className="mt-2 rounded-2xl border border-[#e5e7eb] bg-white/95 p-3 shadow-xl backdrop-blur-xl lg:hidden dark:border-[#2c2d3a] dark:bg-[#14151d]/95">
           <nav className="flex flex-col gap-1" aria-label="Mobile navigation">
             {NAV_ITEMS.map((item) => (
               <Link

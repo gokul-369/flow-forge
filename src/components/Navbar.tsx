@@ -6,10 +6,10 @@ import { useState, useTransition } from "react";
 import { Bot, GitBranch, LayoutGrid, LogIn, Plug, UserPlus, X } from "lucide-react";
 
 const navItems = [
-  { href: "/", label: "Overview", icon: LayoutGrid },
+  { href: "/dashboard", label: "Overview", icon: LayoutGrid },
   { href: "/agents", label: "Agent Studio", icon: Bot },
   { href: "/flows", label: "Flow Canvas", icon: GitBranch },
-  { href: "/integrations", label: "AI & Tools", icon: Plug },
+  { href: "/integrations", label: "Integrations & Tools", icon: Plug },
 ];
 
 export function Navbar() {
@@ -43,7 +43,7 @@ export function Navbar() {
         <div className="mx-auto flex h-14 max-w-[1600px] items-center justify-between px-4 sm:px-6">
           <div className="flex items-center gap-5">
             <Link
-              href="/"
+              href="/dashboard"
               onClick={(e) => handleNav(e, "/")}
               className="flex items-center gap-2.5 font-semibold tracking-tight text-white"
             >

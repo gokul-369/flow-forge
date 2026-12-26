@@ -1115,7 +1115,7 @@ console.log(data.output);`;
                     Create Workflow
                   </button>
                   <Link
-                    href="/"
+                    href="/dashboard"
                     className="canvas-subcard rounded-xl px-3.5 py-2 text-xs font-medium text-zinc-700 transition hover:border-indigo-400 dark:text-zinc-200"
                   >
                     Deploy Blueprint

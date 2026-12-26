@@ -30,12 +30,15 @@ export function HeroCircuitCanvas() {
     if (!ctx) return;
 
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const step = 44;
+    const step = 28;
     let width = 0;
     let height = 0;
     let dpr = 1;
-    let pointerX = -9999;
-    let pointerY = -9999;
+    let tx = -9999;
+    let ty = -9999;
+    let mx = -9999;
+    let my = -9999;
+    let hasPointer = false;
 
     const pulses: SignalPulse[] = [];
     const palette = ["#6366f1", "#10b981", "#f59e0b", "#8b5cf6"];
@@ -78,6 +81,26 @@ export function HeroCircuitCanvas() {
       }
     }
 
+    // Pre-rendered offscreen dot-matrix canvas so base grid is 1 drawImage() call per frame
+    const dotCanvas = document.createElement("canvas");
+    const dotCtx = dotCanvas.getContext("2d");
+    let cachedIsDark: boolean | null = null;
+
+    function rebuildDotCache(dark: boolean) {
+      if (!dotCtx || width < 1 || height < 1) return;
+      cachedIsDark = dark;
+      dotCanvas.width = Math.round(width * dpr);
+      dotCanvas.height = Math.round(height * dpr);
+      dotCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      dotCtx.clearRect(0, 0, width, height);
+      dotCtx.fillStyle = dark ? "rgba(99, 102, 241, 0.16)" : "rgba(79, 70, 229, 0.14)";
+      for (let gx = 0; gx <= width; gx += step) {
+        for (let gy = 0; gy <= height; gy += step) {
+          dotCtx.fillRect(gx - 0.6, gy - 0.6, 1.2, 1.2);
+        }
+      }
+    }
+
     function resize() {
       if (!canvas || !ctx) return;
       const rect = canvas.getBoundingClientRect();
@@ -87,18 +110,23 @@ export function HeroCircuitCanvas() {
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      rebuildDotCache(document.documentElement.classList.contains("dark"));
     }
 
     function onPointerMove(e: PointerEvent) {
       if (!canvas) return;
       const rect = canvas.getBoundingClientRect();
-      pointerX = e.clientX - rect.left;
-      pointerY = e.clientY - rect.top;
+      tx = e.clientX - rect.left;
+      ty = e.clientY - rect.top;
+      if (!hasPointer) {
+        mx = tx;
+        my = ty;
+        hasPointer = true;
+      }
     }
 
     function onPointerLeave() {
-      pointerX = -9999;
-      pointerY = -9999;
+      hasPointer = false;
     }
 
     resize();
@@ -109,36 +137,65 @@ export function HeroCircuitCanvas() {
     window.addEventListener("pointermove", onPointerMove, { passive: true });
     window.addEventListener("pointerleave", onPointerLeave);
 
+    let isVisible = true;
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        isVisible = entry.isIntersecting;
+      },
+      { threshold: 0.01 },
+    );
+    io.observe(canvas);
+
     let rafId = 0;
     let last = performance.now();
     let spawnAcc = 0;
 
     function draw(now: number) {
-      if (!ctx) return;
+      rafId = requestAnimationFrame(draw);
+      if (!ctx || !isVisible) return;
       const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
       last = now;
 
       const isDark = document.documentElement.classList.contains("dark");
+      if (cachedIsDark !== isDark) {
+        rebuildDotCache(isDark);
+      }
+
       ctx.clearRect(0, 0, width, height);
 
-      // Subtle blueprint grid dots + pointer proximity highlight
-      const dotColor = isDark ? "rgba(99, 102, 241, 0.16)" : "rgba(79, 70, 229, 0.14)";
-      const hotRadius = 170;
+      if (hasPointer) {
+        const damp = 1 - Math.exp(-9 * dt);
+        mx += (tx - mx) * damp;
+        my += (ty - my) * damp;
+      }
 
-      for (let gx = 0; gx <= width; gx += step) {
-        for (let gy = 0; gy <= height; gy += step) {
-          const dist = Math.hypot(gx - pointerX, gy - pointerY);
-          if (dist < hotRadius) {
-            const intensity = 1 - dist / hotRadius;
-            ctx.fillStyle = isDark
-              ? `rgba(129, 140, 248, ${(0.22 + intensity * 0.65).toFixed(2)})`
-              : `rgba(79, 70, 229, ${(0.18 + intensity * 0.55).toFixed(2)})`;
-            ctx.beginPath();
-            ctx.arc(gx, gy, 1.3 + intensity * 1.4, 0, Math.PI * 2);
-            ctx.fill();
-          } else {
-            ctx.fillStyle = dotColor;
-            ctx.fillRect(gx - 0.75, gy - 0.75, 1.5, 1.5);
+      // Single-blit cached base dot matrix
+      ctx.drawImage(dotCanvas, 0, 0, width, height);
+
+      // Exact Login-style bounded cursor proximity dot highlight (tiny, fast, 60fps)
+      if (hasPointer) {
+        const spotR = 165;
+        const spotRSq = spotR * spotR;
+        const startX = Math.max(0, Math.floor((mx - spotR) / step) * step);
+        const startY = Math.max(0, Math.floor((my - spotR) / step) * step);
+        const endX = Math.min(width, mx + spotR);
+        const endY = Math.min(height, my + spotR);
+
+        for (let gx = startX; gx <= endX; gx += step) {
+          for (let gy = startY; gy <= endY; gy += step) {
+            const dx = gx - mx;
+            const dy = gy - my;
+            const dSq = dx * dx + dy * dy;
+            if (dSq < spotRSq) {
+              const strength = 1 - Math.sqrt(dSq) / spotR;
+              const size = 1.4 + strength * 2.0;
+              ctx.fillStyle = isDark
+                ? `rgba(99, 102, 241, ${(0.22 + strength * 0.62).toFixed(3)})`
+                : `rgba(79, 70, 229, ${(0.2 + strength * 0.52).toFixed(3)})`;
+              ctx.beginPath();
+              ctx.arc(gx, gy, size * 0.5, 0, Math.PI * 2);
+              ctx.fill();
+            }
           }
         }
       }
@@ -188,14 +245,13 @@ export function HeroCircuitCanvas() {
           }
         }
       }
-
-      rafId = requestAnimationFrame(draw);
     }
 
     rafId = requestAnimationFrame(draw);
 
     return () => {
       cancelAnimationFrame(rafId);
+      io.disconnect();
       ro.disconnect();
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerleave", onPointerLeave);

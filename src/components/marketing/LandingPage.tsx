@@ -21,6 +21,7 @@ import {
   TerminalSquare,
 } from "lucide-react";
 import { HeroCircuitCanvas } from "./HeroCircuitCanvas";
+import { BentoTiltCard } from "./BentoTiltCard";
 import { MarketingFooter, MarketingHeader } from "./MarketingChrome";
 import { PricingSection } from "./PricingSection";
 import { GitHubIcon, ProviderBrandIcon } from "@/components/icons/BrandIcons";
@@ -374,7 +375,6 @@ export function LandingPage() {
   const [runningId, setRunningId] = useState<string | null>(null);
   const [activeStep, setActiveStep] = useState<number>(0);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
-  const [manifestoP, setManifestoP] = useState<number>(0.75);
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const spotlightRef = useRef<HTMLDivElement | null>(null);
   const manifestoRef = useRef<HTMLDivElement | null>(null);
@@ -392,25 +392,46 @@ export function LandingPage() {
   }
 
   useEffect(() => {
+    let scrollRaf = 0;
     const onMove = (e: PointerEvent) => {
       if (spotlightRef.current) {
         spotlightRef.current.style.setProperty("--mx", `${e.clientX}px`);
         spotlightRef.current.style.setProperty("--my", `${e.clientY}px`);
       }
     };
-    const onScroll = () => {
+    const updateManifesto = () => {
+      scrollRaf = 0;
       const container = manifestoRef.current;
       if (!container) return;
       const rect = container.getBoundingClientRect();
       const vh = window.innerHeight || 900;
       const p = Math.max(0, Math.min(1, (vh * 0.85 - rect.top) / (vh * 0.55)));
-      setManifestoP(p);
+      const wordEls = container.querySelectorAll<HTMLElement>("[data-manifesto-idx]");
+      const total = wordEls.length || 1;
+      wordEls.forEach((el) => {
+        const idx = Number(el.dataset.manifestoIdx || 0);
+        const start = (idx / total) * 0.55;
+        const progress = Math.max(0, Math.min(1, (p - start) * 4.5));
+        el.style.opacity = (0.25 + progress * 0.75).toFixed(3);
+        el.style.transform = `translate3d(0, ${((1 - progress) * 8).toFixed(1)}px, 0)`;
+        const isHl = el.dataset.manifestoHighlight === "1";
+        if (isHl) {
+          el.classList.toggle("text-[#4f46e5]", progress > 0.5);
+          el.classList.toggle("dark:text-[#818cf8]", progress > 0.5);
+        }
+      });
+    };
+    const onScroll = () => {
+      if (!scrollRaf) {
+        scrollRaf = requestAnimationFrame(updateManifesto);
+      }
     };
     window.addEventListener("pointermove", onMove, { passive: true });
     window.addEventListener("scroll", onScroll, { passive: true });
-    onScroll();
+    updateManifesto();
     return () => {
       clearTimers();
+      if (scrollRaf) cancelAnimationFrame(scrollRaf);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("scroll", onScroll);
     };
@@ -526,12 +547,16 @@ export function LandingPage() {
 
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -top-28 left-1/2 h-[380px] w-[780px] -translate-x-1/2 rounded-full bg-[#4f46e5]/[0.12] blur-[120px] dark:bg-[#6366f1]/[0.2]"
+            className="pointer-events-none absolute -top-28 left-1/2 h-[380px] w-[780px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(79,70,229,0.14),transparent)] dark:bg-[radial-gradient(closest-side,rgba(99,102,241,0.22),transparent)]"
           />
 
           <div className="relative mx-auto max-w-6xl px-5 sm:px-6">
-            <div className="mx-auto max-w-3xl text-center">
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#e5e7eb] bg-white/90 px-3.5 py-1 font-mono text-[11px] font-semibold text-[#4f46e5] shadow-2xs backdrop-blur-md dark:border-[#2c2d3a] dark:bg-[#181920]/90 dark:text-indigo-300">
+            <div className="relative mx-auto max-w-3xl text-center">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -inset-x-10 -inset-y-6 -z-10 rounded-full bg-[#eef0f4]/75 blur-2xl dark:bg-[#0f1014]/70"
+              />
+              <div className="pointer-events-auto inline-flex items-center gap-2 rounded-full border border-[#e5e7eb] bg-white/90 px-3.5 py-1 font-mono text-[11px] font-semibold text-[#4f46e5] shadow-2xs backdrop-blur-md dark:border-[#2c2d3a] dark:bg-[#181920]/90 dark:text-indigo-300">
                 <span className="relative flex h-2 w-2">
                   <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
                   <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
@@ -572,7 +597,7 @@ export function LandingPage() {
             </div>
 
             {/* Authentic Interactive FlowForge Studio Window */}
-            <div className="mt-14 overflow-hidden rounded-2xl border border-[#e5e7eb] bg-white shadow-[0_28px_80px_-24px_rgba(79,70,229,0.2)] dark:border-[#2c2d3a] dark:bg-[#15161e] dark:shadow-[0_32px_90px_-24px_rgba(0,0,0,0.8)]">
+            <div className="mt-14 overflow-hidden rounded-2xl border border-[#e5e7eb] bg-white shadow-[0_28px_80px_-24px_rgba(79,70,229,0.22)] dark:border-[#2c2d3a] dark:bg-[#15161e] dark:shadow-[0_32px_90px_-24px_rgba(0,0,0,0.8)]">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e5e7eb] bg-[#f7f8fa] px-4 py-3 sm:px-5 dark:border-[#2c2d3a] dark:bg-[#181920]">
                 <div className="flex items-center gap-3">
                   <div className="flex items-center gap-1.5" aria-hidden="true">
@@ -629,7 +654,76 @@ export function LandingPage() {
 
               <div className="grid grid-cols-1 lg:grid-cols-[1.4fr_0.6fr]">
                 <div className="relative border-b border-[#e5e7eb] bg-[#eef0f4] bg-[radial-gradient(#c7ccd6_1px,transparent_1px)] [background-size:20px_20px] p-6 sm:p-8 lg:border-r lg:border-b-0 dark:border-[#2c2d3a] dark:bg-[#0f1014] dark:bg-[radial-gradient(#2c2d3a_1px,transparent_1px)]">
-                  <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                  {/* Live Bezier DAG connector overlay linking 01 -> 02 -> 03 -> 04 */}
+                  <svg
+                    viewBox="0 0 600 260"
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-6 hidden h-[calc(100%-3rem)] w-[calc(100%-3rem)] sm:inset-8 sm:block sm:h-[calc(100%-4rem)] sm:w-[calc(100%-4rem)]"
+                  >
+                    <defs>
+                      <linearGradient id="ff-hero-edge-active" x1="0%" y1="0%" x2="100%" y2="0%">
+                        <stop offset="0%" stopColor="#10b981" />
+                        <stop offset="50%" stopColor="#6366f1" />
+                        <stop offset="100%" stopColor="#8b5cf6" />
+                      </linearGradient>
+                    </defs>
+                    {[
+                      {
+                        id: "e1",
+                        d: "M 278 58 C 302 58, 298 58, 322 58",
+                        active:
+                          completedIds.includes(blueprint.nodes[0]?.id) ||
+                          runningId === blueprint.nodes[1]?.id,
+                      },
+                      {
+                        id: "e2",
+                        d: "M 455 112 C 455 142, 145 118, 145 148",
+                        active:
+                          completedIds.includes(blueprint.nodes[1]?.id) ||
+                          runningId === blueprint.nodes[2]?.id,
+                      },
+                      {
+                        id: "e3",
+                        d: "M 278 202 C 302 202, 298 202, 322 202",
+                        active:
+                          completedIds.includes(blueprint.nodes[2]?.id) ||
+                          runningId === blueprint.nodes[3]?.id,
+                      },
+                    ].map((edge) => (
+                      <g key={edge.id}>
+                        <path
+                          d={edge.d}
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeDasharray="4 4"
+                          className="text-[#cbd5e1] dark:text-[#2c2d3a]"
+                        />
+                        <path
+                          d={edge.d}
+                          fill="none"
+                          stroke="url(#ff-hero-edge-active)"
+                          strokeWidth="2.5"
+                          strokeLinecap="round"
+                          strokeDasharray="6 10"
+                          className={`transition-opacity duration-300 ${
+                            edge.active ? "opacity-100" : "opacity-35"
+                          }`}
+                        >
+                          <animate
+                            attributeName="stroke-dashoffset"
+                            from="32"
+                            to="0"
+                            dur={edge.active ? "0.9s" : "2.4s"}
+                            repeatCount="indefinite"
+                          />
+                        </path>
+                      </g>
+                    ))}
+                  </svg>
+
+                  <div className="relative z-10 grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5">
                     {blueprint.nodes.map((node, idx) => {
                       const Icon = node.icon;
                       const isSel = node.id === selectedId;
@@ -640,14 +734,33 @@ export function LandingPage() {
                           key={node.id}
                           type="button"
                           onClick={() => setSelectedId(node.id)}
-                          className={`rounded-xl border bg-white p-4 text-left shadow-xs transition duration-200 hover:-translate-y-0.5 dark:bg-[#181920] ${
+                          className={`group relative rounded-xl border bg-white p-4 text-left shadow-xs transition duration-200 hover:-translate-y-0.5 dark:bg-[#181920] ${
                             isRun
-                              ? "border-[#4f46e5] ring-2 ring-[#4f46e5]/30 dark:border-[#6366f1]"
+                              ? "border-[#4f46e5] shadow-md shadow-indigo-500/20 ring-2 ring-[#4f46e5]/30 dark:border-[#6366f1]"
                               : isSel
-                                ? "border-[#4f46e5] dark:border-[#6366f1]"
-                                : "border-[#e5e7eb] hover:border-[#4f46e5]/50 dark:border-[#2c2d3a] dark:hover:border-[#6366f1]/50"
+                                ? "border-[#4f46e5] shadow-md shadow-indigo-500/10 dark:border-[#6366f1]"
+                                : isDone
+                                  ? "border-emerald-500/50 hover:border-emerald-500 dark:border-emerald-500/40"
+                                  : "border-[#e5e7eb] hover:border-[#4f46e5]/50 dark:border-[#2c2d3a] dark:hover:border-[#6366f1]/50"
                           }`}
                         >
+                          {/* Subtle node port indicators */}
+                          {idx > 0 && (
+                            <span
+                              aria-hidden="true"
+                              className={`absolute -left-1.5 top-1/2 hidden h-2.5 w-2.5 -translate-y-1/2 rounded-full border-2 border-white sm:block dark:border-[#181920] ${
+                                isRun || isDone ? "bg-[#6366f1]" : "bg-[#cbd5e1] dark:bg-[#3f4254]"
+                              }`}
+                            />
+                          )}
+                          {idx < blueprint.nodes.length - 1 && (
+                            <span
+                              aria-hidden="true"
+                              className={`absolute -right-1.5 top-1/2 hidden h-2.5 w-2.5 -translate-y-1/2 rounded-full border-2 border-white sm:block dark:border-[#181920] ${
+                                isDone ? "bg-emerald-500" : isRun ? "bg-[#6366f1]" : "bg-[#cbd5e1] dark:bg-[#3f4254]"
+                              }`}
+                            />
+                          )}
                           <div className="flex items-center justify-between">
                             <span
                               className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${node.badge}`}
@@ -688,7 +801,32 @@ export function LandingPage() {
                       </span>
                       <span>{activeNode.type}</span>
                     </div>
-                    <h3 className="font-display mt-3 text-base font-bold text-[#18181b] dark:text-[#f4f4f5]">
+
+                    {/* Interactive step timeline rail */}
+                    <div className="mt-3 flex items-center gap-1.5" aria-label="Pipeline step progress">
+                      {blueprint.nodes.map((n, i) => {
+                        const active = n.id === activeNode.id;
+                        const done = completedIds.includes(n.id);
+                        return (
+                          <button
+                            key={n.id}
+                            type="button"
+                            onClick={() => setSelectedId(n.id)}
+                            title={n.title}
+                            className={`h-1.5 flex-1 rounded-full transition-all duration-300 ${
+                              active
+                                ? "bg-[#4f46e5] dark:bg-[#6366f1]"
+                                : done
+                                  ? "bg-emerald-500/80"
+                                  : "bg-[#e5e7eb] hover:bg-[#cbd5e1] dark:bg-[#2c2d3a] dark:hover:bg-[#3f4254]"
+                            }`}
+                            aria-label={`Inspect step ${i + 1}: ${n.title}`}
+                          />
+                        );
+                      })}
+                    </div>
+
+                    <h3 className="font-display mt-3.5 text-base font-bold text-[#18181b] dark:text-[#f4f4f5]">
                       {activeNode.title}
                     </h3>
                     <p className="mt-1.5 text-[13px] leading-relaxed text-[#52525b] dark:text-[#a1a1aa]">
@@ -741,7 +879,7 @@ export function LandingPage() {
         {/* ─── 2.5 Dramatic Manifesto (Seamless over unified grid) ─────── */}
         <section
           ref={manifestoRef}
-          className="relative flex flex-col items-center justify-center px-5 py-24 text-center sm:px-8 sm:py-28"
+          className="relative flex flex-col items-center justify-center px-5 py-16 text-center sm:px-8 sm:py-20"
         >
           <div
             aria-hidden="true"
@@ -769,23 +907,16 @@ export function LandingPage() {
 
           <h2 className="font-display relative max-w-4xl text-[36px] font-semibold leading-[1.14] tracking-[-0.03em] text-[#18181b] sm:text-[54px] lg:text-[62px] dark:text-[#f4f4f5]">
             {MANIFESTO_WORDS.map((word, idx) => {
-              const start = (idx / MANIFESTO_WORDS.length) * 0.55;
-              const progress = Math.max(0, Math.min(1, (manifestoP - start) * 4.5));
               const isHighlight =
                 word.toLowerCase().includes("visual") ||
                 word.toLowerCase().includes("pipelines");
               return (
                 <span
                   key={idx}
-                  className={`mr-[0.26em] inline-block transition-all duration-150 ${
-                    isHighlight && progress > 0.5
-                      ? "text-[#4f46e5] dark:text-[#818cf8]"
-                      : ""
-                  }`}
-                  style={{
-                    opacity: 0.25 + progress * 0.75,
-                    transform: `translateY(${((1 - progress) * 8).toFixed(1)}px)`,
-                  }}
+                  data-manifesto-idx={idx}
+                  data-manifesto-highlight={isHighlight ? "1" : "0"}
+                  className="mr-[0.26em] inline-block will-change-[opacity,transform]"
+                  style={{ opacity: 0.75 }}
                 >
                   {word}
                 </span>
@@ -818,7 +949,7 @@ export function LandingPage() {
         </section>
 
         {/* ─── 3. Asymmetric SaaS Feature Bento ─────────────────────────── */}
-        <section id="capabilities" className="mx-auto max-w-6xl scroll-mt-20 px-5 py-24 sm:px-6">
+        <section id="capabilities" className="mx-auto max-w-6xl scroll-mt-20 px-5 pt-10 pb-20 sm:px-6">
           <div className="mb-12 max-w-2xl">
             <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-[#4f46e5] dark:text-[#6366f1]">
               Platform
@@ -833,7 +964,7 @@ export function LandingPage() {
 
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
             {/* Row 1 Left (2 cols): Visual Multi-Agent Canvas */}
-            <div className="group rounded-2xl border border-[#e5e7eb] bg-white p-6 transition duration-200 hover:-translate-y-0.5 hover:border-[#4f46e5]/50 lg:col-span-2 dark:border-[#2c2d3a] dark:bg-[#181920] dark:hover:border-[#6366f1]/50">
+            <BentoTiltCard className="lg:col-span-2" spotlightColor="rgba(99, 102, 241, 0.16)">
               <div className="relative mb-6 flex h-36 items-center justify-center overflow-hidden rounded-xl border border-[#e5e7eb] bg-[#f7f8fa] bg-[radial-gradient(#d1d5db_1px,transparent_1px)] [background-size:16px_16px] px-4 dark:border-[#2c2d3a] dark:bg-[#15161e] dark:bg-[radial-gradient(#2c2d3a_1px,transparent_1px)]">
                 <div className="relative z-10 flex flex-wrap items-center justify-center gap-2 sm:gap-3">
                   {[
@@ -848,8 +979,8 @@ export function LandingPage() {
                         {n.label}
                       </div>
                       {i < 3 && (
-                        <div className="relative hidden h-[2px] w-5 overflow-hidden bg-[#4f46e5]/30 sm:block">
-                          <span className="ff-packet absolute inset-y-0 left-0 w-2.5 bg-[#6366f1]" />
+                        <div className="relative hidden h-[2px] w-7 overflow-hidden rounded-full bg-[#4f46e5]/45 sm:block dark:bg-[#818cf8]/45">
+                          <span className="ff-packet absolute inset-y-0 left-0 w-3 bg-[#6366f1] dark:bg-indigo-300" />
                         </div>
                       )}
                     </div>
@@ -862,11 +993,11 @@ export function LandingPage() {
               <p className="mt-1.5 max-w-xl text-[13px] leading-relaxed text-[#52525b] dark:text-[#a1a1aa]">
                 Drag, wire, and branch agents visually—with guardrails that catch infinite loops before your wallet does.
               </p>
-            </div>
+            </BentoTiltCard>
 
             {/* Row 1 Right (1 col): Agent Studio & Sandbox */}
-            <div className="group rounded-2xl border border-[#e5e7eb] bg-white p-6 transition duration-200 hover:-translate-y-0.5 hover:border-[#4f46e5]/50 dark:border-[#2c2d3a] dark:bg-[#181920] dark:hover:border-[#6366f1]/50">
-              <div className="mb-6 flex h-36 flex-col justify-between rounded-xl border border-[#e5e7eb] bg-[#f7f8fa] p-4 dark:border-[#2c2d3a] dark:bg-[#15161e]">
+            <BentoTiltCard spotlightColor="rgba(16, 185, 129, 0.15)">
+              <div className="mb-6 flex h-36 flex-col justify-center gap-3 rounded-xl border border-[#e5e7eb] bg-[#f7f8fa] p-4 dark:border-[#2c2d3a] dark:bg-[#15161e]">
                 <div className="flex items-center justify-between">
                   <div className="inline-flex items-center gap-2 text-xs font-semibold">
                     <ProviderBrandIcon provider="gemini" name="Gemini" className="h-4 w-4" />
@@ -877,8 +1008,12 @@ export function LandingPage() {
                     Sandbox
                   </span>
                 </div>
-                <div className="rounded-lg border border-[#e5e7eb] bg-white px-3 py-2.5 font-mono text-[11px] text-[#52525b] dark:border-[#2c2d3a] dark:bg-[#20212b] dark:text-[#a1a1aa]">
+                <div className="rounded-lg border border-[#e5e7eb] bg-white px-3 py-2 font-mono text-[11px] text-[#52525b] dark:border-[#2c2d3a] dark:bg-[#20212b] dark:text-[#a1a1aa]">
                   &ldquo;Check PR #142 for auth guards<span className="animate-pulse">_</span>&rdquo;
+                </div>
+                <div className="flex items-center justify-between font-mono text-[10px] text-[#71717a] dark:text-[#a1a1aa]">
+                  <span>gemini-2.5-pro</span>
+                  <span className="text-emerald-600 dark:text-emerald-400">240ms · 0.002¢</span>
                 </div>
               </div>
               <h3 className="font-display text-lg font-bold text-[#18181b] dark:text-[#f4f4f5]">
@@ -887,11 +1022,11 @@ export function LandingPage() {
               <p className="mt-1.5 text-[13px] leading-relaxed text-[#52525b] dark:text-[#a1a1aa]">
                 Give each agent its own brain, prompt, and tools—then stress-test it safely before wiring it live.
               </p>
-            </div>
+            </BentoTiltCard>
 
             {/* Row 2 Left (1 col): MCP Servers & Custom Tools */}
-            <div className="group rounded-2xl border border-[#e5e7eb] bg-white p-6 transition duration-200 hover:-translate-y-0.5 hover:border-[#4f46e5]/50 dark:border-[#2c2d3a] dark:bg-[#181920] dark:hover:border-[#6366f1]/50">
-              <div className="mb-6 flex h-36 flex-col justify-between rounded-xl border border-[#e5e7eb] bg-[#f7f8fa] p-4 dark:border-[#2c2d3a] dark:bg-[#15161e]">
+            <BentoTiltCard spotlightColor="rgba(14, 165, 233, 0.15)">
+              <div className="mb-6 flex h-36 flex-col justify-center gap-3 rounded-xl border border-[#e5e7eb] bg-[#f7f8fa] p-4 dark:border-[#2c2d3a] dark:bg-[#15161e]">
                 <div className="flex items-center justify-between font-mono text-[10px] font-semibold text-[#4f46e5] dark:text-indigo-300">
                   <span>MCP · tools/list</span>
                   <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
@@ -916,10 +1051,10 @@ export function LandingPage() {
               <p className="mt-1.5 text-[13px] leading-relaxed text-[#52525b] dark:text-[#a1a1aa]">
                 Paste any MCP server URL to auto-discover tools in one click, or connect authenticated webhooks in seconds.
               </p>
-            </div>
+            </BentoTiltCard>
 
             {/* Row 2 Right (2 cols): Live Execution Traces */}
-            <div className="group rounded-2xl border border-[#e5e7eb] bg-white p-6 transition duration-200 hover:-translate-y-0.5 hover:border-[#4f46e5]/50 lg:col-span-2 dark:border-[#2c2d3a] dark:bg-[#181920] dark:hover:border-[#6366f1]/50">
+            <BentoTiltCard className="lg:col-span-2" spotlightColor="rgba(139, 92, 246, 0.16)">
               <div className="mb-6 flex h-36 flex-col justify-center gap-2.5 rounded-xl border border-[#e5e7eb] bg-[#f7f8fa] px-5 dark:border-[#2c2d3a] dark:bg-[#15161e]">
                 {[
                   { name: "webhook", width: "20%", ms: "110ms", bar: "bg-emerald-500" },
@@ -945,21 +1080,28 @@ export function LandingPage() {
               <p className="mt-1.5 max-w-xl text-[13px] leading-relaxed text-[#52525b] dark:text-[#a1a1aa]">
                 X-ray vision for your AI runs. See exact inputs, outputs, latency spikes, and token counts on every step.
               </p>
-            </div>
+            </BentoTiltCard>
 
             {/* Row 3 Left (1 col): Template Marketplace */}
-            <div className="group rounded-2xl border border-[#e5e7eb] bg-white p-6 transition duration-200 hover:-translate-y-0.5 hover:border-[#4f46e5]/50 dark:border-[#2c2d3a] dark:bg-[#181920] dark:hover:border-[#6366f1]/50">
-              <div className="mb-6 flex h-36 flex-wrap content-center gap-2 rounded-xl border border-[#e5e7eb] bg-[#f7f8fa] p-4 dark:border-[#2c2d3a] dark:bg-[#15161e]">
-                {["PR Review Bot", "Support Triage", "RAG Research", "Lead Scorer", "Daily Digest"].map(
-                  (tag) => (
-                    <span
-                      key={tag}
-                      className="rounded-lg border border-[#e5e7eb] bg-white px-2.5 py-1 text-[11px] font-medium text-[#18181b] shadow-2xs transition group-hover:border-[#4f46e5]/40 dark:border-[#2c2d3a] dark:bg-[#20212b] dark:text-zinc-200"
-                    >
-                      {tag}
+            <BentoTiltCard spotlightColor="rgba(245, 158, 11, 0.14)">
+              <div className="mb-6 flex min-h-36 flex-wrap content-center gap-2 rounded-xl border border-[#e5e7eb] bg-[#f7f8fa] px-4 py-4 dark:border-[#2c2d3a] dark:bg-[#15161e]">
+                {[
+                  { name: "PR Review", nodes: "4 nodes" },
+                  { name: "Support Triage", nodes: "4 nodes" },
+                  { name: "RAG Research", nodes: "5 nodes" },
+                  { name: "Lead Scorer", nodes: "3 nodes" },
+                ].map((tpl) => (
+                  <span
+                    key={tpl.name}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#e5e7eb] bg-white px-2.5 py-1 text-[11px] font-medium text-[#18181b] shadow-2xs transition group-hover:border-[#4f46e5]/40 dark:border-[#2c2d3a] dark:bg-[#20212b] dark:text-zinc-200"
+                  >
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#4f46e5] dark:bg-[#6366f1]" />
+                    <span>{tpl.name}</span>
+                    <span className="font-mono text-[9px] text-[#71717a] dark:text-[#a1a1aa]">
+                      {tpl.nodes}
                     </span>
-                  ),
-                )}
+                  </span>
+                ))}
               </div>
               <h3 className="font-display text-lg font-bold text-[#18181b] dark:text-[#f4f4f5]">
                 Template marketplace
@@ -967,10 +1109,10 @@ export function LandingPage() {
               <p className="mt-1.5 text-[13px] leading-relaxed text-[#52525b] dark:text-[#a1a1aa]">
                 Clone battle-tested multi-agent blueprints in one click or publish your own templates to share with the community.
               </p>
-            </div>
+            </BentoTiltCard>
 
             {/* Row 3 Right (2 cols): Production REST API & Encrypted Vault */}
-            <div className="group rounded-2xl border border-[#e5e7eb] bg-white p-6 transition duration-200 hover:-translate-y-0.5 hover:border-[#4f46e5]/50 lg:col-span-2 dark:border-[#2c2d3a] dark:bg-[#181920] dark:hover:border-[#6366f1]/50">
+            <BentoTiltCard className="lg:col-span-2" spotlightColor="rgba(16, 185, 129, 0.15)">
               <div className="mb-6 flex h-36 flex-col justify-between rounded-xl border border-[#2c2d3a] bg-[#181920] p-4 font-mono text-[11px] leading-relaxed text-zinc-200 dark:bg-[#0b0c10]">
                 <div className="flex items-center justify-between">
                   <span className="text-indigo-400">POST /api/v1/flows/pr-review/invoke</span>
@@ -993,7 +1135,7 @@ export function LandingPage() {
               <p className="mt-1.5 max-w-xl text-[13px] leading-relaxed text-[#52525b] dark:text-[#a1a1aa]">
                 Trigger any published workflow from CI/CD, Slack bots, or backend services while keeping all provider keys encrypted at rest.
               </p>
-            </div>
+            </BentoTiltCard>
           </div>
         </section>
 
@@ -1111,17 +1253,43 @@ export function LandingPage() {
             </div>
 
             {/* Interactive Live Code / Payload Preview synced to step */}
-            <div className="overflow-hidden rounded-2xl border border-[#2c2d3a] bg-[#181920] shadow-xl">
+            <div className="overflow-hidden rounded-2xl border border-[#2c2d3a] bg-[#181920] shadow-xl shadow-indigo-500/10">
               <div className="flex items-center justify-between border-b border-[#2c2d3a] bg-[#121319] px-5 py-3">
-                <span className="font-mono text-xs text-indigo-300">
-                  {STEPS[activeStep].snippetTitle}
-                </span>
-                <span className="inline-flex items-center gap-1.5 font-mono text-[10px] text-emerald-400">
-                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
-                  LIVE STEP 0{activeStep + 1}
-                </span>
+                <div className="flex items-center gap-2.5">
+                  <div className="flex items-center gap-1.5" aria-hidden="true">
+                    <span className="h-2 w-2 rounded-full bg-rose-400/70" />
+                    <span className="h-2 w-2 rounded-full bg-amber-400/70" />
+                    <span className="h-2 w-2 rounded-full bg-emerald-400/70" />
+                  </div>
+                  <span className="font-mono text-xs text-indigo-300">
+                    {STEPS[activeStep].snippetTitle}
+                  </span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="inline-flex items-center gap-1.5 font-mono text-[10px] text-emerald-400">
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+                    LIVE STEP 0{activeStep + 1}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setActiveStep((activeStep + 1) % STEPS.length)}
+                    className="rounded-md border border-[#2c2d3a] bg-[#1b1d26] px-2 py-0.5 font-mono text-[10px] text-zinc-300 transition hover:border-indigo-500/60 hover:text-white"
+                  >
+                    Next →
+                  </button>
+                </div>
               </div>
-              <pre className="min-h-[220px] overflow-x-auto p-6 font-mono text-xs leading-relaxed text-zinc-200">
+              {/* Animated step progress bar */}
+              <div className="h-0.5 w-full bg-[#2c2d3a]">
+                <div
+                  className="h-full bg-gradient-to-r from-indigo-500 via-violet-500 to-emerald-400 transition-all duration-300"
+                  style={{ width: `${((activeStep + 1) / STEPS.length) * 100}%` }}
+                />
+              </div>
+              <pre
+                key={activeStep}
+                className="min-h-[220px] overflow-x-auto p-6 font-mono text-xs leading-relaxed text-zinc-200"
+              >
                 {STEPS[activeStep].snippet}
               </pre>
             </div>

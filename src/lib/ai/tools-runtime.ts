@@ -185,8 +185,13 @@ export async function executeTool(
 
       const method = (cfg.method ?? "POST").toUpperCase();
       const normalizedHeaders: Record<string, string> = { ...(cfg.headers ?? {}) };
-      if (normalizedHeaders.Authorization && !normalizedHeaders.Authorization.includes(" ")) {
-        normalizedHeaders.Authorization = `Bearer ${normalizedHeaders.Authorization}`;
+      for (const key of Object.keys(normalizedHeaders)) {
+        if (key.toLowerCase() === "authorization") {
+          const val = normalizedHeaders[key].trim();
+          if (val && !val.includes(" ")) {
+            normalizedHeaders[key] = `Bearer ${val}`;
+          }
+        }
       }
 
       let bodyPayload: Record<string, unknown> = {};
@@ -250,8 +255,13 @@ export async function executeTool(
       await assertSafeExternalUrl(cfg.url);
 
       const normalizedHeaders: Record<string, string> = { ...(cfg.headers ?? {}) };
-      if (normalizedHeaders.Authorization && !normalizedHeaders.Authorization.includes(" ")) {
-        normalizedHeaders.Authorization = `Bearer ${normalizedHeaders.Authorization}`;
+      for (const key of Object.keys(normalizedHeaders)) {
+        if (key.toLowerCase() === "authorization") {
+          const val = normalizedHeaders[key].trim();
+          if (val && !val.includes(" ")) {
+            normalizedHeaders[key] = `Bearer ${val}`;
+          }
+        }
       }
 
       const rpcBody = {

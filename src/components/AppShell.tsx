@@ -23,7 +23,6 @@ import {
   X,
 } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "@/store";
-import { logoutStudio } from "@/store/studioSlice";
 import { LoginScreen } from "@/components/LoginScreen";
 import { LandingPage } from "@/components/marketing/LandingPage";
 import { ProductTour } from "@/components/onboarding/ProductTour";
@@ -32,12 +31,12 @@ const STANDALONE_PUBLIC_PATHS = new Set(["/pricing", "/privacy", "/terms", "/ref
 import { AgentModelIcon, FlowForgeLogo, GitHubIcon, GoogleIcon } from "@/components/icons/BrandIcons";
 
 const navItems = [
-  { href: "/", label: "Overview", icon: LayoutGrid, tourId: "nav-overview" },
+  { href: "/dashboard", label: "Overview", icon: LayoutGrid, tourId: "nav-overview" },
   { href: "/agents", label: "Agent Studio", icon: Bot, tourId: "nav-agents" },
   { href: "/flows", label: "Flow Canvas", icon: GitBranch, tourId: "nav-flows" },
   { href: "/marketplace", label: "Marketplace", icon: Store, tourId: "nav-marketplace" },
   { href: "/runs", label: "Execution Runs", icon: PlayCircle, tourId: "nav-runs" },
-  { href: "/integrations", label: "AI & Tools", icon: Wrench, tourId: "nav-integrations" },
+  { href: "/integrations", label: "Integrations & Tools", icon: Wrench, tourId: "nav-integrations" },
   { href: "/help", label: "Help & Support", icon: LifeBuoy, tourId: "nav-help" },
   { href: "/settings", label: "Settings", icon: Settings, tourId: "nav-settings" },
 ];
@@ -179,17 +178,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setLoggingOut(true);
     try {
       await fetch("/api/auth/logout", { method: "POST" });
-      dispatch(logoutStudio());
-      window.location.assign("/");
-    } finally {
+      window.location.replace("/login");
+    } catch {
       setLoggingOut(false);
     }
   }
 
+  if (pathname === "/") {
+    return <LandingPage />;
+  }
+
   if (!authChecked) {
-    if (pathname === "/") {
-      return <LandingPage />;
-    }
     if (STANDALONE_PUBLIC_PATHS.has(pathname)) {
       return <>{children}</>;
     }
@@ -207,10 +206,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return <>{children}</>;
   }
 
+  if (loggingOut) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <div className="flex items-center gap-3 text-sm text-zinc-500">
+          <Loader2 className="h-5 w-5 animate-spin text-indigo-600" />
+          <span>Signing out...</span>
+        </div>
+      </div>
+    );
+  }
+
   if (!user) {
-    if (pathname === "/") {
-      return <LandingPage />;
-    }
     return <LoginScreen />;
   }
 
@@ -259,7 +266,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="space-y-3.5">
         {/* Top Brand Mark */}
         <Link
-          href="/"
+          href="/dashboard"
           onClick={closeNavMenus}
           className="flex h-10 items-center gap-2.5 px-0.5"
         >
@@ -471,7 +478,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-screen flex-col lg:flex-row">
       {/* Mobile Header */}
       <div className="canvas-card flex h-13 items-center justify-between rounded-none border-x-0 border-t-0 px-4 lg:hidden">
-        <Link href="/" className="flex items-center gap-2 font-semibold text-zinc-900 dark:text-white">
+        <Link href="/dashboard" className="flex items-center gap-2 font-semibold text-zinc-900 dark:text-white">
           <FlowForgeLogo className="h-7 w-7 shrink-0" />
           <span className="font-display text-sm">FlowForge</span>
         </Link>

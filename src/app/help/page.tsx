@@ -43,7 +43,7 @@ interface UserTicket {
 const FAQS = [
   {
     q: "Can I try FlowForge without adding an API key?",
-    a: "Yes. New workspaces include Simulator Mode so you can build agents, wire DAG workflows, and run live execution traces immediately. Add an OpenAI, Anthropic, Gemini, or Ollama key in AI & Tools whenever you're ready for real LLM responses.",
+    a: "Yes. New workspaces include Simulator Mode so you can build agents, wire DAG workflows, and run live execution traces immediately. Add an OpenAI, Anthropic, Gemini, or Ollama key in Integrations & Tools whenever you're ready for real LLM responses.",
   },
   {
     q: "How do I pass data between workflow nodes?",

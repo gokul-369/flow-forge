@@ -45,6 +45,39 @@ export const APP_CONNECTOR_TILES: AppConnectorTile[] = [
       '{\n  "type": "object",\n  "properties": {\n    "content": { "type": "string", "description": "Discord message content" }\n  },\n  "required": ["content"]\n}',
   },
   {
+    label: "Telegram",
+    subtitle: "Bot Messages",
+    iconUrl: "https://cdn.simpleicons.org/telegram/26A5E4",
+    toolName: "send_telegram_message",
+    toolDesc: "Send a message to a Telegram chat or group using your BotFather token.",
+    method: "POST",
+    url: "https://api.telegram.org/botYOUR_BOT_TOKEN/sendMessage",
+    params:
+      '{\n  "type": "object",\n  "properties": {\n    "chat_id": { "type": "string", "description": "Target Telegram chat_id or @channel" },\n    "text": { "type": "string", "description": "Message text to send" }\n  },\n  "required": ["chat_id", "text"]\n}',
+  },
+  {
+    label: "WhatsApp",
+    subtitle: "Cloud API",
+    iconUrl: "https://cdn.simpleicons.org/whatsapp/25D366",
+    toolName: "send_whatsapp_message",
+    toolDesc: "Send a WhatsApp message via Meta WhatsApp Business Cloud API (add Bearer token in Headers).",
+    method: "POST",
+    url: "https://graph.facebook.com/v21.0/YOUR_PHONE_NUMBER_ID/messages",
+    params:
+      '{\n  "type": "object",\n  "properties": {\n    "messaging_product": { "type": "string", "description": "Always whatsapp" },\n    "to": { "type": "string", "description": "Recipient phone with country code (e.g. 919876543210)" },\n    "type": { "type": "string", "description": "Message type (text)" },\n    "text": { "type": "object", "description": "{ body: string }" }\n  },\n  "required": ["messaging_product", "to", "type", "text"]\n}',
+  },
+  {
+    label: "MS Teams",
+    subtitle: "Channel Webhook",
+    iconUrl: "https://api.iconify.design/logos/microsoft-teams.svg",
+    toolName: "send_teams_message",
+    toolDesc: "Post an alert or summary to a Microsoft Teams channel via Incoming Webhook.",
+    method: "POST",
+    url: "https://outlook.office.com/webhook/YOUR_TEAMS_WEBHOOK_URL",
+    params:
+      '{\n  "type": "object",\n  "properties": {\n    "text": { "type": "string", "description": "Message text to post to Teams" }\n  },\n  "required": ["text"]\n}',
+  },
+  {
     label: "GitHub",
     subtitle: "Issues & PRs",
     iconUrl: "https://cdn.simpleicons.org/github/18181B",

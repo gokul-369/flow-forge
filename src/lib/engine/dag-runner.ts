@@ -198,9 +198,10 @@ export async function executeWorkflowDag(params: {
       },
     });
 
+    let nodeInput: unknown = null;
+    let nodeOutput: unknown = undefined;
+
     try {
-      let nodeInput: unknown = null;
-      let nodeOutput: unknown = "";
       let tokensUsed: number | undefined;
       let toolCalls: unknown = undefined;
       let isSimulated = false;
@@ -317,13 +318,25 @@ export async function executeWorkflowDag(params: {
         });
 
         const exec = await executeTool(tool, parsedArgs, params.signal);
-        if (
-          exec.result &&
-          typeof exec.result === "object" &&
-          "error" in (exec.result as Record<string, unknown>) &&
-          typeof (exec.result as Record<string, unknown>).error === "string"
-        ) {
-          throw new Error((exec.result as Record<string, unknown>).error as string);
+        if (exec.result && typeof exec.result === "object") {
+          const resObj = exec.result as Record<string, unknown>;
+          if ("error" in resObj && typeof resObj.error === "string") {
+            nodeOutput = exec.result;
+            throw new Error(resObj.error);
+          }
+          if ("status" in resObj && typeof resObj.status === "number" && resObj.status >= 400) {
+            nodeOutput = exec.result;
+            const dataObj =
+              resObj.data && typeof resObj.data === "object"
+                ? (resObj.data as Record<string, unknown>)
+                : null;
+            const detail =
+              (dataObj && typeof dataObj.message === "string" && dataObj.message) ||
+              (dataObj && typeof dataObj.error === "string" && dataObj.error) ||
+              (typeof resObj.data === "string" && resObj.data.slice(0, 200)) ||
+              `Request failed with status ${resObj.status}`;
+            throw new Error(`HTTP ${resObj.status}: ${detail}`);
+          }
         }
         nodeOutput = exec.result;
       } else if (node.type === "output") {
@@ -376,6 +389,13 @@ export async function executeWorkflowDag(params: {
         where: { id: nodeLog.id },
         data: {
           status: "FAILED",
+          input: nodeInput !== undefined ? (nodeInput as object) : undefined,
+          output:
+            nodeOutput !== undefined
+              ? typeof nodeOutput === "string"
+                ? { text: nodeOutput }
+                : (nodeOutput as object)
+              : undefined,
           error: message,
           durationMs: Date.now() - nodeStart,
           completedAt: new Date(),

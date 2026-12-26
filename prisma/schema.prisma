@@ -120,6 +120,7 @@ model Workflow {
   user             User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
   name             String
   description      String?
+  apiToken         String?       @unique
   nodes            Json
   edges            Json
   viewport         Json?

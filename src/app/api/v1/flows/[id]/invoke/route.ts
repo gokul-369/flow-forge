@@ -1,35 +1,53 @@
+import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getPlanLimits } from "@/lib/plans";
 import { executeWorkflowDag } from "@/lib/engine/dag-runner";
 import type { SseEvent } from "@/lib/types";
 
+function safeTokenEqual(a: string, b: string): boolean {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length === 0 || bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
 export async function POST(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
+  const url = new URL(req.url);
 
-  const expectedKey = process.env.FLOWFORGE_API_KEY;
-  if (!expectedKey) {
-    return NextResponse.json(
-      { error: "Public workflow invocation is disabled: FLOWFORGE_API_KEY is not configured." },
-      { status: 503 }
-    );
-  }
-
-  const auth = req.headers.get("authorization") ?? "";
-  if (auth !== `Bearer ${expectedKey}`) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const authHeader = req.headers.get("authorization") ?? "";
+  const bearerToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+  const headerKey = req.headers.get("x-api-key")?.trim() ?? "";
+  const queryToken = url.searchParams.get("token")?.trim() ?? "";
+  const providedToken = bearerToken || headerKey || queryToken;
 
   const wf = await prisma.workflow.findUnique({
     where: { id },
-    select: { user: { select: { email: true, plan: true } } },
+    select: {
+      id: true,
+      apiToken: true,
+      user: { select: { email: true, plan: true } },
+    },
   });
   if (!wf) {
     return NextResponse.json({ error: "Workflow not found" }, { status: 404 });
   }
+
+  const expectedToken = wf.apiToken || process.env.FLOWFORGE_API_KEY || "";
+  if (!expectedToken) {
+    return NextResponse.json(
+      { error: "No API token configured for this flow. Generate one in the Flow Canvas API tab." },
+      { status: 401 }
+    );
+  }
+  if (!providedToken || !safeTokenEqual(providedToken, expectedToken)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   const limits = getPlanLimits(wf.user?.plan, wf.user?.email);
   if (!limits.canUseRestApiInvoke) {
     return NextResponse.json(
@@ -41,7 +59,6 @@ export async function POST(
     );
   }
 
-  const url = new URL(req.url);
   const wantStream = url.searchParams.get("stream") === "true";
   const body = await req.json().catch(() => ({}));
   const input =
