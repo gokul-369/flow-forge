@@ -25,8 +25,12 @@ const jetbrainsMono = JetBrains_Mono({
 const SITE_URL = (
   process.env.NEXT_PUBLIC_APP_URL ||
   process.env.APP_URL ||
-  "https://flowforge.studio"
+  "https://flowforge.web-app.dev"
 ).replace(/\/+$/, "");
+
+const GOOGLE_VERIFICATION =
+  process.env.GOOGLE_SITE_VERIFICATION?.trim() ||
+  "Hc-x9hah83vYAnY_xkA6P28lCFxu_ohcpmX9hxP5VXM";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -71,9 +75,7 @@ export const metadata: Metadata = {
       "Craft tool-augmented AI agents and orchestrate multi-agent DAG workflows with live step telemetry.",
     images: ["/flowforge-icon.png"],
   },
-  verification: process.env.GOOGLE_SITE_VERIFICATION?.trim()
-    ? { google: process.env.GOOGLE_SITE_VERIFICATION.trim() }
-    : undefined,
+  verification: { google: GOOGLE_VERIFICATION },
   icons: {
     icon: "/flowforge-icon.png",
     apple: "/flowforge-icon.png",

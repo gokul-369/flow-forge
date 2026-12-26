@@ -4,7 +4,7 @@ function getSiteUrl(): string {
   const raw =
     process.env.NEXT_PUBLIC_APP_URL ||
     process.env.APP_URL ||
-    "https://flowforge.studio";
+    "https://flowforge.web-app.dev";
   return raw.replace(/\/+$/, "");
 }
 
