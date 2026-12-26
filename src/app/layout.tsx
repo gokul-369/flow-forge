@@ -22,10 +22,58 @@ const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
 });
 
+const SITE_URL = (
+  process.env.NEXT_PUBLIC_APP_URL ||
+  process.env.APP_URL ||
+  "https://flowforge.studio"
+).replace(/\/+$/, "");
+
 export const metadata: Metadata = {
-  title: "FlowForge — AI Agent Crafter & Visual Workflow Studio",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: "FlowForge — AI Agent Crafter & Visual Workflow Studio",
+    template: "%s | FlowForge",
+  },
   description:
-    "Artist canvas for AI: craft tool-augmented agents and orchestrate multi-agent DAG workflows.",
+    "Artist canvas for AI: craft tool-augmented agents and orchestrate multi-agent DAG workflows with live streaming telemetry and REST APIs.",
+  keywords: [
+    "FlowForge",
+    "AI agent studio",
+    "visual workflow builder",
+    "multi-agent orchestration",
+    "DAG workflow",
+    "LLM pipeline",
+    "MCP tools",
+  ],
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    type: "website",
+    url: SITE_URL,
+    siteName: "FlowForge",
+    title: "FlowForge — AI Agent Crafter & Visual Workflow Studio",
+    description:
+      "Craft tool-augmented AI agents and orchestrate multi-agent DAG workflows with live step telemetry and one-click REST endpoints.",
+    images: [
+      {
+        url: "/flowforge-icon.png",
+        width: 512,
+        height: 512,
+        alt: "FlowForge Studio",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary",
+    title: "FlowForge — AI Agent Crafter & Visual Workflow Studio",
+    description:
+      "Craft tool-augmented AI agents and orchestrate multi-agent DAG workflows with live step telemetry.",
+    images: ["/flowforge-icon.png"],
+  },
+  verification: process.env.GOOGLE_SITE_VERIFICATION?.trim()
+    ? { google: process.env.GOOGLE_SITE_VERIFICATION.trim() }
+    : undefined,
   icons: {
     icon: "/flowforge-icon.png",
     apple: "/flowforge-icon.png",
