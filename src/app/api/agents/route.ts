@@ -21,21 +21,6 @@ export async function GET() {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const limits = getPlanLimits(user.plan, user.email);
-  if (Number.isFinite(limits.maxAgents)) {
-    const count = await prisma.agent.count({ where: { userId: user.id } });
-    if (count >= limits.maxAgents) {
-      return NextResponse.json(
-        {
-          error: `Free plan allows up to ${limits.maxAgents} AI agents. Upgrade to Pro for unlimited agents.`,
-          code: "PLAN_LIMIT_REACHED",
-          upgradeUrl: "/settings?tab=billing",
-        },
-        { status: 402 }
-      );
-    }
-  }
-
   const agents = await prisma.agent.findMany({
     where: { userId: user.id },
     include: {

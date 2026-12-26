@@ -61,6 +61,17 @@ export async function assertSafeExternalUrl(rawUrl: string): Promise<URL> {
     throw new Error("URL must include a hostname");
   }
 
+  const allowLocalhostForTests =
+    process.env.NODE_ENV !== "production" &&
+    process.env.FLOWFORGE_ALLOW_LOCALHOST_FOR_TESTS === "1";
+
+  if (
+    allowLocalhostForTests &&
+    (hostname === "127.0.0.1" || hostname === "::1" || hostname === "localhost")
+  ) {
+    return parsed;
+  }
+
   if (
     hostname === "localhost" ||
     hostname.endsWith(".localhost") ||

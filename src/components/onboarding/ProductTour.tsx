@@ -377,7 +377,7 @@ export function ProductTour() {
       <div
         role="dialog"
         aria-label="Welcome tour prompt"
-        className="canvas-card fixed bottom-5 right-5 z-[60] w-[312px] max-w-[calc(100vw-2.5rem)] rounded-2xl border-indigo-200/80 p-4 shadow-2xl dark:border-indigo-500/35"
+        className="canvas-card fixed bottom-5 right-5 z-40 w-[312px] max-w-[calc(100vw-2.5rem)] rounded-2xl border-indigo-200/80 p-4 shadow-2xl dark:border-indigo-500/35"
       >
         <div className="flex items-start justify-between gap-2.5">
           <div className="flex items-center gap-2.5">

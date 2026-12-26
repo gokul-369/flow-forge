@@ -37,21 +37,6 @@ export async function GET() {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const limits = getPlanLimits(user.plan, user.email);
-  if (Number.isFinite(limits.maxFlows)) {
-    const count = await prisma.workflow.count({ where: { userId: user.id } });
-    if (count >= limits.maxFlows) {
-      return NextResponse.json(
-        {
-          error: `Free plan allows up to ${limits.maxFlows} visual workflows. Upgrade to Pro for unlimited workflows.`,
-          code: "PLAN_LIMIT_REACHED",
-          upgradeUrl: "/settings?tab=billing",
-        },
-        { status: 402 }
-      );
-    }
-  }
-
   const flows = await prisma.workflow.findMany({
     where: { userId: user.id },
     include: {
