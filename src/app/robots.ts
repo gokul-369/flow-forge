@@ -1,11 +1,14 @@
 import type { MetadataRoute } from "next";
 
 function getSiteUrl(): string {
-  const raw =
-    process.env.NEXT_PUBLIC_APP_URL ||
-    process.env.APP_URL ||
-    "https://flowforge.web-app.dev";
-  return raw.replace(/\/+$/, "");
+  const candidates = [process.env.NEXT_PUBLIC_APP_URL, process.env.APP_URL];
+  for (const raw of candidates) {
+    const cleaned = raw?.trim().replace(/\/+$/, "");
+    if (cleaned && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(cleaned)) {
+      return cleaned;
+    }
+  }
+  return "https://flowforge.web-app.dev";
 }
 
 export default function robots(): MetadataRoute.Robots {
