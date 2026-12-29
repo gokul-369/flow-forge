@@ -20,6 +20,7 @@ import {
 import { animated, useTransition } from "@react-spring/web";
 import {
   Activity,
+  AlertTriangle,
   Bot,
   Check,
   CheckCircle2,
@@ -48,6 +49,11 @@ import {
 import { FlowNodeCard, type RuntimeNodeStatus } from "./FlowNodeCard";
 import { consumeSseStream } from "@/lib/sse";
 import { APP_CONNECTOR_TILES, type AppConnectorTile } from "@/lib/connectors";
+import {
+  buildToolArgsTemplate,
+  getToolSchemaFields,
+  isToolMissingAuth,
+} from "@/lib/tool-schema";
 import type { FlowNodeData, FlowNodeType, SseEvent } from "@/lib/types";
 import { CustomInput } from "@/components/ui/CustomInput";
 import { CustomSelect } from "@/components/ui/CustomSelect";
@@ -293,6 +299,9 @@ export function FlowCanvas() {
             agentName: n.data.agentId ? agentMap.get(n.data.agentId)?.name : undefined,
             agentModel: n.data.agentId ? agentMap.get(n.data.agentId)?.model : undefined,
             toolName: n.data.toolId ? toolMap.get(n.data.toolId)?.name : undefined,
+            toolMissingAuth: n.data.toolId
+              ? isToolMissingAuth(toolMap.get(n.data.toolId))
+              : false,
             status: "idle",
           },
         }))
@@ -422,8 +431,11 @@ export function FlowCanvas() {
         agentName: type === "agent" ? agents[0]?.name : undefined,
         toolId: type === "tool" ? tools[0]?.id : undefined,
         toolName: type === "tool" ? tools[0]?.name : undefined,
+        toolMissingAuth: type === "tool" ? isToolMissingAuth(tools[0]) : false,
+        toolArgsTemplate:
+          type === "tool" ? buildToolArgsTemplate(tools[0]?.parameters) : undefined,
         conditionExpr: type === "condition" ? "contains:risk" : undefined,
-        promptTemplate: type === "agent" || type === "output" ? "{{input}}" : undefined,
+        promptTemplate: type === "agent" ? "{{input}}" : undefined,
         status: "idle",
       },
     };
@@ -473,7 +485,8 @@ export function FlowCanvas() {
           toolId: existing?.id,
           toolName: tile.toolName,
           toolIconUrl: tile.iconUrl,
-          toolArgsTemplate: "{}",
+          toolMissingAuth: isToolMissingAuth(existing),
+          toolArgsTemplate: buildToolArgsTemplate(existing?.parameters),
           status: "idle",
         },
       };
@@ -1593,39 +1606,114 @@ console.log(data.output);`;
                             mono
                           />
                         )}
-                        {selectedNode.type === "tool" && (
-                          <>
-                            <CustomSelect
-                              label="Tool"
-                              value={String(selectedNode.data.toolId ?? "")}
-                              onChange={(val) => {
-                                const tl = toolMap.get(val);
-                                updateSelectedNodeData({
-                                  toolId: val,
-                                  toolName: tl?.name,
-                                });
-                              }}
-                              options={tools.map((t) => ({
-                                value: t.id,
-                                label: t.name,
-                                sublabel: t.description,
-                              }))}
-                              placeholder="Select a tool..."
-                            />
-                            <CustomTextarea
-                              label="JSON Arguments Template"
-                              rows={4}
-                              value={String(selectedNode.data.toolArgsTemplate ?? "{}")}
-                              onChange={(val) =>
-                                updateSelectedNodeData({ toolArgsTemplate: val })
-                              }
-                              mono
-                            />
-                          </>
-                        )}
+                        {selectedNode.type === "tool" && (() => {
+                          const selectedTool = selectedNode.data.toolId
+                            ? toolMap.get(String(selectedNode.data.toolId))
+                            : undefined;
+                          const schemaFields = getToolSchemaFields(selectedTool?.parameters);
+                          const missingAuth = isToolMissingAuth(selectedTool);
+                          return (
+                            <>
+                              <CustomSelect
+                                label="Tool"
+                                value={String(selectedNode.data.toolId ?? "")}
+                                onChange={(val) => {
+                                  const tl = toolMap.get(val);
+                                  updateSelectedNodeData({
+                                    toolId: val,
+                                    toolName: tl?.name,
+                                    toolMissingAuth: isToolMissingAuth(tl),
+                                    toolArgsTemplate: buildToolArgsTemplate(tl?.parameters),
+                                  });
+                                }}
+                                options={tools.map((t) => ({
+                                  value: t.id,
+                                  label: t.name,
+                                  sublabel: t.description,
+                                }))}
+                                placeholder="Select a tool..."
+                              />
+                              {missingAuth && (
+                                <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/80 p-2.5 text-[11px] leading-relaxed text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+                                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                                  <div>
+                                    <span className="font-semibold">Auth token not configured.</span>{" "}
+                                    This tool needs an Authorization header or it may fail when executed.{" "}
+                                    <Link
+                                      href="/integrations"
+                                      className="font-medium underline hover:text-amber-950 dark:hover:text-amber-100"
+                                    >
+                                      Add token in Integrations
+                                    </Link>
+                                  </div>
+                                </div>
+                              )}
+                              <div className="space-y-1.5">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                                    JSON Arguments Template
+                                  </span>
+                                  {schemaFields.length > 0 && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        updateSelectedNodeData({
+                                          toolArgsTemplate: buildToolArgsTemplate(
+                                            selectedTool?.parameters
+                                          ),
+                                        })
+                                      }
+                                      className="text-[10px] font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+                                    >
+                                      Use schema template
+                                    </button>
+                                  )}
+                                </div>
+                                <CustomTextarea
+                                  rows={5}
+                                  value={String(selectedNode.data.toolArgsTemplate ?? "{}")}
+                                  onChange={(val) =>
+                                    updateSelectedNodeData({ toolArgsTemplate: val })
+                                  }
+                                  mono
+                                />
+                              </div>
+                              {schemaFields.length > 0 && (
+                                <div className="canvas-subcard space-y-1.5 rounded-xl p-2.5">
+                                  <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                                    Input Schema
+                                  </div>
+                                  <div className="space-y-1">
+                                    {schemaFields.map((field) => (
+                                      <div
+                                        key={field.name}
+                                        className="text-[11px] leading-snug text-zinc-600 dark:text-zinc-300"
+                                      >
+                                        <code className="font-semibold text-zinc-900 dark:text-white">
+                                          {field.name}
+                                        </code>
+                                        {field.required && (
+                                          <span className="ml-0.5 text-red-500">*</span>
+                                        )}
+                                        <span className="ml-1.5 rounded bg-zinc-200/70 px-1 py-0.5 font-mono text-[9px] text-zinc-600 dark:bg-white/10 dark:text-zinc-300">
+                                          {field.type}
+                                        </span>
+                                        {field.description && (
+                                          <p className="mt-0.5 text-[10px] text-zinc-500 dark:text-zinc-400">
+                                            {field.description}
+                                          </p>
+                                        )}
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+                            </>
+                          );
+                        })()}
                         {selectedNode.type === "output" && (
                           <CustomTextarea
-                            label="Output Template ({{agent-2.output}})"
+                            label="Output Template (leave empty to pass through upstream)"
                             rows={3}
                             value={String(selectedNode.data.promptTemplate ?? "")}
                             onChange={(val) => updateSelectedNodeData({ promptTemplate: val })}

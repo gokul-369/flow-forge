@@ -114,12 +114,12 @@ test.describe.serial("FlowForge Browser E2E UI Suite", () => {
     expect(userId).toBeTruthy();
   });
 
-  test("2. Dashboard overview & quickstart blueprint deploy -> /flows", async () => {
-    await expect(page.getByText(/Support Triage Router/i)).toBeVisible();
+  test("2. Dashboard overview & Marketplace template clone -> /flows", async () => {
+    await expect(page.getByText(/From the Marketplace/i)).toBeVisible();
 
-    const deployBtns = page.getByRole("button", { name: /Deploy Blueprint/i });
-    await expect(deployBtns.first()).toBeVisible();
-    await deployBtns.first().click();
+    const cloneBtns = page.getByRole("button", { name: /Clone Template/i });
+    await expect(cloneBtns.first()).toBeVisible({ timeout: 15_000 });
+    await cloneBtns.first().click();
 
     await page.waitForURL("**/flows?flowId=*", { timeout: 20_000 });
     await expect(page.locator(".react-flow__node").first()).toBeVisible({ timeout: 15_000 });
@@ -272,7 +272,7 @@ test.describe.serial("FlowForge Browser E2E UI Suite", () => {
     if (await switchIntervalBtn.isVisible().catch(() => false)) {
       await switchIntervalBtn.click();
       await expect(page.getByText(/won't be double-charged/i)).toBeVisible();
-      await page.getByRole("button", { name: "Cancel" }).click();
+      await page.getByRole("button", { name: "Cancel", exact: true }).click();
     }
   });
 

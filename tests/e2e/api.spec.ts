@@ -1126,9 +1126,9 @@ test.describe.serial("FlowForge API & Engine E2E Suite", () => {
           metadata: { user_id: uid, interval: "yearly" },
         },
       });
-      const activateRes = await request(anonJar, "/api/billing/webhook", {
+      const activateRes = await jsonRequest(anonJar, "/api/billing/webhook", {
         method: "POST",
-        rawBody: activatePayload,
+        body: activatePayload,
         headers: buildDodoWebhookHeaders(activatePayload, secret!),
       });
       expect(activateRes.status).toBe(200);
@@ -1143,14 +1143,13 @@ test.describe.serial("FlowForge API & Engine E2E Suite", () => {
           metadata: { user_id: uid, interval: "monthly" },
         },
       });
-      const staleRes = await request(anonJar, "/api/billing/webhook", {
+      const staleRes = await jsonRequest(anonJar, "/api/billing/webhook", {
         method: "POST",
-        rawBody: stalePayload,
+        body: stalePayload,
         headers: buildDodoWebhookHeaders(stalePayload, secret!),
       });
       expect(staleRes.status).toBe(200);
-      const staleJson = await staleRes.json();
-      expect(staleJson.ignoredStaleSub).toBe(true);
+      expect(staleRes.data.ignoredStaleSub).toBe(true);
 
       const stillPro = await jsonRequest(mainJar, "/api/auth/me");
       expect(stillPro.data.user.plan).toBe("pro");
@@ -1165,9 +1164,9 @@ test.describe.serial("FlowForge API & Engine E2E Suite", () => {
           metadata: { user_id: uid, interval: "yearly" },
         },
       });
-      const holdRes = await request(anonJar, "/api/billing/webhook", {
+      const holdRes = await jsonRequest(anonJar, "/api/billing/webhook", {
         method: "POST",
-        rawBody: holdPayload,
+        body: holdPayload,
         headers: buildDodoWebhookHeaders(holdPayload, secret!),
       });
       expect(holdRes.status).toBe(200);
@@ -1176,9 +1175,9 @@ test.describe.serial("FlowForge API & Engine E2E Suite", () => {
       expect(afterHold.data.user.plan).toBe("free");
 
       // Re-activate Pro briefly to verify POST /api/billing/cancel flow
-      const reactivateRes = await request(anonJar, "/api/billing/webhook", {
+      const reactivateRes = await jsonRequest(anonJar, "/api/billing/webhook", {
         method: "POST",
-        rawBody: activatePayload,
+        body: activatePayload,
         headers: buildDodoWebhookHeaders(activatePayload, secret!),
       });
       expect(reactivateRes.status).toBe(200);

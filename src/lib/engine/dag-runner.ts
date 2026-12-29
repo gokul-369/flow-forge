@@ -340,8 +340,9 @@ export async function executeWorkflowDag(params: {
         }
         nodeOutput = exec.result;
       } else if (node.type === "output") {
-        const rendered = node.data.promptTemplate
-          ? interpolateTemplate(node.data.promptTemplate, outputs, params.input)
+        const trimmedTpl = (node.data.promptTemplate ?? "").trim();
+        const rendered = trimmedTpl
+          ? interpolateTemplate(trimmedTpl, outputs, params.input)
           : defaultUpstreamText;
         nodeInput = { text: rendered };
         params.emit({

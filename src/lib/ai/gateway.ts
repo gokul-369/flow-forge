@@ -557,6 +557,24 @@ export async function runAgentCompletion(opts: RunAgentOptions): Promise<RunAgen
     return runMockAgent(effectiveOpts);
   }
 
+  let isLocalEndpoint = false;
+  try {
+    const parsedHost = new URL(baseUrl).hostname.toLowerCase();
+    isLocalEndpoint =
+      parsedHost === "localhost" ||
+      parsedHost === "127.0.0.1" ||
+      parsedHost === "::1" ||
+      parsedHost === "0.0.0.0" ||
+      parsedHost === "host.docker.internal" ||
+      parsedHost.endsWith(".local");
+  } catch {
+    isLocalEndpoint = false;
+  }
+
+  if (!apiKey && !isLocalEndpoint) {
+    return runMockAgent(effectiveOpts);
+  }
+
   const toolsByName = new Map((opts.tools ?? []).map((t) => [t.name, t]));
   const openAiTools = (opts.tools ?? []).map((t) => ({
     type: "function" as const,

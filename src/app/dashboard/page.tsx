@@ -106,9 +106,10 @@ export default function HomePage() {
         dispatch(addTool(tl));
       }
       dispatch(incrementTemplateCloneCount(templateId));
-      if (data.workflow) {
-        dispatch(upsertFlow(data.workflow));
-        router.push(`/flows?flowId=${encodeURIComponent(data.workflow.id)}&cloned=1`);
+      const clonedFlow = data.flow ?? data.workflow;
+      if (clonedFlow) {
+        dispatch(upsertFlow(clonedFlow));
+        router.push(`/flows?flowId=${encodeURIComponent(clonedFlow.id)}&cloned=1`);
       } else {
         router.push("/flows");
       }

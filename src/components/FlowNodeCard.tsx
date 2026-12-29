@@ -2,6 +2,7 @@
 
 import { Handle, Position, type NodeProps } from "@xyflow/react";
 import {
+  AlertTriangle,
   Bot,
   CheckCircle2,
   GitFork,
@@ -24,6 +25,7 @@ export type CustomFlowNodeData = {
   agentModel?: string;
   toolName?: string;
   toolIconUrl?: string;
+  toolMissingAuth?: boolean;
   conditionExpr?: string;
   status?: RuntimeNodeStatus;
   durationMs?: number;
@@ -159,6 +161,15 @@ export function FlowNodeCard({ data, selected }: NodeProps) {
             {nodeData.toolName && (
               <span className="rounded-md bg-sky-50 px-2 py-0.5 font-mono text-[10px] text-sky-700 dark:bg-sky-500/15 dark:text-sky-300">
                 {nodeData.toolName}
+              </span>
+            )}
+            {nodeType === "tool" && nodeData.toolMissingAuth && (
+              <span
+                title="No auth token configured. Add one in Integrations if this tool requires authentication."
+                className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-500/15 dark:text-amber-300"
+              >
+                <AlertTriangle className="h-3 w-3" />
+                No Auth
               </span>
             )}
             {nodeData.conditionExpr && (
