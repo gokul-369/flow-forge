@@ -569,7 +569,11 @@ export default function IntegrationsPage() {
                         )}
                       </div>
                       <div className="mt-1 flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
-                        <span className="font-mono text-zinc-700 dark:text-zinc-300">{item.defaultModel}</span>
+                        {item.provider === "gemini" ? (
+                          <span className="text-zinc-700 dark:text-zinc-300">All Gemini models</span>
+                        ) : (
+                          <span className="font-mono text-zinc-700 dark:text-zinc-300">{item.defaultModel}</span>
+                        )}
                         <span>·</span>
                         <span className="inline-flex items-center gap-1">
                           <KeyRound className="h-3 w-3 text-zinc-400" />

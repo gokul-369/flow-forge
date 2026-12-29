@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Activity,
   ArrowRight,
@@ -16,43 +16,22 @@ import {
   Layers,
   Loader2,
   Plus,
-  Rocket,
-  ShieldCheck,
   Sparkles,
   Wrench,
   XCircle,
 } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "@/store";
-import { addTool, upsertAgent, upsertFlow } from "@/store/studioSlice";
+import {
+  addTool,
+  fetchMarketplaceTemplates,
+  incrementTemplateCloneCount,
+  upsertAgent,
+  upsertFlow,
+} from "@/store/studioSlice";
 import { SpringCollapse, SpringFadeIn } from "@/components/ui/SpringMotion";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { ProviderBrandIcon, AgentModelIcon } from "@/components/icons/BrandIcons";
 import { startProductTour } from "@/components/onboarding/ProductTour";
-
-const BLUEPRINTS = [
-  {
-    id: "triage-router",
-    title: "Support Triage Router",
-    description:
-      "Classifies incoming tickets, branches urgent escalations via Condition node, and drafts replies.",
-    pipeline: ["Trigger", "Classifier", "Condition", "Responder"],
-    tag: "Conditional DAG",
-    icon: ShieldCheck,
-    accent:
-      "text-amber-700 bg-amber-50 border-amber-200 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300",
-  },
-  {
-    id: "code-review",
-    title: "GitHub PR Review Pipeline",
-    description:
-      "Webhook-triggered flow: fetches the GitHub PR diff, runs AI code review, and posts the review comment back to the PR.",
-    pipeline: ["GH Webhook", "Fetch Diff", "PR Reviewer", "Post Comment"],
-    tag: "GitHub E2E",
-    icon: Layers,
-    accent:
-      "text-sky-700 bg-sky-50 border-sky-200 dark:border-sky-500/30 dark:bg-sky-500/15 dark:text-sky-300",
-  },
-];
 
 export default function HomePage() {
   const router = useRouter();
@@ -67,6 +46,9 @@ export default function HomePage() {
     sandboxRuns,
     metrics,
     initialized,
+    marketplaceTemplates,
+    marketplaceHydrated,
+    marketplaceStatus,
   } = useAppSelector((s) => s.studio);
   const [deployingId, setDeployingId] = useState<string | null>(null);
   const [deployError, setDeployError] = useState<string | null>(null);
@@ -75,44 +57,63 @@ export default function HomePage() {
     return localStorage.getItem("ff_quickstart_dismissed") === "1";
   });
 
+  useEffect(() => {
+    if (!marketplaceHydrated && marketplaceStatus !== "loading") {
+      void dispatch(fetchMarketplaceTemplates());
+    }
+  }, [marketplaceHydrated, marketplaceStatus, dispatch]);
+
+  const [shuffleSeed] = useState(() => Math.random());
+
+  const featuredTemplates = useMemo(() => {
+    if (marketplaceTemplates.length <= 2) return marketplaceTemplates;
+    const pool = [...marketplaceTemplates];
+    let s = Math.floor(shuffleSeed * 2147483647) || 1;
+    for (let i = pool.length - 1; i > 0; i--) {
+      s = (s * 48271) % 2147483647;
+      const j = s % (i + 1);
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    return pool.slice(0, 2);
+  }, [marketplaceTemplates, shuffleSeed]);
+
   function dismissQuickstart() {
     setQuickstartDismissed(true);
     localStorage.setItem("ff_quickstart_dismissed", "1");
   }
 
-  async function handleDeployBlueprint(templateId: string) {
+  async function handleDeployMarketplaceItem(templateId: string) {
     setDeployingId(templateId);
     setDeployError(null);
     try {
-      const res = await fetch("/api/templates", {
+      const res = await fetch(`/api/marketplace/${encodeURIComponent(templateId)}/clone`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ templateId }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         setDeployError(
           typeof data?.error === "string"
             ? data.error
-            : `Failed to deploy blueprint (${res.status}).`
+            : `Failed to clone template (${res.status}).`
         );
         return;
       }
       const data = await res.json();
-      for (const ag of data.createdAgents ?? []) {
+      for (const ag of data.clonedAgents ?? []) {
         dispatch(upsertAgent(ag));
       }
-      for (const tl of data.createdTools ?? []) {
+      for (const tl of data.clonedTools ?? []) {
         dispatch(addTool(tl));
       }
+      dispatch(incrementTemplateCloneCount(templateId));
       if (data.workflow) {
         dispatch(upsertFlow(data.workflow));
-        router.push(`/flows?flowId=${data.workflow.id}`);
+        router.push(`/flows?flowId=${encodeURIComponent(data.workflow.id)}&cloned=1`);
       } else {
         router.push("/flows");
       }
     } catch {
-      setDeployError("Network error while deploying blueprint. Please try again.");
+      setDeployError("Network error while cloning template. Please try again.");
     } finally {
       setDeployingId(null);
     }
@@ -508,68 +509,97 @@ export default function HomePage() {
       {/* Bottom Row: Starter Blueprints + Connected Ecosystem & Recent Runs */}
       <div className="grid gap-5 lg:grid-cols-12">
         <section data-tour="home-blueprints" className="canvas-card min-w-0 rounded-2xl p-5 lg:col-span-7">
-          <div className="mb-4 flex items-center justify-between">
+          <div className="mb-4 flex items-center justify-between gap-3">
             <div>
-              <h2 className="text-sm font-semibold text-zinc-900 dark:text-white">Starter Blueprints</h2>
+              <h2 className="text-sm font-semibold text-zinc-900 dark:text-white">From the Marketplace</h2>
               <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                1-click deploy ready-to-run multi-agent templates
+                1-click clone ready-to-run community &amp; preset workflows
               </p>
             </div>
-            <Rocket className="h-4 w-4 text-zinc-500 dark:text-zinc-400" />
+            <Link
+              href="/marketplace"
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#E4E2DA] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-zinc-700 transition hover:border-indigo-400 hover:text-indigo-600 dark:border-[#2C2C38] dark:bg-[#14141A] dark:text-zinc-200 dark:hover:border-indigo-500/60 dark:hover:text-indigo-400"
+            >
+              Marketplace
+              <ArrowRight className="h-3 w-3" />
+            </Link>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
-            {BLUEPRINTS.map((bp) => {
-              const Icon = bp.icon;
-              const isDeploying = deployingId === bp.id;
-              return (
-                <div
-                  key={bp.id}
-                  className="canvas-subcard flex flex-col justify-between rounded-xl p-4"
-                >
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <span
-                        className={`flex h-8 w-8 items-center justify-center rounded-lg border ${bp.accent}`}
-                      >
-                        <Icon className="h-4 w-4" />
-                      </span>
-                      <span className="canvas-card rounded-md px-2 py-0.5 text-[10px] font-medium text-zinc-600 dark:text-zinc-300">
-                        {bp.tag}
-                      </span>
-                    </div>
-                    <h3 className="mt-3 text-sm font-semibold text-zinc-900 dark:text-white">{bp.title}</h3>
-                    <p className="mt-1 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
-                      {bp.description}
-                    </p>
-                    <div className="mt-3 flex flex-wrap items-center gap-1 font-mono text-[10px] text-zinc-500 dark:text-zinc-400">
-                      {bp.pipeline.map((step, idx) => (
-                        <span key={step} className="inline-flex items-center gap-1">
-                          <span className="canvas-card rounded px-1.5 py-0.5 text-zinc-700 dark:text-zinc-300">
-                            {step}
-                          </span>
-                          {idx < bp.pipeline.length - 1 && <span>→</span>}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => handleDeployBlueprint(bp.id)}
-                    disabled={Boolean(deployingId)}
-                    className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-indigo-600 py-2 text-xs font-medium text-white transition hover:bg-indigo-700 disabled:opacity-50"
+            {!marketplaceHydrated ? (
+              <>
+                <Skeleton className="h-52 w-full rounded-xl" />
+                <Skeleton className="h-52 w-full rounded-xl" />
+              </>
+            ) : featuredTemplates.length === 0 ? (
+              <div className="canvas-subcard col-span-full rounded-xl p-6 text-center text-xs text-zinc-500 dark:text-zinc-400">
+                No Marketplace items available yet.{" "}
+                <Link href="/marketplace" className="font-semibold text-indigo-600 hover:underline dark:text-indigo-400">
+                  Browse Marketplace
+                </Link>
+              </div>
+            ) : (
+              featuredTemplates.map((tpl, idx) => {
+                const isDeploying = deployingId === tpl.id;
+                const category = tpl.templateCategory || "General";
+                const accent =
+                  idx % 2 === 0
+                    ? "text-indigo-700 bg-indigo-50 border-indigo-200 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300"
+                    : "text-sky-700 bg-sky-50 border-sky-200 dark:border-sky-500/30 dark:bg-sky-500/15 dark:text-sky-300";
+                const steps = (tpl.nodeTypes ?? []).slice(0, 4);
+                return (
+                  <div
+                    key={tpl.id}
+                    className="canvas-subcard flex flex-col justify-between rounded-xl p-4"
                   >
-                    {isDeploying ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Plus className="h-3.5 w-3.5" />
-                    )}
-                    {isDeploying ? "Deploying..." : "Deploy Blueprint"}
-                  </button>
-                </div>
-              );
-            })}
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`flex h-8 w-8 items-center justify-center rounded-lg border ${accent}`}
+                        >
+                          <Layers className="h-4 w-4" />
+                        </span>
+                        <span className="canvas-card rounded-md px-2 py-0.5 text-[10px] font-medium text-zinc-600 dark:text-zinc-300">
+                          {category}
+                        </span>
+                      </div>
+                      <h3 className="mt-3 truncate text-sm font-semibold text-zinc-900 dark:text-white">
+                        {tpl.name}
+                      </h3>
+                      <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
+                        {tpl.templateSummary || tpl.description}
+                      </p>
+                      {steps.length > 0 && (
+                        <div className="mt-3 flex flex-wrap items-center gap-1 font-mono text-[10px] text-zinc-500 dark:text-zinc-400">
+                          {steps.map((step, sIdx) => (
+                            <span key={`${tpl.id}-${sIdx}`} className="inline-flex items-center gap-1">
+                              <span className="canvas-card rounded px-1.5 py-0.5 capitalize text-zinc-700 dark:text-zinc-300">
+                                {step}
+                              </span>
+                              {sIdx < steps.length - 1 && <span>→</span>}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleDeployMarketplaceItem(tpl.id)}
+                      disabled={Boolean(deployingId)}
+                      className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-indigo-600 py-2 text-xs font-medium text-white transition hover:bg-indigo-700 disabled:opacity-50"
+                    >
+                      {isDeploying ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Plus className="h-3.5 w-3.5" />
+                      )}
+                      {isDeploying ? "Cloning..." : "Clone Template"}
+                    </button>
+                  </div>
+                );
+              })
+            )}
           </div>
         </section>
 

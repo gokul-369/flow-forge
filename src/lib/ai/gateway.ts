@@ -135,11 +135,14 @@ async function runMockAgent(opts: RunAgentOptions): Promise<RunAgentResult> {
     }
   }
 
+  const attachedToolNames = (opts.tools ?? []).map((t) => t.name);
   const toolSummary =
     toolCalls.length > 0
       ? `\n\n[Executed ${toolCalls.length} tool(s): ${toolCalls
           .map((t) => `${t.name} -> ${JSON.stringify(t.result)}`)
           .join("; ")}]`
+      : attachedToolNames.length > 0
+      ? `\n\n[Attached tools (${attachedToolNames.join(", ")}) require a live LLM provider integration (OpenAI-compatible / Ollama / Gemini / Anthropic) to invoke dynamically with arguments.]`
       : "";
 
   const simulated =
@@ -532,19 +535,21 @@ export async function runAgentCompletion(opts: RunAgentOptions): Promise<RunAgen
   const baseUrl = (integration?.baseUrl || process.env.AI_BASE_URL || "").replace(/\/$/, "");
   const rawStoredKey = integration?.apiKey || process.env.AI_API_KEY || "";
   const apiKey = rawStoredKey ? decryptSecret(rawStoredKey) : "";
-  const provider = integration?.provider || (apiKey ? "openai-compatible" : "mock");
+  const provider = integration?.provider || (apiKey || baseUrl ? "openai-compatible" : "mock");
 
-  if (provider === "mock" || !apiKey) {
+  if (provider === "mock") {
     return runMockAgent(opts);
   }
 
   const effectiveOpts: RunAgentOptions = { ...opts, integration };
 
   if (provider === "gemini") {
+    if (!apiKey) return runMockAgent(effectiveOpts);
     return runGeminiAgent(effectiveOpts, apiKey, baseUrl);
   }
 
   if (provider === "anthropic") {
+    if (!apiKey) return runMockAgent(effectiveOpts);
     return runAnthropicAgent(effectiveOpts, apiKey, baseUrl);
   }
 
@@ -581,7 +586,7 @@ export async function runAgentCompletion(opts: RunAgentOptions): Promise<RunAgen
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${apiKey}`,
+          ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
         },
         body: JSON.stringify({
           model: opts.model || integration?.defaultModel || "gpt-4o-mini",

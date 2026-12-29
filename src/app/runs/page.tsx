@@ -9,6 +9,8 @@ import {
   Bot,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   Clock,
   Copy,
   GitBranch,
@@ -23,12 +25,15 @@ import {
 } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "@/store";
 import { CustomSelect } from "@/components/ui/CustomSelect";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { SpringCollapse, SpringFadeIn, SpringTabs } from "@/components/ui/SpringMotion";
 import { AgentModelIcon } from "@/components/icons/BrandIcons";
 import { FormattedOutput, parsePayload } from "@/components/ui/CodeBlock";
 import { InfiniteScrollList } from "@/components/ui/InfiniteScrollList";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { findConnectorByToolName } from "@/lib/connectors";
+import { consumeSseStream } from "@/lib/sse";
+import type { SseEvent, ToolCallRecord } from "@/lib/types";
 import {
   appendSandboxRuns,
   appendWorkflowRuns,
@@ -131,11 +136,133 @@ function PayloadCard({
         </button>
       </div>
       <div
-        className={`canvas-subcard ${maxHeight} min-h-0 overflow-y-auto rounded-2xl p-4 [scrollbar-width:thin] ${
+        className={`canvas-subcard ${maxHeight} min-h-0 overflow-y-auto rounded-2xl p-4 ${
           error ? "border-red-300 dark:border-red-500/40" : ""
         }`}
       >
         <FormattedOutput value={value} error={error} />
+      </div>
+    </div>
+  );
+}
+
+function getToolCallStatus(result: unknown): { isError: boolean; label: string } {
+  if (result && typeof result === "object" && !Array.isArray(result)) {
+    const obj = result as Record<string, unknown>;
+    if (typeof obj.error === "string" && obj.error.trim().length > 0) {
+      return { isError: true, label: "Error" };
+    }
+    if (typeof obj.status === "number") {
+      return obj.status >= 400
+        ? { isError: true, label: `HTTP ${obj.status}` }
+        : { isError: false, label: `HTTP ${obj.status}` };
+    }
+  }
+  return { isError: false, label: "OK" };
+}
+
+function ToolExecutionsSection({ toolCalls }: { toolCalls: ToolCallRecord[] }) {
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(toolCalls.map((tc, idx) => [tc.id || `${tc.name}-${idx}`, true]))
+  );
+
+  function toggle(key: string) {
+    setExpandedIds((prev) => ({ ...prev, [key]: prev[key] === false }));
+  }
+
+  return (
+    <div className="space-y-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Wrench className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+            Tool Executions ({toolCalls.length})
+          </span>
+        </div>
+      </div>
+
+      <div className="space-y-2.5">
+        {toolCalls.map((tc, idx) => {
+          const key = tc.id || `${tc.name}-${idx}`;
+          const expanded = expandedIds[key] !== false;
+          const status = getToolCallStatus(tc.result);
+          const connector = findConnectorByToolName(tc.name);
+
+          return (
+            <div
+              key={key}
+              className="canvas-subcard overflow-hidden rounded-2xl border border-[#E4E2DA] dark:border-[#2C2C38]"
+            >
+              <button
+                type="button"
+                onClick={() => toggle(key)}
+                className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-zinc-50/70 dark:hover:bg-white/[0.02]"
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
+                  {expanded ? (
+                    <ChevronDown className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                  ) : (
+                    <ChevronRight className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                  )}
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/15 dark:text-sky-300">
+                    {connector ? (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img
+                        src={connector.iconUrl}
+                        alt={connector.label}
+                        className={`h-3.5 w-3.5 object-contain ${
+                          connector.invertOnDark ? "dark:invert" : ""
+                        }`}
+                      />
+                    ) : (
+                      <Wrench className="h-3.5 w-3.5" />
+                    )}
+                  </span>
+                  <code className="truncate font-mono text-xs font-semibold text-zinc-900 dark:text-white">
+                    {tc.name}
+                  </code>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <span
+                    className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                      status.isError
+                        ? "bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300"
+                        : "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
+                    }`}
+                  >
+                    {status.label}
+                  </span>
+                  <span className="font-mono text-[10px] text-zinc-400">
+                    {tc.durationMs ?? 0}ms
+                  </span>
+                </div>
+              </button>
+
+              {expanded && (
+                <div className="space-y-3 border-t border-[#EFECE6] bg-white/40 p-4 dark:border-[#2C2C38] dark:bg-[#111218]/60">
+                  <PayloadCard
+                    title={
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                        Arguments
+                      </span>
+                    }
+                    value={tc.arguments}
+                    maxHeight="max-h-[220px]"
+                  />
+                  <PayloadCard
+                    title={
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                        Result
+                      </span>
+                    }
+                    value={tc.result}
+                    maxHeight="max-h-[360px]"
+                  />
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -191,6 +318,7 @@ function RunsContent() {
   const [selectedSandboxRunId, setSelectedSandboxRunId] = useState<string | null>(
     requestedTab === "sandbox" ? requestedRunId : null
   );
+  const [liveRerun, setLiveRerun] = useState<StudioWorkflowRun | null>(null);
 
   useEffect(() => {
     if (requestedTab === "sandbox") {
@@ -266,10 +394,16 @@ function RunsContent() {
     return () => clearInterval(timer);
   }, [liveWatch, hasRunning, fetchFirstPage]);
 
-  const wfList = useMemo(
-    () => (filterFlowId ? allWfList.filter((r) => r.workflowId === filterFlowId) : allWfList),
-    [allWfList, filterFlowId]
-  );
+  const wfList = useMemo(() => {
+    const base = filterFlowId ? allWfList.filter((r) => r.workflowId === filterFlowId) : allWfList;
+    if (!liveRerun) return base;
+    if (filterFlowId && liveRerun.workflowId !== filterFlowId) return base;
+    const exists = base.some((r) => r.id === liveRerun.id);
+    if (exists) {
+      return base.map((r) => (r.id === liveRerun.id ? liveRerun : r));
+    }
+    return [liveRerun, ...base];
+  }, [allWfList, filterFlowId, liveRerun]);
   const sbList = useMemo(() => liveSandboxRuns ?? [], [liveSandboxRuns]);
 
   const loadMoreWorkflows = useCallback(async () => {
@@ -405,15 +539,212 @@ function RunsContent() {
     }
   }
 
+  const [confirmRerunOpen, setConfirmRerunOpen] = useState(false);
+  const [rerunning, setRerunning] = useState(false);
+  const [rerunError, setRerunError] = useState<string | null>(null);
+
+  async function handleRerunWorkflow() {
+    if (!activeWorkflowRun || rerunning) return;
+    const sourceRun = activeWorkflowRun;
+    setConfirmRerunOpen(false);
+    setRerunning(true);
+    setRerunError(null);
+
+    const rawInput =
+      sourceRun.input &&
+      typeof sourceRun.input === "object" &&
+      "text" in sourceRun.input
+        ? String((sourceRun.input as { text?: unknown }).text ?? "")
+        : typeof sourceRun.input === "string"
+        ? sourceRun.input
+        : JSON.stringify(sourceRun.input ?? "");
+
+    let newRunId: string | null = null;
+    try {
+      await consumeSseStream<SseEvent>(
+        `/api/flows/${sourceRun.workflowId}/run`,
+        { input: rawInput },
+        (evt) => {
+          if (evt.type === "run:start") {
+            newRunId = evt.runId;
+            setTab("workflows");
+            setLiveRerun({
+              id: evt.runId,
+              workflowId: evt.workflowId,
+              status: "RUNNING",
+              input: sourceRun.input,
+              output: null,
+              error: null,
+              startedAt: new Date().toISOString(),
+              completedAt: null,
+              workflow: sourceRun.workflow,
+              nodeLogs: [],
+            });
+            setSelectedWorkflowRunId(evt.runId);
+            setSelectedNodeStepId(null);
+            return;
+          }
+
+          if (evt.type === "node:start") {
+            const liveStepId = `live-${evt.nodeId}`;
+            setSelectedNodeStepId(liveStepId);
+            setLiveRerun((prev) => {
+              if (!prev) return prev;
+              const logs = prev.nodeLogs ?? [];
+              const existingIdx = logs.findIndex((n) => n.nodeId === evt.nodeId);
+              const nextStep = {
+                id: liveStepId,
+                nodeId: evt.nodeId,
+                nodeType: evt.nodeType,
+                status: "RUNNING",
+                durationMs: 0,
+                tokensUsed: null,
+                output: "",
+                error: null,
+              };
+              const nextLogs =
+                existingIdx >= 0
+                  ? logs.map((n, i) => (i === existingIdx ? { ...n, ...nextStep } : n))
+                  : [...logs, nextStep];
+              return { ...prev, nodeLogs: nextLogs };
+            });
+            return;
+          }
+
+          if (evt.type === "node:token") {
+            setLiveRerun((prev) => {
+              if (!prev) return prev;
+              const logs = (prev.nodeLogs ?? []).map((n) =>
+                n.nodeId === evt.nodeId
+                  ? {
+                      ...n,
+                      output:
+                        typeof n.output === "string"
+                          ? n.output + evt.token
+                          : evt.token,
+                    }
+                  : n
+              );
+              return { ...prev, nodeLogs: logs };
+            });
+            return;
+          }
+
+          if (evt.type === "node:tool_call") {
+            setLiveRerun((prev) => {
+              if (!prev) return prev;
+              const logs = (prev.nodeLogs ?? []).map((n) => {
+                if (n.nodeId !== evt.nodeId) return n;
+                const existing = Array.isArray(n.toolCalls) ? n.toolCalls : [];
+                const already = existing.some((tc) => tc.id === evt.toolCall.id);
+                return {
+                  ...n,
+                  toolCalls: already
+                    ? existing.map((tc) => (tc.id === evt.toolCall.id ? evt.toolCall : tc))
+                    : [...existing, evt.toolCall],
+                };
+              });
+              return { ...prev, nodeLogs: logs };
+            });
+            return;
+          }
+
+          if (evt.type === "node:complete") {
+            setLiveRerun((prev) => {
+              if (!prev) return prev;
+              const logs = (prev.nodeLogs ?? []).map((n) =>
+                n.nodeId === evt.nodeId
+                  ? {
+                      ...n,
+                      status: "COMPLETED",
+                      output: evt.output,
+                      durationMs: evt.durationMs,
+                      tokensUsed: evt.tokensUsed ?? null,
+                      isSimulated: evt.isSimulated,
+                    }
+                  : n
+              );
+              return { ...prev, nodeLogs: logs };
+            });
+            return;
+          }
+
+          if (evt.type === "node:skipped") {
+            setLiveRerun((prev) => {
+              if (!prev) return prev;
+              const logs = prev.nodeLogs ?? [];
+              const exists = logs.some((n) => n.nodeId === evt.nodeId);
+              const nextLogs = exists
+                ? logs.map((n) =>
+                    n.nodeId === evt.nodeId ? { ...n, status: "SKIPPED" } : n
+                  )
+                : [
+                    ...logs,
+                    {
+                      id: `live-${evt.nodeId}`,
+                      nodeId: evt.nodeId,
+                      nodeType: activeNodeDefMap.get(evt.nodeId)?.type ?? "agent",
+                      status: "SKIPPED",
+                      durationMs: 0,
+                      tokensUsed: null,
+                      output: null,
+                      error: null,
+                    },
+                  ];
+              return { ...prev, nodeLogs: nextLogs };
+            });
+            return;
+          }
+
+          if (evt.type === "node:error") {
+            setLiveRerun((prev) => {
+              if (!prev) return prev;
+              const logs = (prev.nodeLogs ?? []).map((n) =>
+                n.nodeId === evt.nodeId
+                  ? { ...n, status: "FAILED", error: evt.error }
+                  : n
+              );
+              return { ...prev, nodeLogs: logs };
+            });
+            return;
+          }
+
+          if (evt.type === "run:complete") {
+            newRunId = evt.runId;
+            setLiveRerun((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    status: evt.status,
+                    output: evt.output,
+                    completedAt: new Date().toISOString(),
+                  }
+                : prev
+            );
+          }
+        }
+      );
+      await fetchFirstPage();
+      if (newRunId) {
+        setSelectedWorkflowRunId(newRunId);
+      }
+    } catch (err) {
+      setRerunError(err instanceof Error ? err.message : "Failed to re-run workflow.");
+    } finally {
+      setLiveRerun(null);
+      setRerunning(false);
+    }
+  }
+
   return (
     <SpringFadeIn className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-6 py-5 lg:h-[calc(100vh-16px)] lg:max-h-[calc(100vh-16px)] lg:flex-none lg:overflow-hidden">
       {/* Header Toolbar */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
+      <div className="flex flex-col justify-between gap-3 xl:flex-row xl:items-center">
+        <div className="min-w-0">
           <h1 className="font-display text-2xl font-semibold tracking-tight text-zinc-900 dark:text-white">
             Execution Runs &amp; Traces
           </h1>
-          <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-zinc-500 dark:text-zinc-400">
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-zinc-500 dark:text-zinc-400">
             <span>Visualize workflow execution steps, latency, tokens, and outputs.</span>
             {filteredFlowName && (
               <button
@@ -427,9 +758,12 @@ function RunsContent() {
               </button>
             )}
           </div>
+          <p className="mt-0.5 text-[11px] text-zinc-400 dark:text-zinc-500">
+            Execution logs older than 30 days are automatically deleted.
+          </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5 xl:shrink-0 xl:flex-nowrap">
           {tab === "workflows" && flows.length > 0 && (
             <div className="w-48">
               <CustomSelect
@@ -672,7 +1006,20 @@ function RunsContent() {
                         </p>
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setConfirmRerunOpen(true)}
+                          disabled={rerunning || activeWorkflowRun.status === "RUNNING"}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 disabled:opacity-50 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300 dark:hover:bg-indigo-500/25"
+                        >
+                          {rerunning ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <RefreshCw className="h-3.5 w-3.5" />
+                          )}
+                          {rerunning ? "Re-running..." : "Re-run"}
+                        </button>
                         <div className="canvas-subcard rounded-xl px-3 py-1.5 text-center">
                           <div className="text-[10px] uppercase tracking-wider text-zinc-400">
                             Steps
@@ -705,6 +1052,11 @@ function RunsContent() {
                     </div>
 
                     {/* Visual Flow Pipeline */}
+                    {rerunError && (
+                      <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+                        {rerunError}
+                      </div>
+                    )}
                     <div className="shrink-0">
                       <div className="mb-2.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                         Execution Flow (Click a node to inspect)
@@ -791,37 +1143,48 @@ function RunsContent() {
                       </div>
                     </div>
 
-                    {/* Trigger Input Payload (Formatted JSON / Text) */}
-                    <PayloadCard
-                      className="shrink-0"
-                      title={
-                        <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                          Trigger Input
-                        </span>
-                      }
-                      value={activeWorkflowRun.input}
-                      maxHeight="max-h-[240px]"
-                    />
-
-                    {/* Selected Step Output Inspector */}
-                    {activeNodeStep && (
+                    {/* Scrollable Inspector Details */}
+                    <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
+                      {/* Trigger Input Payload (Formatted JSON / Text) */}
                       <PayloadCard
-                        className="min-h-0 flex-1"
                         title={
-                          <div className="flex items-center gap-2">
-                            <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                              Step Output ·
-                            </span>
-                            <code className="rounded-md bg-indigo-50 px-2 py-0.5 font-mono text-xs font-semibold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
-                              {String(activeNodeDefMap.get(activeNodeStep.nodeId)?.data?.label || activeNodeStep.nodeId)}
-                            </code>
-                          </div>
+                          <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                            Trigger Input
+                          </span>
                         }
-                        value={activeNodeStep.output}
-                        error={activeNodeStep.error}
-                        maxHeight="max-h-[420px] lg:max-h-none lg:flex-1"
+                        value={activeWorkflowRun.input}
+                        maxHeight="max-h-[240px]"
                       />
-                    )}
+
+                      {/* Attached Tool Executions (Dynamic) */}
+                      {activeNodeStep &&
+                        Array.isArray(activeNodeStep.toolCalls) &&
+                        activeNodeStep.toolCalls.length > 0 && (
+                          <ToolExecutionsSection
+                            key={activeNodeStep.id}
+                            toolCalls={activeNodeStep.toolCalls}
+                          />
+                        )}
+
+                      {/* Selected Step Output Inspector */}
+                      {activeNodeStep && (
+                        <PayloadCard
+                          title={
+                            <div className="flex items-center gap-2">
+                              <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                                Step Output ·
+                              </span>
+                              <code className="rounded-md bg-indigo-50 px-2 py-0.5 font-mono text-xs font-semibold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+                                {String(activeNodeDefMap.get(activeNodeStep.nodeId)?.data?.label || activeNodeStep.nodeId)}
+                              </code>
+                            </div>
+                          }
+                          value={activeNodeStep.output}
+                          error={activeNodeStep.error}
+                          maxHeight="max-h-[520px]"
+                        />
+                      )}
+                    </div>
                   </section>
                 )}
               </>
@@ -961,6 +1324,15 @@ function RunsContent() {
           )}
         </animated.div>
       ))}
+      <ConfirmDialog
+        open={confirmRerunOpen}
+        title={`Re-run "${activeWorkflowRun?.workflow?.name ?? "workflow"}"?`}
+        description="This will execute the workflow again using the original trigger input and may re-run attached tools or external webhooks."
+        confirmLabel="Re-run Pipeline"
+        variant="warning"
+        onConfirm={() => void handleRerunWorkflow()}
+        onCancel={() => setConfirmRerunOpen(false)}
+      />
     </SpringFadeIn>
   );
 }

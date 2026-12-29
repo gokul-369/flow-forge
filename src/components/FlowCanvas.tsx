@@ -10,6 +10,7 @@ import {
   Controls,
   MiniMap,
   addEdge,
+  reconnectEdge,
   useNodesState,
   useEdgesState,
   type Connection,
@@ -159,6 +160,7 @@ export function FlowCanvas() {
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
 
   // Bottom-up Genie Portal attached to the bottom dock
   const [activeDockPortal, setActiveDockPortal] = useState<
@@ -179,6 +181,11 @@ export function FlowCanvas() {
     y: number;
     node: Node;
   } | null>(null);
+  const [edgeMenu, setEdgeMenu] = useState<{
+    x: number;
+    y: number;
+    edge: Edge;
+  } | null>(null);
   const [confirmDeleteFlow, setConfirmDeleteFlow] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [isDirty, setIsDirty] = useState(false);
@@ -198,6 +205,7 @@ export function FlowCanvas() {
   const [runInput, setRunInput] = useState(
     "Design a rollout plan for an internal AI code review assistant."
   );
+  const runInputDirtyRef = useRef(false);
   const [running, setRunning] = useState(false);
   const [runError, setRunError] = useState<string | null>(null);
   const [cloneBannerDismissed, setCloneBannerDismissed] = useState(false);
@@ -366,6 +374,30 @@ export function FlowCanvas() {
     [setEdges]
   );
 
+  const onReconnect = useCallback(
+    (oldEdge: Edge, newConnection: Connection) => {
+      setIsDirty(true);
+      setEdges((eds) =>
+        reconnectEdge(
+          oldEdge,
+          newConnection,
+          eds
+        ).map((e) =>
+          e.id === oldEdge.id
+            ? {
+                ...e,
+                label:
+                  newConnection.sourceHandle === "true" || newConnection.sourceHandle === "false"
+                    ? newConnection.sourceHandle
+                    : e.label,
+              }
+            : e
+        )
+      );
+    },
+    [setEdges]
+  );
+
   function addNode(type: FlowNodeType) {
     const id = `${type}-${Date.now().toString().slice(-4)}`;
     const defaultLabel =
@@ -476,6 +508,20 @@ export function FlowCanvas() {
       setSelectedNodeId(null);
       if (activeDockPortal === "inspector") setActiveDockPortal(null);
     }
+  }
+
+  function deleteEdgeById(edgeId: string) {
+    setEdges((eds) => eds.filter((e) => e.id !== edgeId));
+    setIsDirty(true);
+    if (selectedEdgeId === edgeId) {
+      setSelectedEdgeId(null);
+      if (activeDockPortal === "inspector") setActiveDockPortal(null);
+    }
+  }
+
+  function updateEdgeById(edgeId: string, patch: Partial<Edge>) {
+    setEdges((eds) => eds.map((e) => (e.id === edgeId ? { ...e, ...patch } : e)));
+    setIsDirty(true);
   }
 
   async function handleSaveFlow(overrideName?: string): Promise<boolean> {
@@ -694,8 +740,10 @@ export function FlowCanvas() {
       return;
     }
     setRunError(null);
-    const saved = await handleSaveFlow();
-    if (!saved) return;
+    if (isDirty) {
+      const saved = await handleSaveFlow();
+      if (!saved) return;
+    }
 
     setRunning(true);
     setFinalRunOutput("");
@@ -780,6 +828,25 @@ export function FlowCanvas() {
   });
 
   const selectedNode = nodes.find((n) => n.id === selectedNodeId);
+  const selectedEdge = edges.find((e) => e.id === selectedEdgeId);
+
+  const renderedEdges = useMemo(
+    () =>
+      edges.map((e) =>
+        e.id === selectedEdgeId
+          ? {
+              ...e,
+              style: { ...(e.style ?? {}), stroke: "#6366f1", strokeWidth: 3 },
+            }
+          : e
+      ),
+    [edges, selectedEdgeId]
+  );
+
+  function getNodeDisplayLabel(nodeId: string) {
+    const n = nodes.find((item) => item.id === nodeId);
+    return n ? `${String(n.data?.label || n.id)} (${n.id})` : nodeId;
+  }
 
   function updateSelectedNodeData(patch: Record<string, unknown>) {
     if (!selectedNodeId) return;
@@ -793,14 +860,113 @@ export function FlowCanvas() {
     typeof window !== "undefined" ? window.location.origin : "http://localhost:3000";
   const invokeEndpoint = `${origin}/api/v1/flows/${selectedFlowId ?? "<flow-id>"}/invoke`;
 
+  const { samplePayload, inputFields } = useMemo(() => {
+    const triggerIds = new Set(
+      nodes.filter((n) => n.type === "trigger").map((n) => n.id)
+    );
+    const structured: Record<string, unknown> = {};
+    const fields = new Set<string>();
+
+    const placeholderForKey = (key: string): unknown => {
+      const lower = key.toLowerCase();
+      if (lower === "full_name" || lower === "repo") return "owner/repo";
+      if (lower === "number" || lower === "pr_number") return 123;
+      if (lower === "email") return "user@example.com";
+      if (lower === "url") return "https://example.com";
+      if (lower === "title") return "Example title";
+      if (lower === "body" || lower === "description" || lower === "text" || lower === "message") {
+        return "Example text";
+      }
+      return `<${key}>`;
+    };
+
+    const setNestedPath = (segments: string[]) => {
+      if (segments.length === 0) return;
+      fields.add(segments.join("."));
+      let cursor: Record<string, unknown> = structured;
+      for (let i = 0; i < segments.length - 1; i++) {
+        const seg = segments[i];
+        const existing = cursor[seg];
+        if (!existing || typeof existing !== "object" || Array.isArray(existing)) {
+          cursor[seg] = {};
+        }
+        cursor = cursor[seg] as Record<string, unknown>;
+      }
+      const leaf = segments[segments.length - 1];
+      if (cursor[leaf] === undefined) {
+        cursor[leaf] = placeholderForKey(leaf);
+      }
+    };
+
+    for (const node of nodes) {
+      const templates = [node.data.promptTemplate, node.data.toolArgsTemplate];
+      for (const tpl of templates) {
+        if (typeof tpl !== "string" || !tpl) continue;
+        for (const match of tpl.matchAll(/\{\{([^}]+)\}\}/g)) {
+          const expr = match[1].trim();
+          if (expr.startsWith("input.")) {
+            const path = expr
+              .slice("input.".length)
+              .split(".")
+              .map((s) => s.trim())
+              .filter(Boolean);
+            setNestedPath(path);
+          } else if (expr.includes(".")) {
+            const [nodeId, ...rest] = expr
+              .split(".")
+              .map((s) => s.trim())
+              .filter(Boolean);
+            if (
+              triggerIds.has(nodeId) &&
+              rest.length > 0 &&
+              !(rest.length === 1 && rest[0] === "output")
+            ) {
+              const path = rest[0] === "output" ? rest.slice(1) : rest;
+              setNestedPath(path);
+            }
+          }
+        }
+      }
+    }
+
+    if (Object.keys(structured).length > 0) {
+      return { samplePayload: structured, inputFields: Array.from(fields) };
+    }
+    return {
+      samplePayload: { input: "Summarize Q4 AI roadmap" },
+      inputFields: ["input"],
+    };
+  }, [nodes]);
+
+  const isStructuredRunInput = !(inputFields.length === 1 && inputFields[0] === "input");
+  const defaultRunInput = useMemo(
+    () =>
+      isStructuredRunInput
+        ? JSON.stringify(samplePayload, null, 2)
+        : "Design a rollout plan for an internal AI code review assistant.",
+    [isStructuredRunInput, samplePayload]
+  );
+
+  useEffect(() => {
+    runInputDirtyRef.current = false;
+  }, [selectedFlowId]);
+
+  useEffect(() => {
+    if (!runInputDirtyRef.current) {
+      setRunInput(defaultRunInput);
+    }
+  }, [defaultRunInput]);
+
+  const curlPayloadJson = JSON.stringify(samplePayload, null, 2);
   const curlSnippet = `curl -X POST "${invokeEndpoint}" \\
   -H "Content-Type: application/json" \\
-  -d '{"input": "Summarize Q4 AI roadmap"}'`;
+  -d '${curlPayloadJson}'`;
 
+  const jsPayloadJson = curlPayloadJson.replace(/\n/g, "\n  ");
   const jsSnippet = `const res = await fetch("${invokeEndpoint}", {
   method: "POST",
   headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({ input: "Summarize Q4 AI roadmap" }),
+  body: JSON.stringify(${jsPayloadJson}),
 });
 const data = await res.json();
 console.log(data.output);`;
@@ -1043,24 +1209,46 @@ console.log(data.output);`;
               style={{ backgroundColor: "var(--canvas-surface)" }}
               proOptions={{ hideAttribution: true }}
               nodes={nodes}
-              edges={edges}
+              edges={renderedEdges}
               nodeTypes={nodeTypes}
               onNodesChange={onNodesChange}
               onEdgesChange={onEdgesChange}
               onNodeDragStop={() => setIsDirty(true)}
               onNodesDelete={() => setIsDirty(true)}
-              onEdgesDelete={() => setIsDirty(true)}
+              onEdgesDelete={(deleted) => {
+                setIsDirty(true);
+                if (selectedEdgeId && deleted.some((e) => e.id === selectedEdgeId)) {
+                  setSelectedEdgeId(null);
+                }
+              }}
               onConnect={onConnect}
+              edgesReconnectable
+              reconnectRadius={20}
+              onReconnect={onReconnect}
+              deleteKeyCode={["Backspace", "Delete"]}
               onNodeClick={(_e, node) => {
+                setSelectedEdgeId(null);
                 setSelectedNodeId(node.id);
+                setActiveDockPortal("inspector");
+              }}
+              onEdgeClick={(_e, edge) => {
+                setSelectedNodeId(null);
+                setSelectedEdgeId(edge.id);
                 setActiveDockPortal("inspector");
               }}
               onNodeContextMenu={(e, node) => {
                 e.preventDefault();
+                setEdgeMenu(null);
                 setNodeMenu({ x: e.clientX, y: e.clientY, node });
+              }}
+              onEdgeContextMenu={(e, edge) => {
+                e.preventDefault();
+                setNodeMenu(null);
+                setEdgeMenu({ x: e.clientX, y: e.clientY, edge });
               }}
               onPaneClick={() => {
                 setSelectedNodeId(null);
+                setSelectedEdgeId(null);
                 setActiveDockPortal((p) => (p === "inspector" ? null : p));
               }}
               fitView
@@ -1165,7 +1353,9 @@ console.log(data.output);`;
                       : portal === "inspector"
                       ? selectedNode
                         ? `Inspector · ${selectedNode.id}`
-                        : "Node Inspector"
+                        : selectedEdge
+                        ? "Connection Inspector"
+                        : "Inspector"
                       : portal === "runs"
                       ? `Runs · ${flowName || "Current Flow"}`
                       : "REST & SSE API"}
@@ -1180,7 +1370,7 @@ console.log(data.output);`;
                 </button>
               </div>
 
-              <div className="mt-4 flex flex-1 flex-col space-y-4 overflow-y-auto pr-1">
+              <div className="no-scrollbar mt-4 flex min-h-0 flex-1 flex-col space-y-4 overflow-y-auto pr-1">
                 {portal === "nodes" && (
                   <div className="space-y-4">
                     <div>
@@ -1267,9 +1457,88 @@ console.log(data.output);`;
 
                 {portal === "inspector" && (
                   <SpringHeight>
-                    {!selectedNode ? (
+                    {selectedEdge ? (
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between">
+                          <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
+                            {getNodeDisplayLabel(selectedEdge.source)} →{" "}
+                            {getNodeDisplayLabel(selectedEdge.target)}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => deleteEdgeById(selectedEdge.id)}
+                            className="text-xs font-medium text-red-600 hover:underline dark:text-red-400"
+                          >
+                            Remove Line
+                          </button>
+                        </div>
+                        <CustomSelect
+                          label="From (Source Node)"
+                          value={selectedEdge.source}
+                          onChange={(val) => {
+                            const srcNode = nodes.find((n) => n.id === val);
+                            const nextHandle =
+                              srcNode?.type === "condition"
+                                ? selectedEdge.sourceHandle === "false"
+                                  ? "false"
+                                  : "true"
+                                : undefined;
+                            updateEdgeById(selectedEdge.id, {
+                              source: val,
+                              sourceHandle: nextHandle,
+                            });
+                          }}
+                          options={nodes
+                            .filter((n) => n.type !== "output" && n.id !== selectedEdge.target)
+                            .map((n) => ({
+                              value: n.id,
+                              label: String(n.data?.label || n.id),
+                              sublabel: `${n.type} · ${n.id}`,
+                            }))}
+                        />
+                        {nodes.find((n) => n.id === selectedEdge.source)?.type === "condition" && (
+                          <CustomSelect
+                            label="Condition Branch"
+                            value={selectedEdge.sourceHandle === "false" ? "false" : "true"}
+                            onChange={(val) =>
+                              updateEdgeById(selectedEdge.id, {
+                                sourceHandle: val,
+                                label: val,
+                              })
+                            }
+                            options={[
+                              { value: "true", label: "true", sublabel: "When condition matches" },
+                              { value: "false", label: "false", sublabel: "When condition does not match" },
+                            ]}
+                          />
+                        )}
+                        <CustomSelect
+                          label="To (Target Node)"
+                          value={selectedEdge.target}
+                          onChange={(val) => updateEdgeById(selectedEdge.id, { target: val })}
+                          options={nodes
+                            .filter((n) => n.type !== "trigger" && n.id !== selectedEdge.source)
+                            .map((n) => ({
+                              value: n.id,
+                              label: String(n.data?.label || n.id),
+                              sublabel: `${n.type} · ${n.id}`,
+                            }))}
+                        />
+                        <CustomInput
+                          label="Label (Optional)"
+                          value={typeof selectedEdge.label === "string" ? selectedEdge.label : ""}
+                          onChange={(val) =>
+                            updateEdgeById(selectedEdge.id, { label: val || undefined })
+                          }
+                          placeholder="e.g. approved, fallback..."
+                        />
+                        <p className="text-[11px] text-zinc-400">
+                          Tip: You can also drag a line&apos;s endpoint on the canvas to reroute it, or press Delete to remove it.
+                        </p>
+                      </div>
+                    ) : !selectedNode ? (
                       <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                        Click any node on the canvas to edit its properties.
+                        Click any node or connection line on the canvas to edit or reroute it.
                       </p>
                     ) : (
                       <div className="space-y-3">
@@ -1378,6 +1647,43 @@ console.log(data.output);`;
                             </div>
                           )}
                         </SpringCollapse>
+                        {(() => {
+                          const outgoing = edges.filter((e) => e.source === selectedNode.id);
+                          if (outgoing.length === 0) return null;
+                          return (
+                            <div className="canvas-subcard space-y-2 rounded-xl p-3">
+                              <div className="text-[11px] font-semibold uppercase text-zinc-500 dark:text-zinc-400">
+                                Outgoing Lines ({outgoing.length})
+                              </div>
+                              {outgoing.map((edge) => (
+                                <div
+                                  key={edge.id}
+                                  className="flex items-center justify-between gap-2 rounded-lg border border-[#E4E2DA] bg-white/70 px-2.5 py-1.5 text-xs dark:border-[#2C2C38] dark:bg-[#14141A]"
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedNodeId(null);
+                                      setSelectedEdgeId(edge.id);
+                                    }}
+                                    className="min-w-0 flex-1 truncate text-left font-medium text-zinc-700 hover:text-indigo-600 dark:text-zinc-200 dark:hover:text-indigo-400"
+                                  >
+                                    → {getNodeDisplayLabel(edge.target)}
+                                    {edge.label ? ` (${String(edge.label)})` : ""}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => deleteEdgeById(edge.id)}
+                                    aria-label="Remove connection"
+                                    className="shrink-0 text-[11px] font-medium text-red-600 hover:underline dark:text-red-400"
+                                  >
+                                    Remove
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+                          );
+                        })()}
                       </div>
                     )}
                   </SpringHeight>
@@ -1385,13 +1691,44 @@ console.log(data.output);`;
 
                 {portal === "runner" && (
                   <>
-                    <CustomTextarea
-                      label="Trigger Input"
-                      rows={3}
-                      value={runInput}
-                      onChange={setRunInput}
-                      placeholder="Enter workflow trigger input..."
-                    />
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                          Trigger Input
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            runInputDirtyRef.current = false;
+                            setRunInput(defaultRunInput);
+                          }}
+                          className="text-[11px] font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+                        >
+                          Reset sample
+                        </button>
+                      </div>
+                      <CustomTextarea
+                        rows={isStructuredRunInput ? 6 : 3}
+                        value={runInput}
+                        onChange={(val) => {
+                          runInputDirtyRef.current = true;
+                          setRunInput(val);
+                        }}
+                        mono={isStructuredRunInput}
+                        placeholder="Enter workflow trigger input..."
+                      />
+                    </div>
+                    <div className="rounded-xl border border-amber-200/80 bg-amber-50/80 px-3 py-2 text-[11px] leading-relaxed text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+                      <strong>Note:</strong> Replace the sample{" "}
+                      {inputFields.length === 1 ? "value" : "values"} (
+                      {inputFields.map((field, idx) => (
+                        <span key={field}>
+                          {idx > 0 ? ", " : ""}
+                          <code className="font-mono">{field}</code>
+                        </span>
+                      ))}
+                      ) with your actual flow input before running.
+                    </div>
                     <button
                       type="button"
                       onClick={handleRunFlow}
@@ -1515,7 +1852,7 @@ console.log(data.output);`;
                 )}
 
                 {portal === "api" && (
-                  <>
+                  <div className="space-y-4">
                     <p className="text-xs text-zinc-500 dark:text-zinc-400">
                       Invoke <strong className="text-zinc-900 dark:text-white">{flowName}</strong> from any app or webhook.
                       Add <code className="text-sky-700 dark:text-sky-400">?stream=true</code> for SSE streaming.
@@ -1540,14 +1877,34 @@ console.log(data.output);`;
                         <span className="truncate select-all">{invokeEndpoint}</span>
                       </div>
                     </div>
-                    <CodeBlock code={curlSnippet} language="bash" title="cURL" copyable />
+                    <div className="rounded-xl border border-amber-200/80 bg-amber-50/80 px-3 py-2 text-[11px] leading-relaxed text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+                      <strong>Note:</strong> Replace the sample{" "}
+                      {inputFields.length === 1 ? "value" : "values"} (
+                      {inputFields.map((field, idx) => (
+                        <span key={field}>
+                          {idx > 0 ? ", " : ""}
+                          <code className="font-mono">{field}</code>
+                        </span>
+                      ))}
+                      ) with your actual flow input before invoking.
+                    </div>
+                    <CodeBlock
+                      code={curlSnippet}
+                      language="bash"
+                      title="cURL"
+                      copyable
+                      wrap={false}
+                      preClassName="max-h-44"
+                    />
                     <CodeBlock
                       code={jsSnippet}
                       language="typescript"
                       title="TypeScript / JavaScript"
                       copyable
+                      wrap={false}
+                      preClassName="max-h-44"
                     />
-                  </>
+                  </div>
                 )}
               </div>
             </animated.div>
@@ -1744,6 +2101,32 @@ console.log(data.output);`;
               icon: <Trash2 className="h-3.5 w-3.5" />,
               danger: true,
               onClick: () => deleteNodeById(nodeMenu.node.id),
+            },
+          ]}
+        />
+      )}
+
+      {/* Edge Right-Click Context Menu */}
+      {edgeMenu && (
+        <ContextMenu
+          x={edgeMenu.x}
+          y={edgeMenu.y}
+          onClose={() => setEdgeMenu(null)}
+          items={[
+            {
+              label: "Edit / Reroute Line",
+              icon: <SlidersHorizontal className="h-3.5 w-3.5 text-zinc-700" />,
+              onClick: () => {
+                setSelectedNodeId(null);
+                setSelectedEdgeId(edgeMenu.edge.id);
+                setActiveDockPortal("inspector");
+              },
+            },
+            {
+              label: "Delete Line",
+              icon: <Trash2 className="h-3.5 w-3.5" />,
+              danger: true,
+              onClick: () => deleteEdgeById(edgeMenu.edge.id),
             },
           ]}
         />

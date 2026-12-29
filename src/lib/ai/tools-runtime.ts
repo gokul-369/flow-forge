@@ -1,11 +1,6 @@
 import dns from "node:dns/promises";
 import net from "node:net";
 import type { Tool } from "@prisma/client";
-import {
-  buildGitHubReviewPayload,
-  handleGitHubReview422,
-  isGitHubPrReviewEndpoint,
-} from "./github-review";
 
 function isBlockedIpv4(ip: string): boolean {
   const parts = ip.split(".").map(Number);
@@ -63,7 +58,8 @@ export async function assertSafeExternalUrl(rawUrl: string): Promise<URL> {
 
   const allowLocalhostForTests =
     process.env.NODE_ENV !== "production" &&
-    process.env.FLOWFORGE_ALLOW_LOCALHOST_FOR_TESTS === "1";
+    (process.env.FLOWFORGE_ALLOW_LOCALHOST_FOR_TESTS === "1" ||
+      process.env.FLOWFORGE_ALLOW_LOCAL_URLS === "1");
 
   if (
     allowLocalhostForTests &&
@@ -181,65 +177,70 @@ export async function executeTool(
         url?: string;
         method?: string;
         headers?: Record<string, string>;
+        bodyTemplate?: unknown;
       };
       if (!cfg.url) {
         throw new Error(`HTTP_WEBHOOK tool "${tool.name}" is missing config.url`);
       }
-      const usedUrlKeys = new Set<string>();
-      const resolvedUrl = cfg.url.replace(/\{\{([^}]+)\}\}/g, (_, k: string) => {
-        const key = k.trim();
-        usedUrlKeys.add(key);
-        const val = args[key];
-        return val !== undefined && val !== null ? String(val) : "";
-      });
+      const consumedArgKeys = new Set<string>();
+      const interpolateText = (raw: string, jsonEscape = false) =>
+        raw.replace(/\{\{([^}]+)\}\}/g, (_, k: string) => {
+          const key = k.trim();
+          consumedArgKeys.add(key);
+          const val = args[key];
+          if (val === undefined || val === null) return "";
+          const str = typeof val === "string" ? val : JSON.stringify(val);
+          return jsonEscape ? JSON.stringify(str).slice(1, -1) : str;
+        });
+
+      const resolvedUrl = interpolateText(cfg.url);
       await assertSafeExternalUrl(resolvedUrl);
 
       const method = (cfg.method ?? "POST").toUpperCase();
-      const normalizedHeaders: Record<string, string> = { ...(cfg.headers ?? {}) };
-      for (const key of Object.keys(normalizedHeaders)) {
+      const normalizedHeaders: Record<string, string> = {};
+      for (const [key, val] of Object.entries(cfg.headers ?? {})) {
+        let resolvedVal = typeof val === "string" ? interpolateText(val) : String(val ?? "");
         if (key.toLowerCase() === "authorization") {
-          const val = normalizedHeaders[key].trim();
-          if (val && !val.includes(" ")) {
-            normalizedHeaders[key] = `Bearer ${val}`;
+          const trimmed = resolvedVal.trim();
+          if (trimmed && !trimmed.includes(" ")) {
+            resolvedVal = `Bearer ${trimmed}`;
           }
+        }
+        normalizedHeaders[key] = resolvedVal;
+      }
+
+      const hasBody = method !== "GET" && method !== "HEAD";
+      let requestBody: string | undefined;
+      if (hasBody) {
+        if (typeof cfg.bodyTemplate === "string" && cfg.bodyTemplate.trim()) {
+          requestBody = interpolateText(cfg.bodyTemplate, true);
+        } else if (
+          cfg.bodyTemplate &&
+          typeof cfg.bodyTemplate === "object"
+        ) {
+          requestBody = interpolateText(JSON.stringify(cfg.bodyTemplate), true);
+        } else {
+          const bodyPayload: Record<string, unknown> = {};
+          for (const [k, v] of Object.entries(args)) {
+            if (!consumedArgKeys.has(k)) bodyPayload[k] = v;
+          }
+          requestBody = JSON.stringify(bodyPayload);
         }
       }
 
-      let bodyPayload: Record<string, unknown> = {};
-      for (const [k, v] of Object.entries(args)) {
-        if (!usedUrlKeys.has(k)) bodyPayload[k] = v;
-      }
-
-      if (typeof bodyPayload.reviewPayload === "string") {
-        bodyPayload = buildGitHubReviewPayload(bodyPayload.reviewPayload) as unknown as Record<
-          string,
-          unknown
-        >;
-      }
-
       const fetchHeaders = {
-        "Content-Type": "application/json",
+        ...(hasBody ? { "Content-Type": "application/json" } : {}),
         "User-Agent": "FlowForge-Agent/1.0",
         ...normalizedHeaders,
       };
 
       const reqSignal = combineTimeoutSignal(signal, 10000);
-      let res = await fetch(resolvedUrl, {
+      const res = await fetch(resolvedUrl, {
         method,
         headers: fetchHeaders,
-        body: method === "GET" ? undefined : JSON.stringify(bodyPayload),
+        body: requestBody,
         signal: reqSignal,
       });
-
-      if (res.status === 422 && isGitHubPrReviewEndpoint(method, resolvedUrl)) {
-        res = await handleGitHubReview422(
-          res,
-          resolvedUrl,
-          fetchHeaders,
-          bodyPayload,
-          combineTimeoutSignal(signal, 10000)
-        );
-      }
 
       const text = await res.text();
       let parsed: unknown = text;

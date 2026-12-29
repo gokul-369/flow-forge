@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { ensureSeeded } from "@/lib/seed";
 import type { FlowNode } from "@/lib/types";
 import type { MarketplacePrerequisites } from "@/lib/marketplace";
 
 export async function GET(req: Request) {
+  await ensureSeeded();
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 

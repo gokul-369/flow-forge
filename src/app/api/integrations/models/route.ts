@@ -35,7 +35,11 @@ export async function POST(req: Request) {
       ]
     : getModelsForProvider(provider || undefined);
 
-  if (!apiKey || provider === "mock" || provider === "anthropic") {
+  if (
+    provider === "mock" ||
+    provider === "anthropic" ||
+    (provider !== "openai-compatible" && !apiKey)
+  ) {
     return NextResponse.json({ models: fallback, source: "curated" });
   }
 
@@ -95,7 +99,7 @@ export async function POST(req: Request) {
     }
     try {
       const res = await fetch(`${cleanBase}/models`, {
-        headers: { Authorization: `Bearer ${apiKey}` },
+        headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : undefined,
         signal: AbortSignal.timeout(6000),
       });
       if (!res.ok) {

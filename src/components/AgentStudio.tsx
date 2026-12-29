@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
+  AlertTriangle,
   Check,
   Copy,
   Globe,
@@ -481,11 +482,43 @@ export function AgentStudio() {
     }
   }
 
-  function toggleTool(toolId: string) {
-    setSelectedToolIds((prev) =>
-      prev.includes(toolId) ? prev.filter((id) => id !== toolId) : [...prev, toolId]
-    );
+  function syncToolInstructionsInPrompt(nextToolIds: string[]) {
+    const attachedNames = tools
+      .filter((t) => nextToolIds.includes(t.id))
+      .map((t) => t.name);
+
+    setSystemPrompt((prev) => {
+      const stripped = prev
+        .replace(/\n*\[ATTACHED TOOLS — ALWAYS PRIORITIZE\][\s\S]*$/i, "")
+        .trimEnd();
+      if (attachedNames.length === 0) return stripped;
+      const block = `[ATTACHED TOOLS — ALWAYS PRIORITIZE]\nYou have access to the following tools: ${attachedNames.join(
+        ", "
+      )}.\nAlways prioritize calling these attached tools first whenever relevant before answering directly.`;
+      return stripped ? `${stripped}\n\n${block}` : block;
+    });
   }
+
+  function toggleTool(toolId: string) {
+    const nextToolIds = selectedToolIds.includes(toolId)
+      ? selectedToolIds.filter((id) => id !== toolId)
+      : [...selectedToolIds, toolId];
+    setSelectedToolIds(nextToolIds);
+    syncToolInstructionsInPrompt(nextToolIds);
+  }
+
+  const hasToolingInstructions = useMemo(() => {
+    if (selectedToolIds.length === 0) return true;
+    const lower = systemPrompt.toLowerCase();
+    if (lower.includes("[attached tools")) return true;
+    const attachedNames = tools
+      .filter((t) => selectedToolIds.includes(t.id))
+      .map((t) => t.name.toLowerCase());
+    return (
+      attachedNames.some((name) => lower.includes(name)) &&
+      /(use|call|priorit|invoke|tool)/.test(lower)
+    );
+  }, [selectedToolIds, systemPrompt, tools]);
 
   async function handleRunSandbox() {
     if (!selectedId || !testInput.trim() || running) return;
@@ -1364,6 +1397,26 @@ export function AgentStudio() {
               placeholder="Define the agent's persona, constraints, and output format..."
             />
 
+            {selectedToolIds.length > 0 && !hasToolingInstructions && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200/80 bg-amber-50/80 px-3 py-2.5 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+                <div className="flex items-start gap-2">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                  <span>
+                    <strong>Warning:</strong> Your system prompt does not include tooling
+                    instructions. Attached tools may be skipped by the LLM unless you explicitly
+                    instruct it to prioritize them first.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => syncToolInstructionsInPrompt(selectedToolIds)}
+                  className="shrink-0 rounded-lg bg-amber-600 px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-amber-700"
+                >
+                  Add tool instructions
+                </button>
+              </div>
+            )}
+
             <div>
               <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
@@ -1381,7 +1434,10 @@ export function AgentStudio() {
                   {selectedToolIds.length > 0 && (
                     <button
                       type="button"
-                      onClick={() => setSelectedToolIds([])}
+                      onClick={() => {
+                        setSelectedToolIds([]);
+                        syncToolInstructionsInPrompt([]);
+                      }}
                       className="text-[11px] font-medium text-zinc-400 transition hover:text-zinc-700 dark:hover:text-zinc-200"
                     >
                       Clear all

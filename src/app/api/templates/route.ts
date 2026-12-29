@@ -173,9 +173,28 @@ export async function POST(req: Request) {
           properties: {
             repo: { type: "string", description: "owner/repo" },
             pr_number: { type: "string", description: "Pull request number" },
-            reviewPayload: { type: "string", description: "JSON review object" },
+            event: {
+              type: "string",
+              enum: ["COMMENT", "REQUEST_CHANGES", "APPROVE"],
+              description: "Review action to submit on GitHub (required so the review is not left PENDING).",
+            },
+            body: { type: "string", description: "Overall markdown review summary" },
+            comments: {
+              type: "array",
+              description: "Optional inline review comments on added/modified lines",
+              items: {
+                type: "object",
+                properties: {
+                  path: { type: "string", description: "Exact file path from the diff" },
+                  line: { type: "number", description: "Line number from the + lines in the diff" },
+                  side: { type: "string", enum: ["RIGHT"], description: "Diff side (RIGHT)" },
+                  body: { type: "string", description: "Inline review comment" },
+                },
+                required: ["path", "line", "body"],
+              },
+            },
           },
-          required: ["repo", "pr_number", "reviewPayload"],
+          required: ["repo", "pr_number", "event", "body"],
         },
         config: {
           method: "POST",
@@ -197,9 +216,12 @@ export async function POST(req: Request) {
       integrationId,
       model,
       systemPrompt:
-        'You are a Staff Engineer performing a peer code review on a GitHub Pull Request diff. Return ONLY valid JSON (no markdown fences) matching:\n{"event":"COMMENT","body":"Overall markdown review summary","comments":[{"path":"exact/file/path.ts","line":5,"body":"Specific inline review comment on this added/modified line"}]}\nUse "REQUEST_CHANGES" for event if there are bugs or security risks, otherwise "COMMENT". Ensure every comment path and line number comes directly from the + lines in the unified diff.',
+        'You are a Staff Engineer performing a peer code review on a GitHub Pull Request.\nFollow these steps in order:\n1. Call `fetch_github_pr_diff` with `repo` and `pr_number` to retrieve the unified diff.\n2. Audit the diff for bugs, security risks, and concrete improvements. Every inline comment path and line number must come directly from the `+` lines in the unified diff.\n3. Call `submit_github_pr_review` with `repo`, `pr_number`, `event` ("REQUEST_CHANGES" if there are bugs or security risks, otherwise "COMMENT"), `body` (overall markdown review summary), and optional `comments` (`path`, `line`, `side: "RIGHT"`, `body`).\n4. After submitting, return a concise summary of the review.\n\n[ATTACHED TOOLS — ALWAYS PRIORITIZE]\nYou have access to the following tools: fetch_github_pr_diff, submit_github_pr_review.\nAlways prioritize calling these attached tools first whenever relevant before answering directly.',
       temperature: 0.2,
       maxTokens: 2048,
+      tools: {
+        create: [{ toolId: fetchDiffTool.id }, { toolId: postCommentTool.id }],
+      },
     },
     include: { tools: { include: { tool: true } } },
   });
@@ -214,56 +236,30 @@ export async function POST(req: Request) {
         {
           id: "trigger-1",
           type: "trigger",
-          position: { x: 40, y: 170 },
+          position: { x: 80, y: 170 },
           data: { label: "GH PR Webhook" },
-        },
-        {
-          id: "tool-1",
-          type: "tool",
-          position: { x: 320, y: 170 },
-          data: {
-            label: "Fetch PR Diff",
-            toolId: fetchDiffTool.id,
-            toolName: fetchDiffTool.name,
-            toolArgsTemplate:
-              '{\n  "repo": "{{input.repository.full_name}}",\n  "pr_number": "{{input.pull_request.number}}"\n}',
-          },
         },
         {
           id: "agent-1",
           type: "agent",
-          position: { x: 610, y: 155 },
+          position: { x: 410, y: 155 },
           data: {
             label: "PR Code Reviewer",
             agentId: reviewer.id,
             promptTemplate:
-              "Review this GitHub Pull Request diff for repo {{input.repository.full_name}} PR #{{input.pull_request.number}}:\n\n{{tool-1.data}}",
-          },
-        },
-        {
-          id: "tool-2",
-          type: "tool",
-          position: { x: 910, y: 170 },
-          data: {
-            label: "Submit PR Review",
-            toolId: postCommentTool.id,
-            toolName: postCommentTool.name,
-            toolArgsTemplate:
-              '{\n  "repo": "{{input.repository.full_name}}",\n  "pr_number": "{{input.pull_request.number}}",\n  "reviewPayload": "{{agent-1.output}}"\n}',
+              "Review GitHub Pull Request #{{input.pull_request.number}} in repository {{input.repository.full_name}}.\nFetch the diff using your tools, audit it, and submit the PR review.",
           },
         },
         {
           id: "output-1",
           type: "output",
-          position: { x: 1210, y: 170 },
+          position: { x: 760, y: 170 },
           data: { label: "Review Submitted", promptTemplate: "{{agent-1.output}}" },
         },
       ],
       edges: [
-        { id: "e1", source: "trigger-1", target: "tool-1" },
-        { id: "e2", source: "tool-1", target: "agent-1" },
-        { id: "e3", source: "agent-1", target: "tool-2" },
-        { id: "e4", source: "tool-2", target: "output-1" },
+        { id: "e1", source: "trigger-1", target: "agent-1" },
+        { id: "e2", source: "agent-1", target: "output-1" },
       ],
     },
   });

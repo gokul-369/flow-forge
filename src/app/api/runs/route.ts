@@ -16,6 +16,22 @@ export async function GET(req: Request) {
   const rawSbOffset = Number(searchParams.get("sbOffset") ?? "0");
   const sbOffset = Number.isFinite(rawSbOffset) ? Math.max(Math.trunc(rawSbOffset), 0) : 0;
 
+  const retentionCutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+  await Promise.all([
+    prisma.workflowRun.deleteMany({
+      where: {
+        workflow: { userId: user.id },
+        startedAt: { lt: retentionCutoff },
+      },
+    }),
+    prisma.sandboxRun.deleteMany({
+      where: {
+        agent: { userId: user.id },
+        createdAt: { lt: retentionCutoff },
+      },
+    }),
+  ]);
+
   const wfWhere = {
     workflow: { userId: user.id },
     ...(workflowId ? { workflowId } : {}),

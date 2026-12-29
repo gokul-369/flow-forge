@@ -122,6 +122,7 @@ export function CodeBlock({
   copyable = false,
   wrap = true,
   className = "",
+  preClassName = "",
   onCopy,
 }: {
   code: string;
@@ -130,6 +131,7 @@ export function CodeBlock({
   copyable?: boolean;
   wrap?: boolean;
   className?: string;
+  preClassName?: string;
   onCopy?: () => void;
 }) {
   const [copied, setCopied] = useState(false);
@@ -168,9 +170,9 @@ export function CodeBlock({
         </div>
       )}
       <pre
-        className={`no-scrollbar overflow-x-auto p-3 font-mono text-[11px] leading-relaxed text-zinc-800 dark:text-zinc-200 ${
+        className={`no-scrollbar overflow-auto p-3 font-mono text-[11px] leading-relaxed text-zinc-800 dark:text-zinc-200 ${
           wrap ? "whitespace-pre-wrap break-words" : "whitespace-pre"
-        }`}
+        } ${preClassName}`}
       >
         {lines.map((line, i) => (
           <div key={i}>{highlightCodeLine(line, language)}</div>
@@ -181,13 +183,20 @@ export function CodeBlock({
 }
 
 function renderInlineMarkdown(text: string): ReactNode[] {
-  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  const parts = text.split(/(\*\*[^*]+\*\*|\*[^*\n]+\*|`[^`]+`|\[[^\]]+\]\(https?:\/\/[^)]+\))/g);
   return parts.map((part, idx) => {
     if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
       return (
         <strong key={idx} className="font-semibold text-zinc-900 dark:text-white">
-          {part.slice(2, -2)}
+          {renderInlineMarkdown(part.slice(2, -2))}
         </strong>
+      );
+    }
+    if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {
+      return (
+        <em key={idx} className="italic text-zinc-600 dark:text-zinc-300">
+          {renderInlineMarkdown(part.slice(1, -1))}
+        </em>
       );
     }
     if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
@@ -198,6 +207,20 @@ function renderInlineMarkdown(text: string): ReactNode[] {
         >
           {part.slice(1, -1)}
         </code>
+      );
+    }
+    const linkMatch = part.match(/^\[([^\]]+)\]\((https?:\/\/[^)]+)\)$/);
+    if (linkMatch) {
+      return (
+        <a
+          key={idx}
+          href={linkMatch[2]}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-indigo-600 underline hover:text-indigo-700 dark:text-indigo-400"
+        >
+          {linkMatch[1]}
+        </a>
       );
     }
     return <span key={idx}>{part}</span>;

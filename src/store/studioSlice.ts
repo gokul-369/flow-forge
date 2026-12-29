@@ -138,6 +138,7 @@ export type StudioWorkflowRun = {
     input?: unknown;
     output: unknown;
     error: string | null;
+    toolCalls?: ToolCallRecord[] | null;
     isSimulated?: boolean;
   }>;
 };

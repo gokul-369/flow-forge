@@ -331,10 +331,12 @@ export default function MarketplacePage() {
                     <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[10px] font-semibold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
                       {category}
                     </span>
-                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-                      <Copy className="h-3 w-3" />
-                      {template.cloneCount} {template.cloneCount === 1 ? "clone" : "clones"}
-                    </span>
+                    {template.cloneCount > 0 && (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                        <Copy className="h-3 w-3" />
+                        {template.cloneCount} {template.cloneCount === 1 ? "clone" : "clones"}
+                      </span>
+                    )}
                   </div>
 
                   {/* Title & Author */}
@@ -464,11 +466,13 @@ export default function MarketplacePage() {
                     <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[10px] font-semibold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
                       {previewTemplate.templateCategory || "General"}
                     </span>
-                    <span className="inline-flex items-center gap-1 text-[11px] text-zinc-500 dark:text-zinc-400">
-                      <Copy className="h-3 w-3" />
-                      {previewTemplate.cloneCount}{" "}
-                      {previewTemplate.cloneCount === 1 ? "clone" : "clones"}
-                    </span>
+                    {previewTemplate.cloneCount > 0 && (
+                      <span className="inline-flex items-center gap-1 text-[11px] text-zinc-500 dark:text-zinc-400">
+                        <Copy className="h-3 w-3" />
+                        {previewTemplate.cloneCount}{" "}
+                        {previewTemplate.cloneCount === 1 ? "clone" : "clones"}
+                      </span>
+                    )}
                   </div>
                   <h2 className="font-display text-lg font-semibold text-zinc-900 dark:text-white">
                     {previewTemplate.name}
