@@ -354,6 +354,18 @@ const FAQS = [
     q: "How does yearly billing work?",
     a: "Go yearly and get 2 months on me—Pro drops to $5/month billed yearly ($60/yr) instead of $6/month. Cancel anytime with a 7-day refund window.",
   },
+  {
+    q: "How do automatic renewals and card/UPI charges work?",
+    a: "Your saved card or payment method is automatically charged the selected amount ($6/month on Monthly or $60/year on Yearly) at the start of each billing cycle until you cancel.",
+  },
+  {
+    q: "Can I switch between Monthly and Yearly without being double-charged?",
+    a: "Yes. When you switch intervals, we carry over all remaining days you've already paid for before billing the new interval, and cancel your previous subscription automatically.",
+  },
+  {
+    q: "What happens to my agents and workflows if my subscription ends or a renewal fails?",
+    a: "Nothing is deleted. Your account returns to the Free plan—existing agents and workflows remain intact and usable, and creating new ones above the Free limit (3 agents, 2 workflows) resumes once you renew.",
+  },
 ];
 
 type SimState = "idle" | "running" | "done";

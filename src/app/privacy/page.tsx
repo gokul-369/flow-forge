@@ -50,10 +50,10 @@ export default function PrivacyPage() {
 
           <section className="space-y-2 text-sm leading-relaxed text-[#52525b] dark:text-zinc-300">
             <h2 className="font-display text-base font-semibold text-[#18181b] dark:text-white">
-              4. Data Deletion &amp; Contact
+              4. Data Retention, Deletion &amp; Contact
             </h2>
             <p>
-              You can delete workflows, agents, tools, and integrations at any time. To request full account deletion or ask privacy questions, contact us via the in-app Help &amp; Support page.
+              Workflow and sandbox execution logs older than 30 days are automatically deleted. You can delete workflows, agents, tools, and integrations at any time. To request full account deletion or ask privacy questions, contact us via the in-app Help &amp; Support page.
             </p>
           </section>
         </div>

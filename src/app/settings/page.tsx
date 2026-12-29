@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
   Camera,
@@ -24,6 +25,7 @@ import { useAppDispatch, useAppSelector } from "@/store";
 import { setUser } from "@/store/studioSlice";
 import { CustomInput } from "@/components/ui/CustomInput";
 import { CustomCheckbox } from "@/components/ui/CustomCheckbox";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { SpringCollapse, SpringFadeIn, SpringSegmentedToggle } from "@/components/ui/SpringMotion";
 import { GitHubIcon, GoogleIcon } from "@/components/icons/BrandIcons";
 import { getPlanLimits, normalizePlan } from "@/lib/plans";
@@ -31,7 +33,7 @@ import { isAdminEmail } from "@/lib/admin";
 
 export default function SettingsPage() {
   const dispatch = useAppDispatch();
-  const { user, agents, flows, integrations, tools } = useAppSelector((s) => s.studio);
+  const { user, authChecked, agents, flows, integrations, tools } = useAppSelector((s) => s.studio);
 
   const [name, setName] = useState(user?.name ?? "");
   const [avatarUrl, setAvatarUrl] = useState<string | null>(user?.avatarUrl ?? null);
@@ -65,14 +67,23 @@ export default function SettingsPage() {
   const [billingBusy, setBillingBusy] = useState(false);
   const [billingNotice, setBillingNotice] = useState<string | null>(null);
   const [billingError, setBillingError] = useState<string | null>(null);
+  const [switchTargetInterval, setSwitchTargetInterval] = useState<"monthly" | "yearly" | null>(
+    null
+  );
   const syncedBillingRef = useRef(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (syncedBillingRef.current) return;
+    if (!authChecked || syncedBillingRef.current) return;
     const params = new URLSearchParams(window.location.search);
     const isCheckoutReturn = params.get("billing") === "success";
+    const gatewayStatus = (params.get("status") || "").toLowerCase();
+    const isFailedReturn =
+      gatewayStatus === "failed" ||
+      gatewayStatus === "cancelled" ||
+      gatewayStatus === "canceled" ||
+      gatewayStatus === "expired";
     const subscriptionId = params.get("subscription_id") || undefined;
     const paymentId = params.get("payment_id") || undefined;
     const interval = params.get("interval") || undefined;
@@ -80,28 +91,71 @@ export default function SettingsPage() {
 
     if (isCheckoutReturn && (subscriptionId || paymentId)) {
       syncedBillingRef.current = true;
-      fetch("/api/billing/sync", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ provider, subscriptionId, paymentId, interval }),
-      })
-        .then(async (res) => ({ ok: res.ok, data: await res.json().catch(() => ({})) }))
-        .then(({ ok, data }) => {
-          if (ok && data?.synced && data?.user) {
+      let cancelled = false;
+      let completed = false;
+      let retryTimer: ReturnType<typeof setTimeout> | null = null;
+      const attemptSync = async (attempt: number) => {
+        try {
+          const res = await fetch("/api/billing/sync", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ provider, subscriptionId, paymentId, interval }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (cancelled) return;
+
+          if (res.ok && data?.synced && data?.user) {
+            completed = true;
             dispatch(setUser(data.user));
-            setBillingNotice(
-              data.user.subscriptionStatus === "canceling"
-                ? "Auto-renewal is canceled. Your Pro access remains active until the end of the billing period."
-                : "Your Pro subscription is active."
-            );
+            if (data.downgraded || data.user.plan !== "pro") {
+              setBillingNotice(null);
+              setBillingError(
+                typeof data.error === "string"
+                  ? data.error
+                  : "Payment failed or subscription is inactive. Your Pro plan is not active."
+              );
+            } else {
+              setBillingError(null);
+              setBillingNotice(
+                data.user.subscriptionStatus === "canceling"
+                  ? "Auto-renewal is canceled. Your Pro access remains active until the end of the billing period."
+                  : "Your Pro subscription is active."
+              );
+            }
             window.history.replaceState({}, "", "/settings");
+          } else if (!data?.failed && attempt < 4) {
+            setBillingError(null);
+            setBillingNotice("Confirming your subscription update...");
+            retryTimer = setTimeout(() => {
+              if (!cancelled) void attemptSync(attempt + 1);
+            }, 2000);
           } else if (data?.error) {
+            completed = true;
+            setBillingNotice(null);
             setBillingError(data.error);
           }
-        })
-        .catch(() => {
-          setBillingError("Could not verify payment status.");
-        });
+        } catch {
+          if (!cancelled) {
+            completed = true;
+            setBillingError("Could not verify payment status.");
+          }
+        }
+      };
+      void attemptSync(0);
+      return () => {
+        cancelled = true;
+        if (retryTimer) clearTimeout(retryTimer);
+        if (!completed) syncedBillingRef.current = false;
+      };
+    }
+
+    if (isCheckoutReturn && isFailedReturn) {
+      syncedBillingRef.current = true;
+      queueMicrotask(() => {
+        setBillingNotice(null);
+        setBillingError("Payment failed or was canceled. Your plan has not been upgraded.");
+      });
+      window.history.replaceState({}, "", "/settings");
       return;
     }
 
@@ -120,7 +174,7 @@ export default function SettingsPage() {
         })
         .catch(() => null);
     }
-  }, [dispatch, user?.plan, user?.email]);
+  }, [dispatch, authChecked, user?.plan, user?.email]);
 
   useEffect(() => {
     if (!user) return;
@@ -303,6 +357,41 @@ export default function SettingsPage() {
       }
     } catch {
       setBillingError("Network error while contacting billing.");
+    } finally {
+      setBillingBusy(false);
+    }
+  }
+
+  async function handleSwitchBillingInterval(targetInterval: "monthly" | "yearly") {
+    setSwitchTargetInterval(null);
+    setBillingError(null);
+    setBillingNotice(null);
+    setBillingBusy(true);
+    try {
+      const res = await fetch("/api/billing/change-plan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ interval: targetInterval }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setBillingError(data?.error || "Could not switch billing interval.");
+        return;
+      }
+      if (data.checkoutUrl) {
+        window.location.assign(data.checkoutUrl);
+        return;
+      }
+      if (data.user) {
+        dispatch(setUser(data.user));
+      }
+      setBillingNotice(
+        targetInterval === "yearly"
+          ? "Switched to Yearly billing ($60/yr)."
+          : "Switched to Monthly billing ($6/mo)."
+      );
+    } catch {
+      setBillingError("Network error while switching billing interval.");
     } finally {
       setBillingBusy(false);
     }
@@ -499,8 +588,27 @@ export default function SettingsPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
             {isPaidPro && user?.planCurrentPeriodEnd
-              ? `${user.subscriptionStatus === "canceling" ? "Pro access ends" : "Next renewal"} on ${new Date(user.planCurrentPeriodEnd).toLocaleDateString()}.`
-              : "Cancel anytime. No charges after cancellation."}
+              ? user.subscriptionStatus === "canceling"
+                ? `Pro access ends on ${new Date(user.planCurrentPeriodEnd).toLocaleDateString()}. You won't be charged again.`
+                : `Your saved payment method will be automatically charged ${
+                    user.planInterval === "monthly" ? "$6/mo" : "$60/yr"
+                  } on ${new Date(user.planCurrentPeriodEnd).toLocaleDateString()} (${
+                    user.planInterval === "monthly" ? "Monthly" : "Yearly"
+                  }). Cancel anytime.`
+              : `Your saved payment method will be charged ${
+                  billingInterval === "yearly" ? "$60 every year" : "$6 every month"
+                } automatically until canceled. Cancel anytime.`}{" "}
+            <Link href="/terms" className="underline hover:text-zinc-800 dark:hover:text-zinc-200">
+              Terms
+            </Link>
+            {" · "}
+            <Link href="/privacy" className="underline hover:text-zinc-800 dark:hover:text-zinc-200">
+              Privacy
+            </Link>
+            {" · "}
+            <Link href="/refund" className="underline hover:text-zinc-800 dark:hover:text-zinc-200">
+              Refund Policy
+            </Link>
           </p>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -532,18 +640,66 @@ export default function SettingsPage() {
                   : `Upgrade to Pro (${billingInterval === "yearly" ? "$60/yr" : "$6/mo"})`}
               </button>
             ) : !isOwner && user?.subscriptionStatus !== "canceling" ? (
-              <button
-                type="button"
-                disabled={billingBusy}
-                onClick={handleDowngradeToFree}
-                className="canvas-subcard inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-medium text-zinc-700 hover:border-red-300 hover:text-red-600 disabled:opacity-50 dark:text-zinc-300 dark:hover:text-red-400"
-              >
-                {billingBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-                Cancel Subscription
-              </button>
+              <>
+                {user?.paymentProvider === "dodo" || !user?.paymentProvider ? (
+                  <button
+                    type="button"
+                    disabled={billingBusy}
+                    onClick={() =>
+                      setSwitchTargetInterval(
+                        user?.planInterval === "monthly" ? "yearly" : "monthly"
+                      )
+                    }
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 disabled:opacity-50 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300 dark:hover:bg-indigo-500/25"
+                  >
+                    {billingBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                    {user?.planInterval === "monthly"
+                      ? "Switch to Yearly ($60/yr)"
+                      : "Switch to Monthly ($6/mo)"}
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  disabled={billingBusy}
+                  onClick={handleDowngradeToFree}
+                  className="canvas-subcard inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-medium text-zinc-700 hover:border-red-300 hover:text-red-600 disabled:opacity-50 dark:text-zinc-300 dark:hover:text-red-400"
+                >
+                  {billingBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                  Cancel Subscription
+                </button>
+              </>
             ) : null}
           </div>
         </div>
+        <ConfirmDialog
+          open={switchTargetInterval !== null}
+          title={
+            switchTargetInterval === "yearly"
+              ? "Switch to Yearly billing ($60/yr)?"
+              : "Switch to Monthly billing ($6/mo)?"
+          }
+          description={
+            switchTargetInterval === "yearly"
+              ? `You won't be double-charged. Your remaining paid Monthly time${
+                  user?.planCurrentPeriodEnd
+                    ? ` (through ${new Date(user.planCurrentPeriodEnd).toLocaleDateString()})`
+                    : ""
+                } carries over. After it ends, your saved card or payment method will be charged $60/yr automatically, and your current Monthly plan will be canceled automatically.`
+              : `You won't be double-charged. Your remaining paid Yearly time${
+                  user?.planCurrentPeriodEnd
+                    ? ` (through ${new Date(user.planCurrentPeriodEnd).toLocaleDateString()})`
+                    : ""
+                } carries over. After it ends, your saved card or payment method will be charged $6/mo automatically, and your current Yearly plan will be canceled automatically.`
+          }
+          confirmLabel={
+            switchTargetInterval === "yearly" ? "Switch to Yearly" : "Switch to Monthly"
+          }
+          variant="info"
+          onConfirm={() => {
+            if (switchTargetInterval) void handleSwitchBillingInterval(switchTargetInterval);
+          }}
+          onCancel={() => setSwitchTargetInterval(null)}
+        />
       </section>
 
       {/* Profile Settings */}
@@ -561,12 +717,12 @@ export default function SettingsPage() {
                     {user.authProvider === "google" ? (
                       <>
                         <GoogleIcon className="h-3 w-3 shrink-0" />
-                        Google SSO
+                        Signed in with Google
                       </>
                     ) : (
                       <>
                         <GitHubIcon className="h-3 w-3 shrink-0 fill-current" />
-                        GitHub SSO
+                        Signed in with GitHub
                       </>
                     )}
                   </span>

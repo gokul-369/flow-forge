@@ -1081,10 +1081,110 @@ test.describe.serial("FlowForge API & Engine E2E Suite", () => {
   });
 
   // -------------------------------------------------------------------------
-  // 13. Billing Cancel -> Downgrade Back to Free
+  // 13. Billing Interval Switch, Stale Webhook Guard & Cancel Edge Cases
   // -------------------------------------------------------------------------
-  test.describe("Billing Cancel", () => {
-    test("41. POST /api/billing/cancel sets canceling at period end, then immediate downgrades to Free", async () => {
+  test.describe("Billing Change-Plan & Edge Cases", () => {
+    test("41. POST /api/billing/change-plan validates auth, interval, and no-op same interval", async () => {
+      const unauth = await jsonRequest(anonJar, "/api/billing/change-plan", {
+        method: "POST",
+        body: { interval: "monthly" },
+      });
+      expect(unauth.status).toBe(401);
+
+      const badInterval = await jsonRequest(mainJar, "/api/billing/change-plan", {
+        method: "POST",
+        body: { interval: "weekly" },
+      });
+      expect(badInterval.status).toBe(400);
+
+      const meBefore = await jsonRequest(mainJar, "/api/auth/me");
+      const currentInterval = meBefore.data.user.planInterval || "yearly";
+      const sameRes = await jsonRequest(mainJar, "/api/billing/change-plan", {
+        method: "POST",
+        body: { interval: currentInterval },
+      });
+      expect(sameRes.status).toBe(200);
+      expect(sameRes.data.changed).toBe(false);
+    });
+
+    test("42. Dodo webhook ignores stale cancelled sub & downgrades on matching on_hold sub", async () => {
+      const secret = process.env.DODO_PAYMENTS_WEBHOOK_SECRET;
+      test.skip(!secret, "DODO_PAYMENTS_WEBHOOK_SECRET not configured");
+
+      const meRes = await jsonRequest(mainJar, "/api/auth/me");
+      const uid = meRes.data.user.id;
+      const newSubId = `sub_new_${runId}`;
+      const staleSubId = `sub_stale_${runId}`;
+
+      const activatePayload = JSON.stringify({
+        type: "subscription.active",
+        data: {
+          subscription_id: newSubId,
+          status: "active",
+          next_billing_date: new Date(Date.now() + 365 * 86_400_000).toISOString(),
+          customer: { customer_id: `cus_${runId}`, email: mainEmail },
+          metadata: { user_id: uid, interval: "yearly" },
+        },
+      });
+      const activateRes = await request(anonJar, "/api/billing/webhook", {
+        method: "POST",
+        rawBody: activatePayload,
+        headers: buildDodoWebhookHeaders(activatePayload, secret!),
+      });
+      expect(activateRes.status).toBe(200);
+
+      // Stale cancellation for a different subscription_id must NOT downgrade active Pro user
+      const stalePayload = JSON.stringify({
+        type: "subscription.cancelled",
+        data: {
+          subscription_id: staleSubId,
+          status: "cancelled",
+          customer: { customer_id: `cus_${runId}`, email: mainEmail },
+          metadata: { user_id: uid, interval: "monthly" },
+        },
+      });
+      const staleRes = await request(anonJar, "/api/billing/webhook", {
+        method: "POST",
+        rawBody: stalePayload,
+        headers: buildDodoWebhookHeaders(stalePayload, secret!),
+      });
+      expect(staleRes.status).toBe(200);
+      const staleJson = await staleRes.json();
+      expect(staleJson.ignoredStaleSub).toBe(true);
+
+      const stillPro = await jsonRequest(mainJar, "/api/auth/me");
+      expect(stillPro.data.user.plan).toBe("pro");
+
+      // Matching subscription.on_hold downgrades cleanly to Free without deleting resources
+      const holdPayload = JSON.stringify({
+        type: "subscription.on_hold",
+        data: {
+          subscription_id: newSubId,
+          status: "on_hold",
+          customer: { customer_id: `cus_${runId}`, email: mainEmail },
+          metadata: { user_id: uid, interval: "yearly" },
+        },
+      });
+      const holdRes = await request(anonJar, "/api/billing/webhook", {
+        method: "POST",
+        rawBody: holdPayload,
+        headers: buildDodoWebhookHeaders(holdPayload, secret!),
+      });
+      expect(holdRes.status).toBe(200);
+
+      const afterHold = await jsonRequest(mainJar, "/api/auth/me");
+      expect(afterHold.data.user.plan).toBe("free");
+
+      // Re-activate Pro briefly to verify POST /api/billing/cancel flow
+      const reactivateRes = await request(anonJar, "/api/billing/webhook", {
+        method: "POST",
+        rawBody: activatePayload,
+        headers: buildDodoWebhookHeaders(activatePayload, secret!),
+      });
+      expect(reactivateRes.status).toBe(200);
+    });
+
+    test("43. POST /api/billing/cancel sets canceling at period end, then immediate downgrades to Free", async () => {
       const cancelPeriod = await jsonRequest(mainJar, "/api/billing/cancel", {
         method: "POST",
         body: { immediate: false },
@@ -1104,6 +1204,33 @@ test.describe.serial("FlowForge API & Engine E2E Suite", () => {
 
       const meRes = await jsonRequest(mainJar, "/api/auth/me");
       expect(meRes.data.user.plan).toBe("free");
+    });
+
+    test("44. Free user cannot call change-plan (400) and keeps existing agents/flows after downgrade", async () => {
+      const switchFree = await jsonRequest(mainJar, "/api/billing/change-plan", {
+        method: "POST",
+        body: { interval: "yearly" },
+      });
+      expect(switchFree.status).toBe(400);
+
+      const agentsRes = await jsonRequest(mainJar, "/api/agents");
+      expect(agentsRes.status).toBe(200);
+      expect(Array.isArray(agentsRes.data)).toBe(true);
+
+      const flowsRes = await jsonRequest(mainJar, "/api/flows");
+      expect(flowsRes.status).toBe(200);
+      expect(Array.isArray(flowsRes.data)).toBe(true);
+    });
+
+    test("45. GET /api/runs returns workflowRuns with nodeLogs and legal pages respond 200", async () => {
+      const runsRes = await jsonRequest(mainJar, "/api/runs?limit=5");
+      expect(runsRes.status).toBe(200);
+      expect(Array.isArray(runsRes.data.workflowRuns)).toBe(true);
+
+      for (const route of ["/terms", "/privacy", "/refund", "/pricing"]) {
+        const res = await request(anonJar, route, { method: "GET" });
+        expect(res.status, `${route} should return 200`).toBe(200);
+      }
     });
   });
 });

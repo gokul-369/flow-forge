@@ -260,9 +260,20 @@ test.describe.serial("FlowForge Browser E2E UI Suite", () => {
     await page.goto("/pricing");
     await expect(page.getByText(/Pro/i).first()).toBeVisible();
 
-    // Check /settings Billing section shows Pro active
+    // Check /settings Billing section shows Pro active, auto-renewal notice, legal links & info switch modal
     await page.goto("/settings");
     await expect(page.getByText(/Pro/i).first()).toBeVisible();
+    await expect(page.getByText(/automatically charged/i)).toBeVisible();
+    await expect(page.getByRole("link", { name: "Terms" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Privacy" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Refund Policy" })).toBeVisible();
+
+    const switchIntervalBtn = page.getByRole("button", { name: /Switch to Monthly/i });
+    if (await switchIntervalBtn.isVisible().catch(() => false)) {
+      await switchIntervalBtn.click();
+      await expect(page.getByText(/won't be double-charged/i)).toBeVisible();
+      await page.getByRole("button", { name: "Cancel" }).click();
+    }
   });
 
   test("7. Marketplace: search, categories, preview drawer Use Template (unblocked by Welcome tour)", async () => {
@@ -297,13 +308,20 @@ test.describe.serial("FlowForge Browser E2E UI Suite", () => {
   });
 
   test("8. Runs tabs, Settings profile/theme toggle, Help FAQ/ticket, Admin 403, Sign Out", async () => {
-    // Runs tabs
+    // Runs tabs & 30-day retention notice
     await page.goto("/runs");
     await expect(page.getByText(/Workflow Runs/i).first()).toBeVisible();
+    await expect(page.getByText(/older than 30 days are automatically deleted/i)).toBeVisible();
     const sandboxTab = page.getByRole("button", { name: /Sandbox/i }).first();
     if (await sandboxTab.isVisible().catch(() => false)) {
       await sandboxTab.click();
     }
+
+    // Legal pages render updated billing & retention policy copy
+    await page.goto("/terms");
+    await expect(page.getByText(/double-charged/i)).toBeVisible();
+    await page.goto("/privacy");
+    await expect(page.getByText(/older than 30 days are automatically deleted/i)).toBeVisible();
 
     // Settings profile & theme toggle
     await page.goto("/settings");
@@ -337,5 +355,7 @@ test.describe.serial("FlowForge Browser E2E UI Suite", () => {
     await signOutBtn.click();
     await page.waitForURL("**/login", { timeout: 15_000 });
     await expect(page).toHaveURL(/\/login/);
+    await expect(page.getByText(/Terms of Service/i).first()).toBeVisible();
+    await expect(page.getByText(/Privacy Policy/i).first()).toBeVisible();
   });
 });

@@ -35,6 +35,7 @@ export async function POST(req: NextRequest) {
 
     let verified = false;
     let revoked = false;
+    let paymentFailed = false;
     let canceling = false;
     let resolvedInterval: "monthly" | "yearly" =
       body.interval === "monthly" ? "monthly" : "yearly";
@@ -55,7 +56,8 @@ export async function POST(req: NextRequest) {
         const isEnded =
           sub?.status === "cancelled" ||
           sub?.status === "expired" ||
-          sub?.status === "failed";
+          sub?.status === "failed" ||
+          sub?.status === "on_hold";
         if (matchesUser && isActive) {
           verified = true;
           canceling = Boolean(sub?.cancel_at_next_billing_date);
@@ -63,7 +65,11 @@ export async function POST(req: NextRequest) {
           customerId = sub?.customer?.customer_id;
           subId = sub?.subscription_id || targetSubId;
           periodEnd = sub?.next_billing_date ? new Date(sub.next_billing_date) : null;
-        } else if (matchesUser && isEnded) {
+        } else if (
+          matchesUser &&
+          isEnded &&
+          (!dbRecord?.externalSubId || dbRecord.externalSubId === targetSubId)
+        ) {
           revoked = true;
         }
       }
@@ -91,7 +97,12 @@ export async function POST(req: NextRequest) {
           planCurrentPeriodEnd: true,
         },
       });
-      return NextResponse.json({ synced: true, downgraded: true, user: downgradedUser });
+      return NextResponse.json({
+        synced: true,
+        downgraded: true,
+        error: "Payment failed or subscription is inactive. Your Pro plan is not active.",
+        user: downgradedUser,
+      });
     }
 
     if (!verified && body.paymentId) {
@@ -108,6 +119,11 @@ export async function POST(req: NextRequest) {
           if (pay?.metadata?.interval === "monthly") resolvedInterval = "monthly";
           customerId = pay?.customer?.customer_id;
           subId = pay?.subscription_id || subId;
+        } else if (
+          matchesUser &&
+          (pay?.status === "failed" || pay?.status === "cancelled")
+        ) {
+          paymentFailed = true;
         }
       }
     }
@@ -116,8 +132,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           synced: false,
-          error:
-            "Payment is not confirmed yet. If you just paid, please refresh in a moment.",
+          failed: paymentFailed,
+          error: paymentFailed
+            ? "Payment failed or was canceled. Your plan has not been upgraded."
+            : "Payment is not confirmed yet. If you just paid, please refresh in a moment.",
         },
         { status: 400 }
       );
@@ -149,6 +167,26 @@ export async function POST(req: NextRequest) {
         planCurrentPeriodEnd: true,
       },
     });
+
+    // If this checkout replaced a previous subscription, cancel the old one so they aren't double-billed
+    if (
+      dbRecord?.externalSubId &&
+      subId &&
+      dbRecord.externalSubId !== subId &&
+      dbRecord.paymentProvider === "dodo"
+    ) {
+      await fetch(
+        `${dodoBase}/subscriptions/${encodeURIComponent(dbRecord.externalSubId)}`,
+        {
+          method: "PATCH",
+          headers: {
+            Authorization: `Bearer ${dodoKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ status: "cancelled" }),
+        }
+      ).catch(() => null);
+    }
 
     return NextResponse.json({ synced: true, user: updatedUser });
   }

@@ -433,19 +433,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   {user.name}
                 </div>
                 {user.authProvider === "google" || user.authProvider === "github" ? (
-                  <span className="mt-0.5 inline-flex items-center gap-1 rounded-full border border-zinc-200 bg-white px-1.5 py-0.5 text-[9px] font-semibold text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-200">
+                  <div className="mt-0.5 flex items-center gap-1 text-[10px] font-medium text-zinc-500 dark:text-zinc-400">
                     {user.authProvider === "google" ? (
                       <>
                         <GoogleIcon className="h-2.5 w-2.5 shrink-0" />
-                        Google SSO
+                        <span className="truncate">Google</span>
                       </>
                     ) : (
                       <>
                         <GitHubIcon className="h-2.5 w-2.5 shrink-0 fill-current" />
-                        GitHub SSO
+                        <span className="truncate">GitHub</span>
                       </>
                     )}
-                  </span>
+                  </div>
                 ) : (
                   <div className="truncate text-[9px] font-semibold uppercase tracking-wider text-zinc-400">
                     Creator

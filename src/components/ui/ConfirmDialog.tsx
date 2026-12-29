@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, X } from "lucide-react";
+import { AlertTriangle, HelpCircle, X } from "lucide-react";
 import { SpringModal } from "./SpringMotion";
 
 interface ConfirmDialogProps {
@@ -8,7 +8,7 @@ interface ConfirmDialogProps {
   title: string;
   description: string;
   confirmLabel?: string;
-  variant?: "danger" | "warning";
+  variant?: "danger" | "warning" | "info";
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -23,18 +23,25 @@ export function ConfirmDialog({
   onCancel,
 }: ConfirmDialogProps) {
   const isWarning = variant === "warning";
+  const isInfo = variant === "info";
   return (
     <SpringModal open={open} onClose={onCancel} maxWidth="max-w-md">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">
           <span
             className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${
-              isWarning
+              isInfo
+                ? "border-indigo-200 bg-indigo-50 text-indigo-600 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-400"
+                : isWarning
                 ? "border-amber-200 bg-amber-50 text-amber-600 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-400"
                 : "border-red-200 bg-red-50 text-red-600 dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-400"
             }`}
           >
-            <AlertTriangle className="h-5 w-5" />
+            {isInfo ? (
+              <HelpCircle className="h-5 w-5" />
+            ) : (
+              <AlertTriangle className="h-5 w-5" />
+            )}
           </span>
           <div>
             <h3 className="text-base font-semibold text-zinc-900 dark:text-white">{title}</h3>
@@ -67,7 +74,9 @@ export function ConfirmDialog({
             onCancel();
           }}
           className={`rounded-xl px-4 py-2 text-xs font-semibold text-white shadow-sm ${
-            isWarning
+            isInfo
+              ? "bg-indigo-600 hover:bg-indigo-700"
+              : isWarning
               ? "bg-amber-600 hover:bg-amber-700"
               : "bg-red-600 hover:bg-red-700"
           }`}

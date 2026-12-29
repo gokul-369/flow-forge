@@ -203,9 +203,17 @@ export function PricingSection({ showHeading = true }: { showHeading?: boolean }
       </div>
 
       <p className="mt-8 text-center text-xs text-[#52525b] dark:text-[#a1a1aa]">
-        Cancel anytime. Covered by our{" "}
+        Paid plans renew automatically at the selected interval until canceled. Covered by our{" "}
         <Link href="/refund" className="underline hover:text-[#18181b] dark:hover:text-[#f4f4f5]">
           7-day refund policy
+        </Link>
+        ,{" "}
+        <Link href="/terms" className="underline hover:text-[#18181b] dark:hover:text-[#f4f4f5]">
+          Terms of Service
+        </Link>
+        , and{" "}
+        <Link href="/privacy" className="underline hover:text-[#18181b] dark:hover:text-[#f4f4f5]">
+          Privacy Policy
         </Link>
         .
       </p>

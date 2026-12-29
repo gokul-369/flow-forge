@@ -893,6 +893,19 @@ function LoginScreenInner() {
             </animated.div>
           </div>
 
+          {/* Legal notice */}
+          <p className="mt-4 text-center text-[11px] leading-relaxed text-zinc-500 dark:text-zinc-400">
+            By continuing, you agree to our{" "}
+            <Link href="/terms" className="underline hover:text-zinc-800 dark:hover:text-zinc-200">
+              Terms of Service
+            </Link>{" "}
+            and{" "}
+            <Link href="/privacy" className="underline hover:text-zinc-800 dark:hover:text-zinc-200">
+              Privacy Policy
+            </Link>
+            .
+          </p>
+
           {/* Subtle bottom trust line */}
           <div className="mt-5 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 font-mono text-[10.5px] text-zinc-500 dark:text-zinc-400">
             <span>Visual DAG Canvas</span>

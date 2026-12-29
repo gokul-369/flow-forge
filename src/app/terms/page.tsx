@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { MarketingFooter, MarketingHeader } from "@/components/marketing/MarketingChrome";
 
@@ -44,7 +45,11 @@ export default function TermsPage() {
               3. Subscriptions &amp; Billing
             </h2>
             <p>
-              Paid plans renew automatically on the selected billing interval until canceled. You may cancel at any time prior to your next billing date. See our Refund Policy for eligibility details.
+              Paid Pro plans renew automatically on your saved card or payment method at the selected interval and amount ($6/month on Monthly or $60/year on Yearly) until canceled. When switching between Monthly and Yearly, remaining paid days carry over before the new interval is billed, and the previous subscription is canceled automatically so you are not double-charged. If a subscription ends or a renewal fails, your account returns to the Free plan; existing agents and workflows remain intact, though creating new items above Free limits requires renewing. See our{" "}
+              <Link href="/refund" className="text-indigo-600 underline hover:text-indigo-700 dark:text-indigo-400">
+                Refund Policy
+              </Link>{" "}
+              for eligibility details.
             </p>
           </section>
 

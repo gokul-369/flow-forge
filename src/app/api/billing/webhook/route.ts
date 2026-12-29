@@ -179,6 +179,27 @@ export async function POST(req: NextRequest) {
         (subStatus === "cancelled" || subStatus === "expired" || subStatus === "failed"));
 
     if (active || inactive) {
+      const newSubId: string | undefined = data?.subscription_id;
+      const replaceSubId: string | undefined =
+        typeof meta?.replace_subscription_id === "string" && meta.replace_subscription_id
+          ? meta.replace_subscription_id
+          : undefined;
+
+      // Ignore stale inactive events from a previous subscription that has already been replaced
+      if (!active && newSubId) {
+        const currentUser = await prisma.user.findFirst({
+          where: meta.user_id
+            ? { id: meta.user_id }
+            : data?.customer?.email
+            ? { email: data.customer.email }
+            : undefined,
+          select: { externalSubId: true },
+        });
+        if (currentUser?.externalSubId && currentUser.externalSubId !== newSubId) {
+          return NextResponse.json({ received: true, provider: "dodo", ignoredStaleSub: true });
+        }
+      }
+
       await applySubscriptionState({
         userId: meta.user_id,
         email: data?.customer?.email,
@@ -187,9 +208,30 @@ export async function POST(req: NextRequest) {
         interval: meta.interval || "yearly",
         status: active ? (data?.cancel_at_next_billing_date ? "canceling" : "active") : "canceled",
         customerId: data?.customer?.customer_id,
-        subId: data?.subscription_id,
+        subId: newSubId,
         periodEnd: data?.next_billing_date ? new Date(data.next_billing_date) : null,
       });
+
+      // Auto-cancel the old subscription once the replacement subscription activates
+      if (
+        active &&
+        replaceSubId &&
+        newSubId &&
+        replaceSubId !== newSubId &&
+        process.env.DODO_PAYMENTS_API_KEY
+      ) {
+        const dodoBase = (
+          process.env.DODO_PAYMENTS_BASE_URL || "https://live.dodopayments.com"
+        ).replace(/\/$/, "");
+        await fetch(`${dodoBase}/subscriptions/${encodeURIComponent(replaceSubId)}`, {
+          method: "PATCH",
+          headers: {
+            Authorization: `Bearer ${process.env.DODO_PAYMENTS_API_KEY}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ status: "cancelled" }),
+        }).catch(() => null);
+      }
     }
 
     return NextResponse.json({ received: true, provider: "dodo" });
