@@ -316,11 +316,14 @@ export function FlowCanvas() {
           targetHandle: e.targetHandle ?? undefined,
           label:
             e.label ??
-            (e.sourceHandle === "true" || e.sourceHandle === "false"
+            (e.sourceHandle === "true" || e.sourceHandle === "false" || e.sourceHandle === "error"
               ? e.sourceHandle
               : undefined),
           animated: true,
-          style: { stroke: "#52525b", strokeWidth: 2 },
+          style: {
+            stroke: e.sourceHandle === "error" ? "#f43f5e" : "#52525b",
+            strokeWidth: 2,
+          },
         }))
       );
     },
@@ -371,10 +374,15 @@ export function FlowCanvas() {
             ...connection,
             animated: true,
             label:
-              connection.sourceHandle === "true" || connection.sourceHandle === "false"
+              connection.sourceHandle === "true" ||
+              connection.sourceHandle === "false" ||
+              connection.sourceHandle === "error"
                 ? connection.sourceHandle
                 : undefined,
-            style: { stroke: "#52525b", strokeWidth: 2 },
+            style: {
+              stroke: connection.sourceHandle === "error" ? "#f43f5e" : "#52525b",
+              strokeWidth: 2,
+            },
           },
           eds
         )
@@ -396,9 +404,15 @@ export function FlowCanvas() {
             ? {
                 ...e,
                 label:
-                  newConnection.sourceHandle === "true" || newConnection.sourceHandle === "false"
+                  newConnection.sourceHandle === "true" ||
+                  newConnection.sourceHandle === "false" ||
+                  newConnection.sourceHandle === "error"
                     ? newConnection.sourceHandle
                     : e.label,
+                style: {
+                  stroke: newConnection.sourceHandle === "error" ? "#f43f5e" : "#52525b",
+                  strokeWidth: 2,
+                },
               }
             : e
         )
@@ -1525,6 +1539,26 @@ console.log(data.output);`;
                             ]}
                           />
                         )}
+                        {nodes.find((n) => n.id === selectedEdge.source)?.type === "tool" && (
+                          <CustomSelect
+                            label="Tool Outcome Branch"
+                            value={selectedEdge.sourceHandle === "error" ? "error" : "success"}
+                            onChange={(val) =>
+                              updateEdgeById(selectedEdge.id, {
+                                sourceHandle: val === "error" ? "error" : undefined,
+                                label: val === "error" ? "error" : undefined,
+                                style: {
+                                  stroke: val === "error" ? "#f43f5e" : "#52525b",
+                                  strokeWidth: 2,
+                                },
+                              })
+                            }
+                            options={[
+                              { value: "success", label: "Success (default)", sublabel: "When tool completes without error" },
+                              { value: "error", label: "On Error (fallback)", sublabel: "When tool fails or returns HTTP 4xx/5xx" },
+                            ]}
+                          />
+                        )}
                         <CustomSelect
                           label="To (Target Node)"
                           value={selectedEdge.target}
@@ -1634,8 +1668,8 @@ console.log(data.output);`;
                                 placeholder="Select a tool..."
                               />
                               {missingAuth && (
-                                <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/80 p-2.5 text-[11px] leading-relaxed text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
-                                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                                <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/80 p-3 text-xs leading-relaxed text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+                                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
                                   <div>
                                     <span className="font-semibold">Auth token not configured.</span>{" "}
                                     This tool needs an Authorization header or it may fail when executed.{" "}
@@ -1650,7 +1684,7 @@ console.log(data.output);`;
                               )}
                               <div className="space-y-1.5">
                                 <div className="flex items-center justify-between gap-2">
-                                  <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                                  <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                                     JSON Arguments Template
                                   </span>
                                   {schemaFields.length > 0 && (
@@ -1663,7 +1697,7 @@ console.log(data.output);`;
                                           ),
                                         })
                                       }
-                                      className="text-[10px] font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+                                      className="text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400"
                                     >
                                       Use schema template
                                     </button>
@@ -1679,27 +1713,27 @@ console.log(data.output);`;
                                 />
                               </div>
                               {schemaFields.length > 0 && (
-                                <div className="canvas-subcard space-y-1.5 rounded-xl p-2.5">
-                                  <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                                <div className="canvas-subcard space-y-2 rounded-xl p-3">
+                                  <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                                     Input Schema
                                   </div>
-                                  <div className="space-y-1">
+                                  <div className="space-y-2">
                                     {schemaFields.map((field) => (
                                       <div
                                         key={field.name}
-                                        className="text-[11px] leading-snug text-zinc-600 dark:text-zinc-300"
+                                        className="text-xs leading-snug text-zinc-600 dark:text-zinc-300"
                                       >
-                                        <code className="font-semibold text-zinc-900 dark:text-white">
+                                        <code className="text-[13px] font-semibold text-zinc-900 dark:text-white">
                                           {field.name}
                                         </code>
                                         {field.required && (
                                           <span className="ml-0.5 text-red-500">*</span>
                                         )}
-                                        <span className="ml-1.5 rounded bg-zinc-200/70 px-1 py-0.5 font-mono text-[9px] text-zinc-600 dark:bg-white/10 dark:text-zinc-300">
+                                        <span className="ml-1.5 rounded bg-zinc-200/70 px-1.5 py-0.5 font-mono text-[11px] text-zinc-600 dark:bg-white/10 dark:text-zinc-300">
                                           {field.type}
                                         </span>
                                         {field.description && (
-                                          <p className="mt-0.5 text-[10px] text-zinc-500 dark:text-zinc-400">
+                                          <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
                                             {field.description}
                                           </p>
                                         )}
@@ -1719,6 +1753,36 @@ console.log(data.output);`;
                             onChange={(val) => updateSelectedNodeData({ promptTemplate: val })}
                             mono
                           />
+                        )}
+                        {(selectedNode.type === "condition" || selectedNode.type === "tool") && (
+                          <div className="canvas-subcard space-y-2 rounded-xl p-3">
+                            <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                              Outgoing Dots
+                            </div>
+                            {selectedNode.type === "condition" ? (
+                              <div className="space-y-1.5 text-xs text-zinc-600 dark:text-zinc-300">
+                                <div className="flex items-center gap-2">
+                                  <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-500" />
+                                  <span>Top — runs when condition matches</span>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-amber-500" />
+                                  <span>Bottom — runs when condition fails</span>
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="space-y-1.5 text-xs text-zinc-600 dark:text-zinc-300">
+                                <div className="flex items-center gap-2">
+                                  <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-indigo-600" />
+                                  <span>Top — success path (default)</span>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-rose-500" />
+                                  <span>Bottom — optional error fallback</span>
+                                </div>
+                              </div>
+                            )}
+                          </div>
                         )}
                         <SpringCollapse open={Boolean(runtimeByNode[selectedNode.id])} unmountOnExit>
                           {runtimeByNode[selectedNode.id] && (

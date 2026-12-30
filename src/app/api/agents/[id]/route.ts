@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { maskAgentToolsForClient } from "@/lib/crypto";
 
 const updateAgentSchema = z.object({
   name: z.string().trim().min(1).max(120).optional(),
@@ -33,7 +34,7 @@ export async function GET(
   if (!agent) {
     return NextResponse.json({ error: "Agent not found" }, { status: 404 });
   }
-  return NextResponse.json(agent);
+  return NextResponse.json(maskAgentToolsForClient(agent));
 }
 
 export async function PATCH(
@@ -119,7 +120,7 @@ export async function PATCH(
     });
   });
 
-  return NextResponse.json(updated);
+  return NextResponse.json(maskAgentToolsForClient(updated));
 }
 
 export async function DELETE(

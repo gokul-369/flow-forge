@@ -4,6 +4,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { ensureSeeded } from "@/lib/seed";
 import { getCurrentUser } from "@/lib/auth";
+import { encryptToolConfig, maskToolForClient } from "@/lib/crypto";
 
 const createToolSchema = z.object({
   name: z
@@ -30,7 +31,7 @@ export async function GET() {
     where: { OR: [{ userId: null }, { userId: user.id }] },
     orderBy: { createdAt: "asc" },
   });
-  return NextResponse.json(tools);
+  return NextResponse.json(tools.map(maskToolForClient));
 }
 
 export async function POST(req: Request) {
@@ -57,10 +58,10 @@ export async function POST(req: Request) {
         description: parsed.data.description,
         type: parsed.data.type,
         parameters: parsed.data.parameters as object,
-        config: parsed.data.config as object,
+        config: encryptToolConfig(parsed.data.config) as object,
       },
     });
-    return NextResponse.json(created, { status: 201 });
+    return NextResponse.json(maskToolForClient(created), { status: 201 });
   } catch (err) {
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
       return NextResponse.json(

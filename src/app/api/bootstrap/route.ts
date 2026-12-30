@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 import { ensureSeeded } from "@/lib/seed";
 import { getCurrentUser } from "@/lib/auth";
 import { isAdminEmail } from "@/lib/admin";
-import { maskApiKey } from "@/lib/crypto";
+import { maskAgentToolsForClient, maskApiKey, maskToolForClient } from "@/lib/crypto";
 
 export async function GET() {
   const [, user] = await Promise.all([ensureSeeded(), getCurrentUser()]);
@@ -121,9 +121,9 @@ export async function GET() {
         ? user.planCurrentPeriodEnd.toISOString()
         : null,
     },
-    agents: agents.map(({ userId: _u, ...rest }) => rest),
+    agents: agents.map(({ userId: _u, ...rest }) => maskAgentToolsForClient(rest)),
     flows: flows.map(({ userId: _u, ...rest }) => rest),
-    tools: tools.map(({ userId: _u, ...rest }) => rest),
+    tools: tools.map(({ userId: _u, ...rest }) => maskToolForClient(rest)),
     integrations: integrations.map(({ userId: _u, apiKey, ...rest }) => ({
       ...rest,
       apiKeyMasked: maskApiKey(apiKey),

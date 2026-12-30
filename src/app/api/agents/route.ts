@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { ensureSeeded } from "@/lib/seed";
 import { getCurrentUser } from "@/lib/auth";
+import { maskAgentToolsForClient } from "@/lib/crypto";
 import { getPlanLimits } from "@/lib/plans";
 
 const createAgentSchema = z.object({
@@ -30,7 +31,7 @@ export async function GET() {
     },
     orderBy: { updatedAt: "desc" },
   });
-  return NextResponse.json(agents);
+  return NextResponse.json(agents.map(maskAgentToolsForClient));
 }
 
 export async function POST(req: Request) {
@@ -116,5 +117,5 @@ export async function POST(req: Request) {
     },
   });
 
-  return NextResponse.json(created, { status: 201 });
+  return NextResponse.json(maskAgentToolsForClient(created), { status: 201 });
 }

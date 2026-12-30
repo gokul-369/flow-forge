@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { maskAgentToolsForClient, maskToolForClient } from "@/lib/crypto";
 
 const templateRequestSchema = z.object({
   templateId: z.enum(["code-review", "triage-router"]).default("code-review"),
@@ -265,7 +266,11 @@ export async function POST(req: Request) {
   });
 
   return NextResponse.json(
-    { workflow, createdAgents: [reviewer], createdTools },
+    {
+      workflow,
+      createdAgents: [maskAgentToolsForClient(reviewer)],
+      createdTools: createdTools.map(maskToolForClient),
+    },
     { status: 201 }
   );
 }

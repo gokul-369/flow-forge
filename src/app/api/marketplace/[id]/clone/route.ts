@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { sanitizeToolConfig } from "@/lib/marketplace";
+import { maskAgentToolsForClient, maskToolForClient } from "@/lib/crypto";
 import type { FlowNode } from "@/lib/types";
 
 function allocateUniqueToolName(baseName: string, usedNames: Set<string>): string {
@@ -223,8 +224,8 @@ export async function POST(
     const { userId: _u, ...flowRest } = clonedFlow;
       return {
         flow: flowRest,
-        agents: createdAgents,
-        tools: returnedTools,
+        agents: createdAgents.map(maskAgentToolsForClient),
+        tools: returnedTools.map(maskToolForClient),
       };
     },
     { maxWait: 10000, timeout: 25000 }

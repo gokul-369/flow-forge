@@ -75,3 +75,159 @@ export function maskApiKey(stored: string): string {
     return "••••";
   }
 }
+
+const SENSITIVE_TOOL_KEY_PATTERN =
+  /^(authorization|x-api-key|api[-_]?key|token|secret|bearer|cookie|password|credential|proxy-authorization)$/i;
+
+function isRecord(val: unknown): val is Record<string, unknown> {
+  return Boolean(val) && typeof val === "object" && !Array.isArray(val);
+}
+
+function getHeaderValueCaseInsensitive(
+  headers: Record<string, unknown> | undefined,
+  key: string
+): unknown {
+  if (!headers) return undefined;
+  if (key in headers) return headers[key];
+  const lower = key.toLowerCase();
+  const match = Object.keys(headers).find((k) => k.toLowerCase() === lower);
+  return match ? headers[match] : undefined;
+}
+
+/**
+ * Encrypts sensitive header and credential fields in a tool's config before saving to DB.
+ * If a submitted value is masked (contains "••••"), the corresponding value from
+ * existingConfig is preserved encrypted so edits to other fields don't wipe secrets.
+ */
+export function encryptToolConfig(
+  config: unknown,
+  existingConfig?: unknown
+): Record<string, unknown> {
+  if (!isRecord(config)) return {};
+  const existing = isRecord(existingConfig) ? existingConfig : undefined;
+  const existingHeaders = isRecord(existing?.headers) ? existing.headers : undefined;
+  const result: Record<string, unknown> = { ...config };
+
+  for (const [key, val] of Object.entries(result)) {
+    if (key === "headers" && isRecord(val)) {
+      const nextHeaders: Record<string, unknown> = {};
+      for (const [hKey, hVal] of Object.entries(val)) {
+        if (!SENSITIVE_TOOL_KEY_PATTERN.test(hKey) || typeof hVal !== "string") {
+          nextHeaders[hKey] = hVal;
+          continue;
+        }
+        const trimmed = hVal.trim();
+        if (!trimmed) continue;
+        if (trimmed.includes("••••")) {
+          const prev = getHeaderValueCaseInsensitive(existingHeaders, hKey);
+          if (typeof prev === "string" && prev.trim()) {
+            nextHeaders[hKey] = encryptSecret(prev.trim());
+          }
+          continue;
+        }
+        if (trimmed.startsWith("<REPLACE_WITH_")) {
+          nextHeaders[hKey] = trimmed;
+          continue;
+        }
+        nextHeaders[hKey] = encryptSecret(trimmed);
+      }
+      result.headers = nextHeaders;
+      continue;
+    }
+
+    if (SENSITIVE_TOOL_KEY_PATTERN.test(key) && typeof val === "string") {
+      const trimmed = val.trim();
+      if (!trimmed) {
+        delete result[key];
+      } else if (trimmed.includes("••••")) {
+        const prev = existing?.[key];
+        if (typeof prev === "string" && prev.trim()) {
+          result[key] = encryptSecret(prev.trim());
+        } else {
+          delete result[key];
+        }
+      } else if (trimmed.startsWith("<REPLACE_WITH_")) {
+        result[key] = trimmed;
+      } else {
+        result[key] = encryptSecret(trimmed);
+      }
+    }
+  }
+
+  return result;
+}
+
+/**
+ * Decrypts sensitive header and credential fields in a tool's config for server-side execution.
+ * Legacy plaintext values pass through unchanged.
+ */
+export function decryptToolConfig(config: unknown): Record<string, unknown> {
+  if (!isRecord(config)) return {};
+  const result: Record<string, unknown> = { ...config };
+
+  for (const [key, val] of Object.entries(result)) {
+    if (key === "headers" && isRecord(val)) {
+      const nextHeaders: Record<string, unknown> = {};
+      for (const [hKey, hVal] of Object.entries(val)) {
+        if (SENSITIVE_TOOL_KEY_PATTERN.test(hKey) && typeof hVal === "string" && hVal) {
+          nextHeaders[hKey] = decryptSecret(hVal);
+        } else {
+          nextHeaders[hKey] = hVal;
+        }
+      }
+      result.headers = nextHeaders;
+      continue;
+    }
+
+    if (SENSITIVE_TOOL_KEY_PATTERN.test(key) && typeof val === "string" && val) {
+      result[key] = decryptSecret(val);
+    }
+  }
+
+  return result;
+}
+
+/**
+ * Returns a copy of a tool record with sensitive config/header values masked for client responses.
+ */
+export function maskToolForClient<T extends { config?: unknown }>(tool: T): T {
+  if (!isRecord(tool.config)) return tool;
+  const maskedConfig: Record<string, unknown> = { ...tool.config };
+
+  for (const [key, val] of Object.entries(maskedConfig)) {
+    if (key === "headers" && isRecord(val)) {
+      const nextHeaders: Record<string, unknown> = {};
+      for (const [hKey, hVal] of Object.entries(val)) {
+        if (SENSITIVE_TOOL_KEY_PATTERN.test(hKey) && typeof hVal === "string" && hVal) {
+          nextHeaders[hKey] = hVal.startsWith("<REPLACE_WITH_") ? hVal : maskApiKey(hVal);
+        } else {
+          nextHeaders[hKey] = hVal;
+        }
+      }
+      maskedConfig.headers = nextHeaders;
+      continue;
+    }
+
+    if (SENSITIVE_TOOL_KEY_PATTERN.test(key) && typeof val === "string" && val) {
+      maskedConfig[key] = val.startsWith("<REPLACE_WITH_") ? val : maskApiKey(val);
+    }
+  }
+
+  return { ...tool, config: maskedConfig };
+}
+
+/**
+ * Helper to mask nested agent.tools[].tool entries before sending an agent record to the client.
+ */
+export function maskAgentToolsForClient<
+  T extends { tools?: Array<{ tool: { config?: unknown } }> }
+>(agent: T): T {
+  if (!Array.isArray(agent.tools)) return agent;
+  return {
+    ...agent,
+    tools: agent.tools.map((entry) => ({
+      ...entry,
+      tool: maskToolForClient(entry.tool),
+    })),
+  };
+}

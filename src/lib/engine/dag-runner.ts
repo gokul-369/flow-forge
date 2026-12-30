@@ -25,7 +25,16 @@ function resolvePath(root: unknown, parts: string[]): unknown {
   return cur;
 }
 
-function formatInterpolatedValue(val: unknown, jsonEscape: boolean): string {
+function formatInterpolatedValue(
+  val: unknown,
+  jsonEscape: boolean,
+  isUnquotedJsonSlot = false
+): string {
+  if (isUnquotedJsonSlot) {
+    if (val === undefined || val === null) return "null";
+    if (typeof val !== "string") return JSON.stringify(val);
+    return JSON.stringify(val);
+  }
   const str = typeof val === "string" ? val : JSON.stringify(val);
   if (!jsonEscape) return str;
   return JSON.stringify(str).slice(1, -1);
@@ -37,24 +46,33 @@ function interpolateTemplate(
   rawInput: string,
   jsonEscape = false
 ): string {
-  return template.replace(/\{\{([^}]+)\}\}/g, (_, expr: string) => {
-    const key = expr.trim();
-    if (key === "input") return formatInterpolatedValue(rawInput, jsonEscape);
-    if (key.startsWith("input.")) {
-      const sub = resolvePath(rawInput, key.slice("input.".length).split("."));
-      if (sub === undefined) return "";
-      return formatInterpolatedValue(sub, jsonEscape);
+  return template.replace(
+    /\{\{([^}]+)\}\}/g,
+    (fullMatch, expr: string, offset: number) => {
+      const key = expr.trim();
+      const prevChar = offset > 0 ? template[offset - 1] : "";
+      const nextChar = template[offset + fullMatch.length] ?? "";
+      const isUnquotedJsonSlot = jsonEscape && prevChar !== '"' && nextChar !== '"';
+
+      if (key === "input") {
+        return formatInterpolatedValue(rawInput, jsonEscape, isUnquotedJsonSlot);
+      }
+      if (key.startsWith("input.")) {
+        const sub = resolvePath(rawInput, key.slice("input.".length).split("."));
+        if (sub === undefined) return isUnquotedJsonSlot ? "null" : "";
+        return formatInterpolatedValue(sub, jsonEscape, isUnquotedJsonSlot);
+      }
+      const [nodeId, ...rest] = key.split(".");
+      const val = outputs[nodeId];
+      if (val === undefined) return isUnquotedJsonSlot ? "null" : "";
+      if (rest.length === 0 || (rest.length === 1 && rest[0] === "output")) {
+        return formatInterpolatedValue(val, jsonEscape, isUnquotedJsonSlot);
+      }
+      const sub = resolvePath(val, rest);
+      if (sub === undefined) return isUnquotedJsonSlot ? "null" : "";
+      return formatInterpolatedValue(sub, jsonEscape, isUnquotedJsonSlot);
     }
-    const [nodeId, ...rest] = key.split(".");
-    const val = outputs[nodeId];
-    if (val === undefined) return "";
-    if (rest.length === 0 || (rest.length === 1 && rest[0] === "output")) {
-      return formatInterpolatedValue(val, jsonEscape);
-    }
-    const sub = resolvePath(val, rest);
-    if (sub === undefined) return "";
-    return formatInterpolatedValue(sub, jsonEscape);
-  });
+  );
 }
 
 function evaluateCondition(expr: string | undefined, value: string): boolean {
@@ -330,15 +348,41 @@ export async function executeWorkflowDag(params: {
               resObj.data && typeof resObj.data === "object"
                 ? (resObj.data as Record<string, unknown>)
                 : null;
-            const detail =
-              (dataObj && typeof dataObj.message === "string" && dataObj.message) ||
-              (dataObj && typeof dataObj.error === "string" && dataObj.error) ||
-              (typeof resObj.data === "string" && resObj.data.slice(0, 200)) ||
+            const rawErrors =
+              dataObj && Array.isArray(dataObj.errors) ? dataObj.errors : [];
+            const errorItems = rawErrors
+              .map((entry) => {
+                if (typeof entry === "string") return entry.trim();
+                if (entry && typeof entry === "object") {
+                  const obj = entry as Record<string, unknown>;
+                  if (typeof obj.message === "string" && obj.message.trim()) {
+                    return obj.message.trim();
+                  }
+                  const parts = [obj.resource, obj.field, obj.code]
+                    .filter((v): v is string => typeof v === "string" && Boolean(v.trim()));
+                  return parts.length > 0 ? parts.join(" ") : JSON.stringify(entry);
+                }
+                return "";
+              })
+              .filter(Boolean);
+            const primary =
+              (dataObj && typeof dataObj.message === "string" && dataObj.message.trim()) ||
+              (dataObj && typeof dataObj.error === "string" && dataObj.error.trim()) ||
+              (dataObj && typeof dataObj.error_description === "string" && dataObj.error_description.trim()) ||
+              (dataObj && typeof dataObj.detail === "string" && dataObj.detail.trim()) ||
+              (typeof resObj.data === "string" && resObj.data.trim().slice(0, 300)) ||
               `Request failed with status ${resObj.status}`;
+            const detail =
+              errorItems.length > 0 ? `${primary} — ${errorItems.join("; ")}` : primary;
             throw new Error(`HTTP ${resObj.status}: ${detail}`);
           }
         }
         nodeOutput = exec.result;
+        const outgoing = outgoingEdges.get(node.id) ?? [];
+        for (const edge of outgoing) {
+          const handle = (edge.sourceHandle || edge.label || "").toLowerCase();
+          if (handle === "error") skippedEdgeIds.add(edge.id);
+        }
       } else if (node.type === "output") {
         const trimmedTpl = (node.data.promptTemplate ?? "").trim();
         const rendered = trimmedTpl
@@ -403,6 +447,27 @@ export async function executeWorkflowDag(params: {
         },
       });
       params.emit({ type: "node:error", nodeId: node.id, error: message });
+
+      if (node.type === "tool") {
+        const outgoing = outgoingEdges.get(node.id) ?? [];
+        const errorEdges = outgoing.filter(
+          (edge) => (edge.sourceHandle || edge.label || "").toLowerCase() === "error"
+        );
+        if (errorEdges.length > 0) {
+          outputs[node.id] = {
+            ...(nodeOutput && typeof nodeOutput === "object"
+              ? (nodeOutput as Record<string, unknown>)
+              : {}),
+            error: message,
+          };
+          for (const edge of outgoing) {
+            const handle = (edge.sourceHandle || edge.label || "").toLowerCase();
+            if (handle !== "error") skippedEdgeIds.add(edge.id);
+          }
+          return;
+        }
+      }
+
       throw nodeErr;
     }
   };

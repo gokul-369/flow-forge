@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { encryptToolConfig, maskToolForClient } from "@/lib/crypto";
 
 const updateToolSchema = z.object({
   name: z
@@ -46,10 +47,12 @@ export async function PATCH(
         name: parsed.data.name ?? existing.name,
         description: parsed.data.description ?? existing.description,
         parameters: (parsed.data.parameters ?? existing.parameters) as object,
-        config: (parsed.data.config ?? existing.config) as object,
+        config: (parsed.data.config !== undefined
+          ? encryptToolConfig(parsed.data.config, existing.config)
+          : existing.config) as object,
       },
     });
-    return NextResponse.json(updated);
+    return NextResponse.json(maskToolForClient(updated));
   } catch (err) {
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
       return NextResponse.json(

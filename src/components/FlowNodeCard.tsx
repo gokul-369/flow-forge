@@ -192,7 +192,7 @@ export function FlowNodeCard({ data, selected }: NodeProps) {
           <Handle
             type="source"
             id="true"
-            title="True branch"
+            aria-label="True branch"
             position={Position.Right}
             style={{ top: "35%" }}
             className="!h-3.5 !w-3.5 !border-2 !border-white !bg-emerald-500 dark:!border-[#181920]"
@@ -200,16 +200,35 @@ export function FlowNodeCard({ data, selected }: NodeProps) {
           <Handle
             type="source"
             id="false"
-            title="False branch"
+            aria-label="False branch"
             position={Position.Right}
             style={{ top: "70%" }}
             className="!h-3.5 !w-3.5 !border-2 !border-white !bg-amber-500 dark:!border-[#181920]"
+          />
+        </>
+      ) : nodeType === "tool" ? (
+        <>
+          <Handle
+            type="source"
+            aria-label="Success path"
+            position={Position.Right}
+            style={{ top: "35%" }}
+            className="!h-3.5 !w-3.5 !border-2 !border-white !bg-indigo-600 dark:!border-[#181920]"
+          />
+          <Handle
+            type="source"
+            id="error"
+            aria-label="On error fallback path"
+            position={Position.Right}
+            style={{ top: "70%" }}
+            className="!h-3.5 !w-3.5 !border-2 !border-white !bg-rose-500 dark:!border-[#181920]"
           />
         </>
       ) : (
         nodeType !== "output" && (
           <Handle
             type="source"
+            aria-label="Next step"
             position={Position.Right}
             className="!h-3.5 !w-3.5 !border-2 !border-white !bg-indigo-600 dark:!border-[#181920]"
           />

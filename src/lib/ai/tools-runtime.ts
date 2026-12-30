@@ -1,6 +1,7 @@
 import dns from "node:dns/promises";
 import net from "node:net";
 import type { Tool } from "@prisma/client";
+import { decryptToolConfig } from "@/lib/crypto";
 
 function isBlockedIpv4(ip: string): boolean {
   const parts = ip.split(".").map(Number);
@@ -173,7 +174,7 @@ export async function executeTool(
     }
 
     if (tool.type === "HTTP_WEBHOOK") {
-      const cfg = (tool.config ?? {}) as {
+      const cfg = decryptToolConfig(tool.config) as {
         url?: string;
         method?: string;
         headers?: Record<string, string>;
@@ -256,7 +257,7 @@ export async function executeTool(
     }
 
     if (tool.type === "MCP_SERVER") {
-      const cfg = (tool.config ?? {}) as {
+      const cfg = decryptToolConfig(tool.config) as {
         url?: string;
         toolName?: string;
         headers?: Record<string, string>;
