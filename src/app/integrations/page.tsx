@@ -145,6 +145,8 @@ export default function IntegrationsPage() {
   const [toolUrl, setToolUrl] = useState("");
   const [toolMethod, setToolMethod] = useState("POST");
   const [toolAuthHeader, setToolAuthHeader] = useState("");
+  const [toolCustomHeaders, setToolCustomHeaders] = useState<Array<{ key: string; value: string }>>([]);
+  const [selectedConnectorLabel, setSelectedConnectorLabel] = useState<string | null>(null);
   const [toolParams, setToolParams] = useState(
     '{\n  "type": "object",\n  "properties": {\n    "query": { "type": "string", "description": "Input query" }\n  },\n  "required": ["query"]\n}'
   );
@@ -164,12 +166,23 @@ export default function IntegrationsPage() {
     setModelSource("curated");
   }
 
+  function applyConnectorAction(
+    tile: (typeof APP_CONNECTOR_TILES)[number],
+    action: (typeof APP_CONNECTOR_TILES)[number]["actions"][number]
+  ) {
+    setSelectedConnectorLabel(tile.label);
+    setToolName(action.toolName);
+    setToolDesc(action.toolDesc);
+    setToolMethod(action.method);
+    setToolUrl(action.url);
+    setToolCustomHeaders(
+      action.defaultHeaders ? action.defaultHeaders.map((h) => ({ ...h })) : []
+    );
+    setToolParams(action.params);
+  }
+
   function applyConnectorTile(tile: (typeof APP_CONNECTOR_TILES)[number]) {
-    setToolName(tile.toolName);
-    setToolDesc(tile.toolDesc);
-    setToolMethod(tile.method);
-    setToolUrl(tile.url);
-    setToolParams(tile.params);
+    applyConnectorAction(tile, tile.actions[0]);
   }
 
   async function handleFetchModelsFromKey() {
@@ -289,6 +302,8 @@ export default function IntegrationsPage() {
     setToolMethod("POST");
     setToolUrl("");
     setToolAuthHeader("");
+    setToolCustomHeaders([]);
+    setSelectedConnectorLabel(null);
     setToolParams(
       '{\n  "type": "object",\n  "properties": {\n    "query": { "type": "string", "description": "Input query" }\n  },\n  "required": ["query"]\n}'
     );
@@ -317,6 +332,11 @@ export default function IntegrationsPage() {
     setToolMethod((cfg.method ?? "POST").toUpperCase());
     setToolUrl(cfg.url ?? "");
     setToolAuthHeader(cfg.headers?.Authorization ?? cfg.headers?.authorization ?? "");
+    setToolCustomHeaders(
+      Object.entries(cfg.headers ?? {})
+        .filter(([k]) => k.toLowerCase() !== "authorization")
+        .map(([key, value]) => ({ key, value: String(value ?? "") }))
+    );
     setToolParams(JSON.stringify(tool.parameters ?? { type: "object", properties: {} }, null, 2));
   }
 
@@ -363,15 +383,17 @@ export default function IntegrationsPage() {
 
     setAddingTool(true);
     try {
-      const existingTool = editingToolId ? tools.find((t) => t.id === editingToolId) : null;
-      const existingHeaders =
-        ((existingTool?.config as { headers?: Record<string, string> } | undefined)?.headers) ?? {};
-      const nextHeaders = { ...existingHeaders };
+      const nextHeaders: Record<string, string> = {};
       const rawAuth = toolAuthHeader.trim();
       if (rawAuth) {
         nextHeaders.Authorization = rawAuth.includes(" ") ? rawAuth : `Bearer ${rawAuth}`;
-      } else {
-        delete nextHeaders.Authorization;
+      }
+      for (const row of toolCustomHeaders) {
+        const k = row.key.trim();
+        const v = row.value.trim();
+        if (k && v && k.toLowerCase() !== "authorization") {
+          nextHeaders[k] = v;
+        }
       }
 
       const payload = {
@@ -463,14 +485,14 @@ export default function IntegrationsPage() {
   });
 
   return (
-    <SpringFadeIn className="mx-auto w-full max-w-6xl px-6 py-8">
+    <SpringFadeIn className="mx-auto w-full max-w-[1600px] px-6 py-8 lg:px-8">
       {/* Header + Sliding Spring Tabs */}
       <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="font-display text-2xl font-semibold tracking-tight text-zinc-900 dark:text-white">
+          <h1 className="font-display text-3xl font-semibold tracking-tight text-zinc-900 dark:text-white">
             Integrations &amp; Tools
           </h1>
-          <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+          <p className="mt-1 text-[15px] text-zinc-500 dark:text-zinc-400">
             Manage LLM providers, webhook app connectors, and remote MCP servers separately.
           </p>
         </div>
@@ -530,7 +552,7 @@ export default function IntegrationsPage() {
           >
             {tab === "providers" ? (
               <div className="grid gap-6 lg:grid-cols-12">
-          <div className="space-y-3 lg:col-span-5">
+          <div className="space-y-3 lg:col-span-4">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
               Connected Providers
             </h2>
@@ -543,7 +565,7 @@ export default function IntegrationsPage() {
               className="space-y-3"
               renderSkeleton={() => <Skeleton className="h-20 w-full rounded-2xl" />}
               emptyState={
-                <div className="rounded-2xl border border-dashed border-[#E4E2DA] p-6 text-center text-xs text-zinc-400 dark:border-[#2C2C38]">
+                <div className="rounded-2xl border border-dashed border-[var(--card-border)] p-6 text-center text-xs text-zinc-400">
                   No providers connected yet.
                 </div>
               }
@@ -590,7 +612,7 @@ export default function IntegrationsPage() {
                         onClick={() => handleSetDefault(item.id)}
                         disabled={settingDefaultId === item.id}
                         aria-label={`Set ${item.name} as default provider`}
-                        className="rounded-lg border border-[#E4E2DA] px-2.5 py-1.5 text-xs text-zinc-600 hover:bg-zinc-100 disabled:opacity-50 dark:border-[#2C2C38] dark:text-zinc-300 dark:hover:bg-[#22222C]"
+                        className="rounded-lg border border-[var(--card-border)] px-2.5 py-1.5 text-xs text-zinc-600 hover:bg-zinc-100 disabled:opacity-50 dark:text-zinc-300 dark:hover:bg-[var(--card-subtle)]"
                         title="Set as default"
                       >
                         {settingDefaultId === item.id ? (
@@ -605,7 +627,7 @@ export default function IntegrationsPage() {
                       onClick={() => setDeleteIntegrationTarget(item)}
                       disabled={deletingIntegrationId === item.id}
                       aria-label={`Delete ${item.name}`}
-                      className="rounded-lg border border-[#E4E2DA] p-1.5 text-zinc-400 hover:border-red-300 hover:bg-red-50 hover:text-red-600 disabled:opacity-50 dark:border-[#2C2C38] dark:hover:bg-red-950/30 dark:hover:text-red-400"
+                      className="rounded-lg border border-[var(--card-border)] p-1.5 text-zinc-400 hover:border-red-300 hover:bg-red-50 hover:text-red-600 disabled:opacity-50 dark:hover:bg-red-950/30 dark:hover:text-red-400"
                       title="Delete"
                     >
                       {deletingIntegrationId === item.id ? (
@@ -622,9 +644,9 @@ export default function IntegrationsPage() {
 
           <form
             onSubmit={handleAddIntegration}
-            className="canvas-card space-y-5 rounded-2xl p-6 lg:col-span-7"
+            className="canvas-card space-y-5 rounded-2xl p-6 lg:col-span-8"
           >
-            <div>
+            <div className="border-b border-[var(--card-border)] pb-4">
               <h2 className="text-base font-semibold text-zinc-900 dark:text-white">Connect New Provider</h2>
               <p className="text-xs text-zinc-500 dark:text-zinc-400">
                 Select a provider tile, paste your API key, and fetch live models.
@@ -642,7 +664,7 @@ export default function IntegrationsPage() {
                     className={`flex flex-col items-start gap-2.5 rounded-xl border p-3.5 text-left transition-all ${
                       active
                         ? "border-indigo-600 bg-indigo-50/60 dark:border-indigo-500 dark:bg-indigo-500/10"
-                        : "border-[#E4E2DA] bg-white hover:border-indigo-400 dark:border-[#2C2C38] dark:bg-[#14141A] dark:hover:border-indigo-500/60"
+                        : "border-[var(--card-border)] bg-[var(--card-bg)] hover:border-indigo-400 dark:hover:border-indigo-500/60"
                     }`}
                   >
                     <span className="canvas-subcard flex h-9 w-9 items-center justify-center rounded-lg">
@@ -765,7 +787,7 @@ export default function IntegrationsPage() {
         </div>
       ) : (
         <div className="grid gap-6 lg:grid-cols-12">
-          <div className="space-y-3 lg:col-span-5">
+          <div className="space-y-3 lg:col-span-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                 {activeTab === "mcp"
@@ -813,7 +835,7 @@ export default function IntegrationsPage() {
               className="space-y-3"
               renderSkeleton={() => <Skeleton className="h-20 w-full rounded-2xl" />}
               emptyState={
-                <div className="rounded-2xl border border-dashed border-[#E4E2DA] p-6 text-center text-xs text-zinc-400 dark:border-[#2C2C38]">
+                <div className="rounded-2xl border border-dashed border-[var(--card-border)] p-6 text-center text-xs text-zinc-400">
                   No tools match your search.
                 </div>
               }
@@ -897,7 +919,7 @@ export default function IntegrationsPage() {
                             setDeleteToolTarget(t);
                           }}
                           disabled={deletingToolId === t.id}
-                          className="rounded-lg border border-[#E4E2DA] p-1.5 text-zinc-400 hover:border-red-300 hover:bg-red-50 hover:text-red-600 disabled:opacity-50 dark:border-[#2C2C38] dark:hover:bg-red-950/30 dark:hover:text-red-400"
+                          className="rounded-lg border border-[var(--card-border)] p-1.5 text-zinc-400 hover:border-red-300 hover:bg-red-50 hover:text-red-600 disabled:opacity-50 dark:hover:bg-red-950/30 dark:hover:text-red-400"
                         >
                           {deletingToolId === t.id ? (
                             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -916,9 +938,9 @@ export default function IntegrationsPage() {
           <form
             ref={toolFormRef}
             onSubmit={handleAddTool}
-            className="canvas-card space-y-4 rounded-2xl p-6 lg:col-span-7"
+            className="canvas-card space-y-4 rounded-2xl p-6 lg:col-span-8"
           >
-            <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--card-border)] pb-4">
               <div>
                 <h2 className="text-base font-semibold text-zinc-900 dark:text-white">
                   {editingToolId
@@ -946,56 +968,54 @@ export default function IntegrationsPage() {
 
             <SpringCollapse open={!editingToolId}>
               {toolType === "HTTP_WEBHOOK" && (
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-              <button
-                type="button"
-                onClick={() => {
-                  setToolName("");
-                  setToolDesc("");
-                  setToolMethod("POST");
-                  setToolUrl("");
-                  setToolAuthHeader("");
-                  setToolParams(
-                    '{\n  "type": "object",\n  "properties": {\n    "query": { "type": "string", "description": "Input query" }\n  },\n  "required": ["query"]\n}'
-                  );
-                }}
-                className={`flex items-center gap-2.5 rounded-xl border border-dashed p-3 text-left transition-all ${
-                  toolName === ""
-                    ? "border-indigo-600 bg-indigo-50/60 dark:border-indigo-500 dark:bg-indigo-500/10"
-                    : "border-[#E4E2DA] bg-white hover:border-indigo-400 dark:border-[#2C2C38] dark:bg-[#14141A]"
-                }`}
-              >
-                <span className="canvas-subcard flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-indigo-600 dark:text-indigo-400">
-                  <Plus className="h-4 w-4" />
-                </span>
-                <div className="min-w-0">
-                  <div className="truncate text-xs font-semibold text-zinc-900 dark:text-white">
-                    Custom Tool
+              <div className="space-y-4">
+                <div>
+                  <div className="mb-2.5 flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                      1. Choose App
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedConnectorLabel(null);
+                        setToolName("");
+                        setToolDesc("");
+                        setToolMethod("POST");
+                        setToolUrl("");
+                        setToolAuthHeader("");
+                        setToolCustomHeaders([]);
+                        setToolParams(
+                          '{\n  "type": "object",\n  "properties": {\n    "query": { "type": "string", "description": "Input query" }\n  },\n  "required": ["query"]\n}'
+                        );
+                      }}
+                      className={`inline-flex cursor-pointer items-center gap-1 rounded-lg border border-dashed px-2.5 py-1 text-[11px] font-medium transition-all ${
+                        !selectedConnectorLabel && toolName === ""
+                          ? "border-indigo-600 bg-indigo-50 text-indigo-700 dark:border-indigo-500 dark:bg-indigo-500/15 dark:text-indigo-300"
+                          : "border-[var(--card-border)] bg-[var(--card-bg)] text-zinc-600 hover:border-indigo-400 hover:text-indigo-600 dark:text-zinc-400 dark:hover:border-indigo-500/60 dark:hover:text-indigo-300"
+                      }`}
+                    >
+                      <Plus className="h-3 w-3" />
+                      Blank Custom Tool
+                    </button>
                   </div>
-                  <div className="truncate text-[10px] text-zinc-500 dark:text-zinc-400">
-                    Any REST API
-                  </div>
-                </div>
-              </button>
+                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
               {APP_CONNECTOR_TILES.map((tile) => {
-                const active = toolName === tile.toolName;
-                const isConfigured = tools.some(
-                  (t) =>
-                    t.name === tile.toolName ||
-                    (tile.label === "GitHub" &&
-                      (t.name === "fetch_github_pr_diff" || t.name === "submit_github_pr_review"))
-                );
+                const active = selectedConnectorLabel === tile.label;
+                const configuredCount = tools.filter((t) =>
+                  tile.actions.some((a) => a.toolName === t.name)
+                ).length;
+                const isConfigured = configuredCount > 0;
                 return (
                   <button
                     type="button"
                     key={tile.label}
                     onClick={() => applyConnectorTile(tile)}
-                    className={`flex items-center gap-2.5 rounded-xl border p-3 text-left transition-all ${
+                    className={`flex cursor-pointer items-center gap-2.5 rounded-xl border p-3 text-left transition-all ${
                       active
                         ? "border-indigo-600 bg-indigo-50/60 opacity-100 dark:border-indigo-500 dark:bg-indigo-500/10"
                         : isConfigured
-                          ? "border-[#E4E2DA] bg-white opacity-100 hover:border-indigo-400 dark:border-[#2C2C38] dark:bg-[#14141A] dark:hover:border-indigo-500/60"
-                          : "border-[#E4E2DA] bg-white/60 opacity-60 hover:border-indigo-400 hover:opacity-100 dark:border-[#2C2C38] dark:bg-[#14141A]/60 dark:hover:border-indigo-500/60"
+                          ? "border-[var(--card-border)] bg-[var(--card-bg)] opacity-100 hover:border-indigo-400 dark:hover:border-indigo-500/60"
+                          : "border-[var(--card-border)] bg-[var(--card-bg)]/60 opacity-70 hover:border-indigo-400 hover:opacity-100 dark:hover:border-indigo-500/60"
                     }`}
                   >
                     <span className="canvas-subcard flex h-8 w-8 shrink-0 items-center justify-center rounded-lg p-1.5">
@@ -1014,16 +1034,96 @@ export default function IntegrationsPage() {
                           {tile.label}
                         </span>
                         {isConfigured && (
-                          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" title="Configured" />
+                          <span
+                            className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"
+                            title={`${configuredCount} saved`}
+                          />
                         )}
                       </div>
                       <div className="truncate text-[10px] text-zinc-500 dark:text-zinc-400">
-                        {isConfigured ? "Configured" : tile.subtitle}
+                        {isConfigured
+                          ? `${configuredCount} saved`
+                          : tile.subtitle}
                       </div>
                     </div>
                   </button>
                 );
               })}
+                  </div>
+                </div>
+                {(() => {
+                  const activeTile = APP_CONNECTOR_TILES.find(
+                    (t) => t.label === selectedConnectorLabel
+                  );
+                  if (!activeTile) return null;
+                  const isCustomAction = !activeTile.actions.some(
+                    (a) => a.toolName === toolName
+                  );
+                  return (
+                    <div className="rounded-xl border border-[var(--card-border)] bg-[var(--card-subtle)]/70 p-3.5 dark:bg-[var(--card-bg)]/70">
+                      <div className="mb-2.5 flex items-center justify-between gap-2">
+                        <span className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                          2. Choose Action · {activeTile.label}
+                        </span>
+                        <span className="text-[11px] text-zinc-400">
+                          Pre-fills URL, headers &amp; schema
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {activeTile.actions.map((action) => {
+                          const isSelected = toolName === action.toolName;
+                          return (
+                            <button
+                              key={action.toolName}
+                              type="button"
+                              onClick={() => applyConnectorAction(activeTile, action)}
+                              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-all ${
+                                isSelected
+                                  ? "border-indigo-600 bg-indigo-50 text-indigo-700 dark:border-indigo-500 dark:bg-indigo-500/15 dark:text-indigo-300"
+                                  : "border-[var(--card-border)] bg-[var(--card-bg)] text-zinc-700 hover:border-indigo-400 dark:text-zinc-300 dark:hover:border-indigo-500/60"
+                              }`}
+                            >
+                              <span
+                                className={`rounded px-1 py-0.5 font-mono text-[9px] font-semibold ${
+                                  action.method === "GET"
+                                    ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                                    : "bg-indigo-500/15 text-indigo-600 dark:text-indigo-300"
+                                }`}
+                              >
+                                {action.method}
+                              </span>
+                              {action.label}
+                            </button>
+                          );
+                        })}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setToolName("");
+                            setToolDesc("");
+                            setToolMethod("POST");
+                            setToolParams(
+                              '{\n  "type": "object",\n  "properties": {}\n}'
+                            );
+                          }}
+                          className={`inline-flex cursor-pointer items-center gap-1 rounded-lg border border-dashed px-2.5 py-1.5 text-xs font-medium transition-all ${
+                            isCustomAction
+                              ? "border-indigo-600 bg-indigo-50 text-indigo-700 dark:border-indigo-500 dark:bg-indigo-500/15 dark:text-indigo-300"
+                              : "border-[var(--card-border)] bg-[var(--card-bg)] text-zinc-600 hover:border-indigo-400 hover:text-indigo-600 dark:text-zinc-400 dark:hover:border-indigo-500/60 dark:hover:text-indigo-300"
+                          }`}
+                        >
+                          <Plus className="h-3 w-3" />
+                          Custom Action
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })()}
+                <div className="border-t border-[var(--card-border)]/70 pt-3">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                    3. Configure Endpoint &amp; Auth
+                  </span>
+                </div>
               </div>
               )}
             </SpringCollapse>
@@ -1050,6 +1150,62 @@ export default function IntegrationsPage() {
                 placeholder="Paste token (e.g. github_pat_...)"
                 mono
               />
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                  Custom Headers (Optional)
+                </label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setToolCustomHeaders((prev) => [...prev, { key: "", value: "" }])
+                  }
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[var(--card-border)] bg-[var(--card-bg)] px-2 py-1 text-[11px] font-medium text-zinc-700 hover:border-indigo-400 hover:text-indigo-600 dark:text-zinc-300 dark:hover:border-indigo-500/60 dark:hover:text-indigo-300"
+                >
+                  <Plus className="h-3 w-3" />
+                  Add Header
+                </button>
+              </div>
+              {toolCustomHeaders.length > 0 && (
+                <div className="space-y-2">
+                  {toolCustomHeaders.map((row, idx) => (
+                    <div key={idx} className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
+                      <CustomInput
+                        value={row.key}
+                        onChange={(val) =>
+                          setToolCustomHeaders((prev) =>
+                            prev.map((item, i) => (i === idx ? { ...item, key: val } : item))
+                          )
+                        }
+                        placeholder="Header name (e.g. Notion-Version)"
+                        mono
+                      />
+                      <CustomInput
+                        value={row.value}
+                        onChange={(val) =>
+                          setToolCustomHeaders((prev) =>
+                            prev.map((item, i) => (i === idx ? { ...item, value: val } : item))
+                          )
+                        }
+                        placeholder="Value (e.g. 2022-06-28)"
+                        mono
+                      />
+                      <button
+                        type="button"
+                        aria-label="Remove header"
+                        onClick={() =>
+                          setToolCustomHeaders((prev) => prev.filter((_, i) => i !== idx))
+                        }
+                        className="mb-0.5 flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-[var(--card-border)] text-zinc-400 hover:border-rose-400 hover:text-rose-500 dark:hover:border-rose-500/60 dark:hover:text-rose-400"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             {toolType === "MCP_SERVER" && !editingToolId && (
@@ -1083,7 +1239,7 @@ export default function IntegrationsPage() {
                             setToolParams(JSON.stringify(mt.inputSchema, null, 2));
                           }
                         }}
-                        className="cursor-pointer rounded-lg border border-indigo-300 bg-white px-2.5 py-1 font-mono text-[11px] text-indigo-700 hover:bg-indigo-50 dark:border-indigo-500/40 dark:bg-[#14141A] dark:text-indigo-300"
+                        className="cursor-pointer rounded-lg border border-indigo-300 bg-[var(--card-bg)] px-2.5 py-1 font-mono text-[11px] text-indigo-700 hover:bg-indigo-50 dark:border-indigo-500/40 dark:text-indigo-300"
                       >
                         {mt.name}
                       </button>

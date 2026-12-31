@@ -1231,5 +1231,75 @@ test.describe.serial("FlowForge API & Engine E2E Suite", () => {
         expect(res.status, `${route} should return 200`).toBe(200);
       }
     });
+
+    test("46. Tool headers are encrypted at rest, masked on read, and preserved on PATCH", async () => {
+      const secretVal = `Bearer ff_e2e_secret_${ts}_9999`;
+      const createRes = await jsonRequest(mainJar, "/api/tools", {
+        method: "POST",
+        body: {
+          name: `e2e_secret_tool_${ts}`,
+          description: "Verifies secret encryption, masking, and custom headers.",
+          type: "HTTP_WEBHOOK",
+          parameters: {
+            type: "object",
+            properties: {
+              parent: { type: "object" },
+            },
+            required: ["parent"],
+          },
+          config: {
+            url: "https://httpbin.org/post",
+            method: "POST",
+            headers: {
+              Authorization: secretVal,
+              "Notion-Version": "2022-06-28",
+            },
+          },
+        },
+      });
+      expect(createRes.status).toBe(201);
+      const toolId: string = createRes.data.id;
+      const returnedAuth: string = createRes.data.config?.headers?.Authorization ?? "";
+      expect(returnedAuth).toContain("••••");
+      expect(returnedAuth).not.toBe(secretVal);
+      expect(createRes.data.config?.headers?.["Notion-Version"]).toBe("2022-06-28");
+
+      // PATCH with masked Authorization preserves the underlying encrypted secret
+      const patchRes = await jsonRequest(mainJar, `/api/tools/${toolId}`, {
+        method: "PATCH",
+        body: {
+          description: "Updated description while keeping secret.",
+          config: {
+            url: "https://httpbin.org/post",
+            method: "POST",
+            headers: {
+              Authorization: returnedAuth,
+              "Notion-Version": "2022-06-28",
+            },
+          },
+        },
+      });
+      expect(patchRes.status).toBe(200);
+      expect(patchRes.data.config?.headers?.Authorization).toContain("••••");
+      expect(patchRes.data.config?.headers?.["Notion-Version"]).toBe("2022-06-28");
+
+      // Verify raw DB row does not store plaintext secret
+      const db = new PrismaClient();
+      try {
+        const rawRow = await db.tool.findUnique({
+          where: { id: toolId },
+          select: { config: true },
+        });
+        const dbHeaders = (rawRow?.config as { headers?: Record<string, string> } | null)?.headers;
+        expect(dbHeaders?.Authorization).toBeTruthy();
+        expect(dbHeaders?.Authorization).not.toContain(secretVal);
+      } finally {
+        await db.$disconnect();
+      }
+
+      // Cleanup created test tool
+      const delRes = await jsonRequest(mainJar, `/api/tools/${toolId}`, { method: "DELETE" });
+      expect(delRes.status).toBe(200);
+    });
   });
 });

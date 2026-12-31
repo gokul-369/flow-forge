@@ -385,17 +385,40 @@ export async function executeWorkflowDag(params: {
         }
       } else if (node.type === "output") {
         const trimmedTpl = (node.data.promptTemplate ?? "").trim();
-        const rendered = trimmedTpl
-          ? interpolateTemplate(trimmedTpl, outputs, params.input)
-          : defaultUpstreamText;
-        nodeInput = { text: rendered };
+        let outputValue: unknown;
+        if (trimmedTpl) {
+          outputValue = interpolateTemplate(trimmedTpl, outputs, params.input);
+          nodeInput = { text: outputValue };
+        } else if (activeUpstreamIds.length === 1) {
+          const single = outputs[activeUpstreamIds[0]];
+          outputValue = single ?? defaultUpstreamText;
+          nodeInput = typeof outputValue === "string" ? { text: outputValue } : outputValue;
+        } else if (
+          activeUpstreamIds.length > 1 &&
+          activeUpstreamIds.some((id) => {
+            const v = outputs[id];
+            return v !== null && typeof v === "object";
+          })
+        ) {
+          const merged: Record<string, unknown> = {};
+          for (const id of activeUpstreamIds) {
+            const label = String(nodeMap.get(id)?.data?.label || id).trim() || id;
+            const key = label in merged ? `${label} (${id})` : label;
+            merged[key] = outputs[id];
+          }
+          outputValue = merged;
+          nodeInput = merged;
+        } else {
+          outputValue = defaultUpstreamText;
+          nodeInput = { text: defaultUpstreamText };
+        }
         params.emit({
           type: "node:start",
           nodeId: node.id,
           nodeType: node.type,
           label: node.data.label || node.type,
         });
-        nodeOutput = rendered;
+        nodeOutput = outputValue;
         finalOutput = nodeOutput;
         hasExplicitOutputNode = true;
       }

@@ -323,8 +323,24 @@ test.describe.serial("FlowForge Browser E2E UI Suite", () => {
     await page.goto("/privacy");
     await expect(page.getByText(/older than 30 days are automatically deleted/i)).toBeVisible();
 
-    // Settings profile & theme toggle
+    // Integrations: 3-step multi-action connector picker & Custom Headers
+    await page.goto("/integrations");
+    await page.getByRole("button", { name: /\+?\s*New Tool/i }).first().click();
+    await expect(page.getByText(/1\. Choose App/i)).toBeVisible();
+    await page.getByRole("button", { name: /Notion/i }).first().click();
+    await expect(page.getByText(/2\. Choose Action/i)).toBeVisible();
+    await expect(page.getByPlaceholder(/Notion-Version/i).first()).toHaveValue("Notion-Version");
+    await page.getByRole("button", { name: /Custom Action/i }).click();
+    await expect(page.getByPlaceholder(/send_slack_message/i)).toHaveValue("");
+    await page.getByRole("button", { name: /Blank Custom Tool/i }).click();
+    await expect(page.getByText(/2\. Choose Action/i)).toHaveCount(0);
+
+    // Settings deduplicated layout, theme toggle, preferences & backup
     await page.goto("/settings");
+    await expect(page.getByText(/Plan & Billing/i).first()).toBeVisible();
+    await expect(page.getByText(/Preferences & Backup/i).first()).toBeVisible();
+    await expect(page.getByText(/Live Run Polling/i).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: /Export JSON/i })).toBeVisible();
     const themeToggle = page.getByRole("button", { name: /Dark|Light/i }).first();
     if (await themeToggle.isVisible().catch(() => false)) {
       await themeToggle.click();
