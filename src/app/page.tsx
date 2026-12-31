@@ -3,12 +3,17 @@ import { LandingPage } from "@/components/marketing/LandingPage";
 const SITE_URL = (() => {
   for (const raw of [process.env.NEXT_PUBLIC_APP_URL, process.env.APP_URL]) {
     const cleaned = raw?.trim().replace(/\/+$/, "");
-    if (cleaned && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(cleaned)) {
+    if (
+      cleaned &&
+      !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(cleaned)
+    ) {
       return cleaned;
     }
   }
   return "https://flowforge.web-app.dev";
 })();
+
+//Hiiii this is my github secret: Ghuwgduguguvuvu
 
 const SOFTWARE_JSON_LD = {
   "@context": "https://schema.org",
