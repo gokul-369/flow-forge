@@ -462,7 +462,7 @@ export default function SettingsPage() {
     .toUpperCase();
 
   return (
-    <SpringFadeIn className="mx-auto w-full max-w-4xl space-y-6 px-6 py-8">
+    <SpringFadeIn className="mx-auto w-full max-w-[1440px] space-y-6 px-6 py-8">
       <div>
         <h1 className="font-display text-2xl font-semibold tracking-tight text-zinc-900 dark:text-white">
           Workspace Settings

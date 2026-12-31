@@ -27,18 +27,63 @@ import { LoginScreen } from "@/components/LoginScreen";
 import { LandingPage } from "@/components/marketing/LandingPage";
 import { ProductTour } from "@/components/onboarding/ProductTour";
 
-const STANDALONE_PUBLIC_PATHS = new Set(["/pricing", "/privacy", "/terms", "/refund"]);
-import { AgentModelIcon, FlowForgeLogo, GitHubIcon, GoogleIcon } from "@/components/icons/BrandIcons";
+const STANDALONE_PUBLIC_PATHS = new Set([
+  "/pricing",
+  "/privacy",
+  "/terms",
+  "/refund",
+]);
+import {
+  AgentModelIcon,
+  FlowForgeLogo,
+  GitHubIcon,
+  GoogleIcon,
+} from "@/components/icons/BrandIcons";
 
 const navItems = [
-  { href: "/dashboard", label: "Overview", icon: LayoutGrid, tourId: "nav-overview" },
+  {
+    href: "/dashboard",
+    label: "Overview",
+    icon: LayoutGrid,
+    tourId: "nav-overview",
+  },
   { href: "/agents", label: "Agent Studio", icon: Bot, tourId: "nav-agents" },
-  { href: "/flows", label: "Flow Canvas", icon: GitBranch, tourId: "nav-flows" },
-  { href: "/marketplace", label: "Marketplace", icon: Store, tourId: "nav-marketplace" },
-  { href: "/runs", label: "Execution Runs", icon: PlayCircle, tourId: "nav-runs" },
-  { href: "/integrations", label: "Integrations & Tools", icon: Wrench, tourId: "nav-integrations" },
-  { href: "/help", label: "Help & Support", icon: LifeBuoy, tourId: "nav-help" },
-  { href: "/settings", label: "Settings", icon: Settings, tourId: "nav-settings" },
+  {
+    href: "/flows",
+    label: "Flow Canvas",
+    icon: GitBranch,
+    tourId: "nav-flows",
+  },
+  {
+    href: "/marketplace",
+    label: "Marketplace",
+    icon: Store,
+    tourId: "nav-marketplace",
+  },
+  {
+    href: "/runs",
+    label: "Execution Runs",
+    icon: PlayCircle,
+    tourId: "nav-runs",
+  },
+  {
+    href: "/integrations",
+    label: "Integrations & Tools",
+    icon: Wrench,
+    tourId: "nav-integrations",
+  },
+  {
+    href: "/help",
+    label: "Help & Support",
+    icon: LifeBuoy,
+    tourId: "nav-help",
+  },
+  {
+    href: "/settings",
+    label: "Settings",
+    icon: Settings,
+    tourId: "nav-settings",
+  },
 ];
 
 function SlidingNavIndicator({
@@ -72,7 +117,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const collapseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const navListRef = useRef<HTMLDivElement>(null);
-  const [indicatorPos, setIndicatorPos] = useState<{ top: number; visible: boolean }>({
+  const [indicatorPos, setIndicatorPos] = useState<{
+    top: number;
+    visible: boolean;
+  }>({
     top: 10,
     visible: false,
   });
@@ -80,7 +128,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [loggingOut, setLoggingOut] = useState(false);
   const [darkMode, setDarkMode] = useState(false);
 
-  const { user, authChecked, agents, flows, tools } = useAppSelector((s) => s.studio);
+  const { user, authChecked, agents, flows, tools } = useAppSelector(
+    (s) => s.studio,
+  );
   const activePath = pathname;
 
   useEffect(() => {
@@ -150,7 +200,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     function updateIndicator() {
       const container = navListRef.current;
       if (!container) return;
-      const activeEl = container.querySelector<HTMLElement>('[data-nav-active="true"]');
+      const activeEl = container.querySelector<HTMLElement>(
+        '[data-nav-active="true"]',
+      );
       if (!activeEl) {
         setIndicatorPos((prev) => ({ ...prev, visible: false }));
         return;
@@ -332,7 +384,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       <div className="truncate font-medium text-zinc-900 dark:text-white">
                         {res.label}
                       </div>
-                      <div className="truncate text-[10px] text-zinc-400">{res.sub}</div>
+                      <div className="truncate text-[10px] text-zinc-400">
+                        {res.sub}
+                      </div>
                     </div>
                   </Link>
                 ))
@@ -352,17 +406,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div ref={navListRef} className="relative space-y-1">
-            <SlidingNavIndicator top={indicatorPos.top} visible={indicatorPos.visible} />
+            <SlidingNavIndicator
+              top={indicatorPos.top}
+              visible={indicatorPos.visible}
+            />
             {(user.isAdmin
               ? [
                   ...navItems,
-                  { href: "/admin/support", label: "Admin Tickets", icon: Inbox, tourId: "nav-admin-support" },
+                  {
+                    href: "/admin/support",
+                    label: "Admin Tickets",
+                    icon: Inbox,
+                    tourId: "nav-admin-support",
+                  },
                 ]
               : navItems
             ).map((item) => {
               const Icon = item.icon;
               const active =
-                item.href === "/" ? activePath === "/" : activePath.startsWith(item.href);
+                item.href === "/"
+                  ? activePath === "/"
+                  : activePath.startsWith(item.href);
               return (
                 <Link
                   key={item.href}
@@ -382,7 +446,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <span className="relative z-10 flex h-9 w-9 shrink-0 items-center justify-center">
                     <Icon className="h-4 w-4" />
                   </span>
-                  {isExpanded && <span className="relative z-10 whitespace-nowrap">{item.label}</span>}
+                  {isExpanded && (
+                    <span className="relative z-10 whitespace-nowrap">
+                      {item.label}
+                    </span>
+                  )}
                 </Link>
               );
             })}
@@ -401,16 +469,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           }`}
         >
           <span className="flex h-9 w-9 shrink-0 items-center justify-center">
-            {darkMode ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4" />}
+            {darkMode ? (
+              <Sun className="h-4 w-4 text-amber-400" />
+            ) : (
+              <Moon className="h-4 w-4" />
+            )}
           </span>
           {isExpanded && (
-            <span className="whitespace-nowrap">{darkMode ? "Light Canvas" : "Dark Canvas"}</span>
+            <span className="whitespace-nowrap">
+              {darkMode ? "Light Canvas" : "Dark Canvas"}
+            </span>
           )}
         </button>
 
         <div
           className={`canvas-subcard flex items-center rounded-xl ${
-            isExpanded ? "justify-between px-2 py-2" : "mx-auto h-10 w-10 justify-center p-0"
+            isExpanded
+              ? "justify-between px-2 py-2"
+              : "mx-auto h-10 w-10 justify-center p-0"
           }`}
         >
           <div className="flex min-w-0 items-center gap-2.5">
@@ -432,7 +508,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <div className="truncate text-xs font-semibold text-zinc-900 dark:text-white">
                   {user.name}
                 </div>
-                {user.authProvider === "google" || user.authProvider === "github" ? (
+                {user.authProvider === "google" ||
+                user.authProvider === "github" ? (
                   <div className="mt-0.5 flex items-center gap-1 text-[10px] font-medium text-zinc-500 dark:text-zinc-400">
                     {user.authProvider === "google" ? (
                       <>
@@ -478,7 +555,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-screen flex-col lg:flex-row">
       {/* Mobile Header */}
       <div className="canvas-card flex h-13 items-center justify-between rounded-none border-x-0 border-t-0 px-4 lg:hidden">
-        <Link href="/dashboard" className="flex items-center gap-2 font-semibold text-zinc-900 dark:text-white">
+        <Link
+          href="/dashboard"
+          className="flex items-center gap-2 font-semibold text-zinc-900 dark:text-white"
+        >
           <FlowForgeLogo className="h-7 w-7 shrink-0" />
           <span className="font-display text-sm">FlowForge</span>
         </Link>
@@ -486,19 +566,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             onClick={toggleTheme}
-            aria-label={darkMode ? "Switch to light theme" : "Switch to dark theme"}
+            aria-label={
+              darkMode ? "Switch to light theme" : "Switch to dark theme"
+            }
             className="canvas-subcard rounded-lg p-1.5 text-zinc-600 dark:text-zinc-300"
           >
-            {darkMode ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4" />}
+            {darkMode ? (
+              <Sun className="h-4 w-4 text-amber-400" />
+            ) : (
+              <Moon className="h-4 w-4" />
+            )}
           </button>
           <button
             type="button"
             onClick={() => setMobileOpen((o) => !o)}
-            aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
+            aria-label={
+              mobileOpen ? "Close navigation menu" : "Open navigation menu"
+            }
             aria-expanded={mobileOpen}
             className="canvas-subcard rounded-lg p-1.5 text-zinc-700 dark:text-zinc-200"
           >
-            {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+            {mobileOpen ? (
+              <X className="h-4 w-4" />
+            ) : (
+              <Menu className="h-4 w-4" />
+            )}
           </button>
         </div>
       </div>
@@ -516,7 +608,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         }}
         className="relative hidden shrink-0 p-3 lg:block"
       >
-        <div className="sticky top-3 h-[calc(100vh-24px)]">{renderSidebarCard(expanded)}</div>
+        <div className="sticky top-3 h-[calc(100vh-24px)]">
+          {renderSidebarCard(expanded)}
+        </div>
       </animated.aside>
 
       {/* Mobile Drawer */}

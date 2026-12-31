@@ -195,7 +195,7 @@ export default function HelpPage() {
   }
 
   return (
-    <SpringFadeIn className="mx-auto w-full max-w-5xl space-y-6 px-6 py-8">
+    <SpringFadeIn className="mx-auto w-full max-w-[1440px] space-y-6 px-6 py-8">
       {/* Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>

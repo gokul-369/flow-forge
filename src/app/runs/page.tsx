@@ -737,7 +737,7 @@ function RunsContent() {
   }
 
   return (
-    <SpringFadeIn className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-6 py-5 lg:h-[calc(100vh-16px)] lg:max-h-[calc(100vh-16px)] lg:flex-none lg:overflow-hidden">
+    <SpringFadeIn className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-4 px-6 py-5 lg:h-[calc(100vh-16px)] lg:max-h-[calc(100vh-16px)] lg:flex-none lg:overflow-hidden">
       {/* Header Toolbar */}
       <div className="flex flex-col justify-between gap-3 xl:flex-row xl:items-center">
         <div className="min-w-0">
@@ -853,17 +853,64 @@ function RunsContent() {
         >
           {currentTab === "workflows" ? (
             !initialized || (liveWorkflowRuns === null && wfList.length === 0) ? (
-              <div className="canvas-card flex flex-1 flex-col gap-3 rounded-2xl p-6">
-                {[0, 1, 2, 3].map((i) => (
-                  <div key={i} className="canvas-subcard space-y-2.5 rounded-xl p-3.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <Skeleton className="h-4 w-36" />
-                      <Skeleton className="h-4 w-20 rounded-full" />
-                    </div>
-                    <Skeleton className="h-3 w-48" />
+              <>
+                <aside className="canvas-card flex min-h-0 w-full shrink-0 flex-col rounded-2xl p-4 lg:h-full lg:w-[380px] lg:overflow-hidden xl:w-[400px]">
+                  <div className="mb-3 px-1">
+                    <Skeleton className="h-3.5 w-28 rounded" />
                   </div>
-                ))}
-              </div>
+                  <div className="space-y-2">
+                    {[0, 1, 2, 3, 4, 5].map((i) => (
+                      <div key={i} className="canvas-subcard space-y-2.5 rounded-xl p-3.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <Skeleton className="h-4 w-40 rounded" />
+                          <Skeleton className="h-5 w-20 rounded-full" />
+                        </div>
+                        <Skeleton className="h-3 w-36 rounded" />
+                        <Skeleton className="h-2.5 w-28 rounded" />
+                      </div>
+                    ))}
+                  </div>
+                </aside>
+                <div className="canvas-card flex min-h-0 min-w-0 flex-1 flex-col gap-5 rounded-2xl p-6">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2">
+                        <Skeleton className="h-6 w-48 rounded" />
+                        <Skeleton className="h-5 w-24 rounded-full" />
+                      </div>
+                      <Skeleton className="h-3 w-64 rounded" />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Skeleton className="h-9 w-24 rounded-xl" />
+                      <Skeleton className="h-12 w-16 rounded-xl" />
+                      <Skeleton className="h-12 w-20 rounded-xl" />
+                      <Skeleton className="h-12 w-16 rounded-xl" />
+                    </div>
+                  </div>
+                  <div className="space-y-2.5">
+                    <Skeleton className="h-3 w-52 rounded" />
+                    <div className="canvas-subcard flex items-center gap-3 overflow-hidden rounded-2xl p-4">
+                      {[0, 1, 2, 3].map((i) => (
+                        <Skeleton key={i} className="h-16 w-44 shrink-0 rounded-xl" />
+                      ))}
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <Skeleton className="h-3.5 w-32 rounded" />
+                      <Skeleton className="h-7 w-16 rounded-lg" />
+                    </div>
+                    <Skeleton className="h-28 w-full rounded-xl" />
+                  </div>
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <Skeleton className="h-3.5 w-36 rounded" />
+                      <Skeleton className="h-7 w-16 rounded-lg" />
+                    </div>
+                    <Skeleton className="h-28 w-full rounded-xl" />
+                  </div>
+                </div>
+              </>
             ) : wfList.length === 0 ? (
               <div className="canvas-card flex flex-1 flex-col items-center justify-center rounded-2xl p-12 text-center">
                 <Activity className="mb-3 h-8 w-8 text-zinc-400" />
@@ -877,7 +924,7 @@ function RunsContent() {
             ) : (
               <>
                 {/* Left Pane: Run History List */}
-                <aside className="canvas-card flex min-h-0 w-full shrink-0 flex-col rounded-2xl p-4 lg:h-full lg:w-[340px] lg:overflow-hidden">
+                <aside className="canvas-card flex min-h-0 w-full shrink-0 flex-col rounded-2xl p-4 lg:h-full lg:w-[380px] lg:overflow-hidden xl:w-[400px]">
                   <div className="mb-3 flex items-center justify-between px-1">
                     <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                       Run History ({wfTotal ?? wfList.length})
@@ -1190,17 +1237,45 @@ function RunsContent() {
               </>
             )
           ) : !initialized || (liveSandboxRuns === null && sbList.length === 0) ? (
-            <div className="canvas-card flex flex-1 flex-col gap-3 rounded-2xl p-6">
-              {[0, 1, 2, 3].map((i) => (
-                <div key={i} className="canvas-subcard space-y-2 rounded-xl p-3.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <Skeleton className="h-4 w-32" />
-                    <Skeleton className="h-3.5 w-3.5 rounded-full" />
-                  </div>
-                  <Skeleton className="h-3 w-48" />
+            <>
+              <aside className="canvas-card flex min-h-0 w-full shrink-0 flex-col rounded-2xl p-4 lg:h-full lg:w-[380px] lg:overflow-hidden xl:w-[400px]">
+                <div className="mb-3 px-1">
+                  <Skeleton className="h-3.5 w-32 rounded" />
                 </div>
-              ))}
-            </div>
+                <div className="space-y-2">
+                  {[0, 1, 2, 3, 4].map((i) => (
+                    <div key={i} className="canvas-subcard space-y-2.5 rounded-xl p-3.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <Skeleton className="h-4 w-36 rounded" />
+                        <Skeleton className="h-4 w-4 rounded-full" />
+                      </div>
+                      <Skeleton className="h-3 w-44 rounded" />
+                      <Skeleton className="h-2.5 w-28 rounded" />
+                    </div>
+                  ))}
+                </div>
+              </aside>
+              <div className="canvas-card flex min-h-0 min-w-0 flex-1 flex-col gap-5 rounded-2xl p-6">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="space-y-2">
+                    <Skeleton className="h-6 w-44 rounded" />
+                    <Skeleton className="h-3 w-56 rounded" />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Skeleton className="h-12 w-20 rounded-xl" />
+                    <Skeleton className="h-12 w-16 rounded-xl" />
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Skeleton className="h-3.5 w-24 rounded" />
+                  <Skeleton className="h-24 w-full rounded-xl" />
+                </div>
+                <div className="space-y-2">
+                  <Skeleton className="h-3.5 w-28 rounded" />
+                  <Skeleton className="h-44 w-full rounded-xl" />
+                </div>
+              </div>
+            </>
           ) : sbList.length === 0 ? (
             <div className="canvas-card flex flex-1 flex-col items-center justify-center rounded-2xl p-12 text-center">
               <Bot className="mb-3 h-8 w-8 text-zinc-400" />
@@ -1214,7 +1289,7 @@ function RunsContent() {
           ) : (
             <>
               {/* Left Pane: Sandbox Runs List */}
-              <aside className="canvas-card flex min-h-0 w-full shrink-0 flex-col rounded-2xl p-4 lg:h-full lg:w-[340px] lg:overflow-hidden">
+              <aside className="canvas-card flex min-h-0 w-full shrink-0 flex-col rounded-2xl p-4 lg:h-full lg:w-[380px] lg:overflow-hidden xl:w-[400px]">
                 <div className="mb-3 px-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
                   Sandbox History ({sbTotal ?? sbList.length})
                 </div>

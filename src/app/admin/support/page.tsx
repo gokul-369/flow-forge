@@ -224,7 +224,7 @@ export default function AdminSupportPage() {
   }
 
   return (
-    <SpringFadeIn className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-6 py-6 lg:h-[calc(100vh-16px)] lg:overflow-hidden">
+    <SpringFadeIn className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-5 px-6 py-6 lg:h-[calc(100vh-16px)] lg:overflow-hidden">
       {/* Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
@@ -272,7 +272,7 @@ export default function AdminSupportPage() {
       {/* Master-Detail Split */}
       <div className="flex min-h-0 flex-1 flex-col gap-5 lg:flex-row lg:overflow-hidden">
         {/* Left List */}
-        <aside className="canvas-card flex min-h-0 w-full shrink-0 flex-col gap-3 rounded-2xl p-4 lg:h-full lg:w-[340px]">
+        <aside className="canvas-card flex min-h-0 w-full shrink-0 flex-col gap-3 rounded-2xl p-4 lg:h-full lg:w-[380px] xl:w-[400px]">
           <CustomInput
             type="text"
             value={query}

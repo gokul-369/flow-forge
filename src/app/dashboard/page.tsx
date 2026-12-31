@@ -173,7 +173,7 @@ export default function HomePage() {
   const showChecklist = initialized && !quickstartDismissed && completedSteps < checklistItems.length;
 
   return (
-    <SpringFadeIn className="mx-auto w-full max-w-6xl space-y-7 px-6 py-8">
+    <SpringFadeIn className="mx-auto w-full max-w-[1600px] space-y-7 px-6 py-8">
       {/* Workspace Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>

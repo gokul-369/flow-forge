@@ -175,7 +175,7 @@ export default function MarketplacePage() {
   }
 
   return (
-    <SpringFadeIn className="mx-auto w-full max-w-6xl space-y-6 px-6 py-8">
+    <SpringFadeIn className="mx-auto w-full max-w-[1600px] space-y-6 px-6 py-8">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>

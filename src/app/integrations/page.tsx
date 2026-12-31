@@ -563,7 +563,21 @@ export default function IntegrationsPage() {
               loading={!initialized}
               skeletonCount={2}
               className="space-y-3"
-              renderSkeleton={() => <Skeleton className="h-20 w-full rounded-2xl" />}
+              renderSkeleton={() => (
+                <div className="canvas-card flex items-center justify-between rounded-2xl p-4">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <Skeleton className="h-9 w-9 shrink-0 rounded-xl" />
+                    <div className="space-y-2">
+                      <Skeleton className="h-4 w-32 rounded" />
+                      <Skeleton className="h-3 w-44 rounded" />
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <Skeleton className="h-7 w-7 rounded-lg" />
+                    <Skeleton className="h-7 w-7 rounded-lg" />
+                  </div>
+                </div>
+              )}
               emptyState={
                 <div className="rounded-2xl border border-dashed border-[var(--card-border)] p-6 text-center text-xs text-zinc-400">
                   No providers connected yet.
@@ -833,7 +847,21 @@ export default function IntegrationsPage() {
               loading={!initialized}
               skeletonCount={2}
               className="space-y-3"
-              renderSkeleton={() => <Skeleton className="h-20 w-full rounded-2xl" />}
+              renderSkeleton={() => (
+                <div className="canvas-card flex items-center justify-between rounded-2xl p-4">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <Skeleton className="h-9 w-9 shrink-0 rounded-xl" />
+                    <div className="space-y-2">
+                      <Skeleton className="h-4 w-32 rounded" />
+                      <Skeleton className="h-3 w-44 rounded" />
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <Skeleton className="h-7 w-7 rounded-lg" />
+                    <Skeleton className="h-7 w-7 rounded-lg" />
+                  </div>
+                </div>
+              )}
               emptyState={
                 <div className="rounded-2xl border border-dashed border-[var(--card-border)] p-6 text-center text-xs text-zinc-400">
                   No tools match your search.

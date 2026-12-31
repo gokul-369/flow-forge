@@ -895,7 +895,7 @@ export function AgentStudio() {
   }
 
   return (
-    <SpringFadeIn className="mx-auto flex min-h-screen w-full max-w-7xl flex-1 flex-col gap-5 px-6 py-7 lg:h-[calc(100vh-24px)] lg:min-h-0 lg:overflow-hidden lg:py-5">
+    <SpringFadeIn className="mx-auto flex min-h-screen w-full max-w-[1600px] flex-1 flex-col gap-5 px-6 py-7 lg:h-[calc(100vh-24px)] lg:min-h-0 lg:overflow-hidden lg:py-5">
       {/* Unified Studio Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
@@ -962,7 +962,7 @@ export function AgentStudio() {
 
       <div className="flex min-h-0 flex-1 flex-col gap-4 lg:flex-row lg:gap-0">
       {/* Left: Agent Roster Card */}
-      <aside className="canvas-card w-full rounded-2xl p-4 lg:mr-4 lg:flex lg:w-72 lg:shrink-0 lg:flex-col lg:overflow-hidden">
+      <aside className="canvas-card w-full rounded-2xl p-4 lg:mr-4 lg:flex lg:w-[340px] lg:shrink-0 lg:flex-col lg:overflow-hidden xl:w-[360px]">
         <div className="mb-3 flex items-center justify-between px-1">
           <h2 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
             Agent Roster ({agents.length})
@@ -986,7 +986,21 @@ export function AgentStudio() {
           loading={!initialized}
           skeletonCount={3}
           className="space-y-2"
-          renderSkeleton={() => <Skeleton className="h-20 w-full rounded-xl" />}
+          renderSkeleton={() => (
+            <div className="canvas-subcard flex items-start gap-3 rounded-xl p-3">
+              <Skeleton className="h-9 w-9 shrink-0 rounded-xl" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <Skeleton className="h-4 w-32 rounded" />
+                  <Skeleton className="h-4 w-4 rounded" />
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <Skeleton className="h-5 w-28 rounded-md" />
+                  <Skeleton className="h-5 w-10 rounded-md" />
+                </div>
+              </div>
+            </div>
+          )}
           emptyState={
             <div className="rounded-xl border border-dashed border-[#E4E2DA] p-6 text-center text-xs text-zinc-400 dark:border-[#2C2C38]">
               {agents.length === 0
